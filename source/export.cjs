@@ -1,0 +1,10 @@
+const es=require("esbuild"),fs=require('fs');
+const dir="../";
+const opt={bundle:true,jsx:"automatic",define:{"process.env.NODE_ENV":'"production"'},minify:true};
+es.buildSync({...opt,stdin:{contents:'import Home from "./app/page";import {renderToString} from "react-dom/server";export const html=renderToString(<Home/>);',resolveDir:process.cwd(),loader:"tsx"},platform:"node",outfile:'html.cjs'});
+const {html}=require('./html.cjs');fs.unlinkSync("html.cjs");
+es.buildSync({...opt,stdin:{contents:'import Home from "./app/page";import {hydrateRoot} from "react-dom/client";hydrateRoot(document.getElementById("root"),<Home/>);',resolveDir:process.cwd(),loader:"tsx"},outfile:dir+'keoyet.js'});
+let js=fs.readFileSync(dir+'keoyet.js','utf8').replaceAll('"/api/','"https://keoyet.nutmegperiwinkle10.chatgpt.site/api/');
+fs.writeFileSync(dir+'keoyet.js',js);
+fs.copyFileSync('app/globals.css',dir+'keoyet.css');
+fs.writeFileSync(dir+"index.html",`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Keoyet — Supplier quotes in Cambodia</title><meta name="description" content="Send one request in Khmer or English. Keoyet finds local suppliers, checks stock, and compares quotes including delivery across Cambodia."><link rel="canonical" href="https://keoyet.com/"><link rel="icon" href="/favicon.svg"><link rel="preload" href="/fonts/inter.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/images/phnom-penh.webp" as="image"><link rel="stylesheet" href="/keoyet.css"><script defer src="/keoyet.js"></script></head><body><div id="root">${html}</div></body></html>`);
