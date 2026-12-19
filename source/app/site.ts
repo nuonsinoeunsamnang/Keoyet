@@ -14,17 +14,17 @@ export function content(l: L) {
     example: l("View sample quotes", "មើលសម្រង់តម្លៃគំរូ"),
     steps: [
       [
-        l("Send your list", "ផ្ញើបញ្ជីទំនិញ"),
+        l("Tell us what you need", "ប្រាប់យើងពីតម្រូវការរបស់អ្នក"),
         l(
-          "Write in Khmer or English, or attach a photo, spreadsheet, or RFQ. We’ll check the specifications and quantities with you.",
-          "សរសេរជាភាសាខ្មែរ ឬអង់គ្លេស ឬភ្ជាប់រូបថត ឯកសារ Excel ឬសំណើសុំសម្រង់តម្លៃ។ យើងនឹងផ្ទៀងផ្ទាត់លក្ខណៈបច្ចេកទេស និងចំនួនជាមួយអ្នក។",
+          "Send a photo, a list or a quote you already have, in Khmer or English. We’ll check the details and quantity with you.",
+          "ផ្ញើរូបថត បញ្ជីទំនិញ ឬសម្រង់តម្លៃដែលអ្នកមានស្រាប់ ជាភាសាខ្មែរ ឬអង់គ្លេស។ យើងនឹងផ្ទៀងផ្ទាត់ព័ត៌មានលម្អិត និងចំនួនជាមួយអ្នក។",
         ),
       ],
       [
-        l("We contact suppliers", "យើងទាក់ទងអ្នកផ្គត់ផ្គង់"),
+        l("We find suppliers and negotiate", "យើងរកអ្នកផ្គត់ផ្គង់ និងចរចាតម្លៃ"),
         l(
-          "Once you approve the details, we call and message local shops to check stock, ask for volume pricing, and confirm delivery to your location.",
-          "ពេលអ្នកយល់ព្រម យើងទូរសព្ទ និងផ្ញើសារទៅហាងក្នុងស្រុក ដើម្បីសួរពីចំនួនក្នុងស្តុក តម្លៃលក់ដុំ និងការដឹកជញ្ជូនដល់ទីតាំងរបស់អ្នក។",
+          "Once you approve the details and fee, we contact local shops, negotiate a price for your quantity and follow up on stock, delivery and payment terms.",
+          "ក្រោយពីអ្នកយល់ព្រមលើព័ត៌មានលម្អិត និងថ្លៃសេវា យើងទាក់ទងហាងក្នុងស្រុក ចរចាតម្លៃតាមចំនួនដែលអ្នកត្រូវការ ហើយសួរបន្ថែមពីស្តុក ការដឹកជញ្ជូន និងលក្ខខណ្ឌទូទាត់ប្រាក់។",
         ),
       ],
       [
@@ -70,6 +70,13 @@ export function content(l: L) {
       ],
     ],
     faqs: [
+      [
+        l("Already have a quote?", "មានសម្រង់តម្លៃរួចហើយមែនទេ?"),
+        l(
+          "Send us the quote or a screenshot you can share. We’ll look for the same item and quantity, compare costs after delivery and flag differences in warranty or payment terms.",
+          "ផ្ញើសម្រង់តម្លៃ ឬរូបថតអេក្រង់ដែលអ្នកអាចចែករំលែកបានមកយើង។ យើងនឹងរកទំនិញប្រភេទ និងចំនួនដូចគ្នា ប្រៀបធៀបតម្លៃសរុបរួមថ្លៃដឹក និងបង្ហាញភាពខុសគ្នានៃការធានា ឬលក្ខខណ្ឌទូទាត់ប្រាក់។",
+        ),
+      ],
       [
         l("What can I send to get started?", "តើខ្ញុំត្រូវផ្ញើអ្វីខ្លះដើម្បីចាប់ផ្តើម?"),
         l(

@@ -11,8 +11,6 @@ import {
   Check,
   X,
   Table2,
-  Mail,
-  Phone,
   CirclePlus,
 } from "lucide-react";
 import { content, translate } from "./site";
@@ -29,12 +27,6 @@ function Logo() {
 }
 type Mode = "order" | "example" | null;
 const stepIcons = [ClipboardList, MessageCircleMore, Table2];
-const channels = [
-  ["telegram", "Telegram"],
-  ["facebook", "Facebook"],
-  ["whatsapp", "WhatsApp"],
-  ["wechat", "WeChat"],
-];
 export default function Home() {
   const [km, setKm] = useState(false);
   const [langOpen, setLangOpen] = useState(false);
@@ -194,19 +186,19 @@ export default function Home() {
           </div>
           <div className="hero-copy">
             <h1>
-              {l("One request.", "សំណើតែមួយ")}
+              {l("Send one request.", "ផ្ញើសំណើតែមួយ")}
               <br />
-              {l("Multiple quotes.", "សម្រង់តម្លៃច្រើន")}
+              {l("We negotiate for you.", "យើងចរចាតម្លៃជូនអ្នក")}
             </h1>
             <p>
               {l(
-                "Keoyet finds suppliers across Cambodia, checks stock,",
-                "Keoyet ស្វែងរកអ្នកផ្គត់ផ្គង់ទូទាំងកម្ពុជា ផ្ទៀងផ្ទាត់ស្តុក",
+                "Keoyet finds suppliers in Cambodia and compares quotes including delivery.",
+                "Keoyet ស្វែងរកអ្នកផ្គត់ផ្គង់នៅកម្ពុជា និងប្រៀបធៀបតម្លៃរួមទាំងថ្លៃដឹកជញ្ជូន។",
               )}
               <br className="wide-break" />
               {l(
-                " and compares prices including delivery.",
-                " និងប្រៀបធៀបតម្លៃរួមទាំងថ្លៃដឹកជញ្ជូន។",
+                " No more chasing replies on Telegram, WhatsApp or Facebook.",
+                " អ្នកលែងត្រូវតាមសួរហាងម្តងហើយម្តងទៀតតាម Telegram, WhatsApp ឬ Facebook។",
               )}
             </p>
             <div className="cta-pair">
@@ -220,35 +212,28 @@ export default function Home() {
             </div>
           </div>
         </section>
-        <section className="reach shell">
-          <h2>
-            {l(
-              "We reach suppliers where they do business",
-              "យើងទាក់ទងអ្នកផ្គត់ផ្គង់តាមបណ្តាញដែលពួកគេប្រើប្រាស់",
-            )}
-          </h2>
-          <div className="channel-list">
-            {channels.map(([symbol, label]) => (
-              <div key={symbol}>
-                <i
-                  aria-hidden="true"
-                  style={{
-                    maskImage: "url(/channels/" + symbol + ".svg)",
-                    WebkitMaskImage: "url(/channels/" + symbol + ".svg)",
-                  }}
-                />
-                {label}
-              </div>
-            ))}
-            <div>
-              <Phone aria-hidden />
-              {l("Phone", "ទូរសព្ទ")}
-            </div>
-            <div>
-              <Mail aria-hidden />
-              {l("Email", "អ៊ីមែល")}
-            </div>
+        <section className="bulk-example shell" aria-labelledby="bulk-title">
+          <div>
+            <h2 id="bulk-title">
+              {l("What changed when we asked for 40?", "ពេលយើងសួរតម្លៃសម្រាប់ ៤០ គ្រឿង តើមានអ្វីប្រែប្រួល?")}
+            </h2>
+            <p>
+              {l(
+                "One shop quoted $155 for a water dispenser. When we asked about buying 40, the price dropped to $140 each.",
+                "ហាងមួយឱ្យតម្លៃម៉ាស៊ីនទឹកក្តៅទឹកត្រជាក់ ១ គ្រឿង ១៥៥ ដុល្លារ។ ពេលយើងសួរតម្លៃសម្រាប់ ៤០ គ្រឿង ហាងបញ្ចុះមកត្រឹម ១៤០ ដុល្លារក្នុងមួយគ្រឿង។",
+              )}
+            </p>
+            <p className="qualification">
+              {l(
+                "The shop still needed to confirm the rate for all 40, stock and delivery costs.",
+                "ហាងនៅត្រូវបញ្ជាក់តម្លៃនេះសម្រាប់ទាំង ៤០ គ្រឿង ចំនួនក្នុងស្តុក និងថ្លៃដឹកជញ្ជូន។",
+              )}
+            </p>
           </div>
+          <p className="savings">
+            <strong>{l("$600", "៦០០ ដុល្លារ")}</strong>{" "}
+            {l("in potential savings", "ដែលអាចសន្សំបាន")}
+          </p>
         </section>
         <section className="workflow shell section-pad" id="how-it-works">
           <div className="walk">

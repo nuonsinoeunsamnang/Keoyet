@@ -151,8 +151,6 @@ nav,
 .utilities,
 .lang-trigger,
 .cta-pair,
-.channel-list,
-.channel-list div,
 .primary,
 .secondary,
 .icon-text,
@@ -352,6 +350,7 @@ h1 {
   letter-spacing: -0.023em;
   color: #1e304c;
   margin: 23px auto 0;
+  text-wrap: balance;
 }
 .cta-pair {
   justify-content: center;
@@ -361,45 +360,48 @@ h1 {
 .cta-pair .primary {
   padding: 14px 28px;
 }
-.reach {
-  padding-block: 43px 57px;
+.bulk-example {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(36px, 7vw, 110px);
+  padding-block: clamp(36px, 4.8vw, 74px);
   border-bottom: 1px solid var(--border);
+}
+.bulk-example > div {
+  max-width: 600px;
+}
+.bulk-example h2 {
+  font-size: clamp(1.45rem, 2.1vw, 2rem);
+  line-height: 1.25;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+.bulk-example div p {
+  margin-top: 12px;
+  font-size: 1.08rem;
+}
+.bulk-example .qualification {
+  font-size: 0.94rem;
+  color: var(--sub);
+}
+.savings {
+  flex: none;
   text-align: center;
+  font-size: 1.1rem;
+  font-weight: 520;
+  color: var(--blue);
 }
-.reach h2 {
-  font-size: 1rem;
-  line-height: 1.5;
-  font-weight: 450;
-  color: #546279;
-  letter-spacing: -0.015em;
-}
-.channel-list {
-  justify-content: space-evenly;
-  flex-wrap: wrap;
-  gap: 22px;
-  margin-top: 30px;
-}
-.channel-list div {
-  font-size: clamp(1.12rem, 1.58vw, 1.55rem);
-  font-weight: 640;
-  letter-spacing: -0.044em;
-  color: #485874;
-  gap: 9px;
-}
-.channel-list i,
-.channel-list svg {
-  width: 1.23em;
-  height: 1.23em;
-}
-.channel-list i {
+.savings strong {
   display: block;
-  background: currentColor;
-  mask-size: contain;
-  mask-position: center;
-  mask-repeat: no-repeat;
+  font-size: clamp(3.3rem, 5.5vw, 5.8rem);
+  font-weight: 580;
+  line-height: 1.12;
+  letter-spacing: -0.064em;
+  font-variant-numeric: tabular-nums;
 }
-.channel-list svg {
-  stroke-width: 2.4;
+.khmer .savings strong {
+  font-size: clamp(2rem, 3.2vw, 3.3rem);
 }
 .section-pad {
   padding-block: clamp(84px, 8vw, 130px);
@@ -1143,8 +1145,7 @@ tbody th small {
     label,
     textarea,
     input,
-    table,
-    .channel-list div
+    table
   ):not(.wordmark) {
   letter-spacing: 0;
   line-height: 1.6;
@@ -1157,7 +1158,7 @@ tbody th small {
 .khmer .hero p {
   line-height: 1.8;
 }
-.khmer h2:not(.reach h2) {
+.khmer h2:not(.bulk-example h2) {
   font-size: clamp(1.9rem, 3vw, 2.6rem);
 }
 .khmer dialog h2 {
@@ -1204,9 +1205,6 @@ tbody th small {
   }
   .paper {
     padding: 22px;
-  }
-  .channel-list {
-    justify-content: space-between;
   }
   .hero-photo img {
     width: 1190px;
@@ -1255,17 +1253,6 @@ tbody th small {
   }
   h1 {
     font-size: clamp(3.5rem, 7.85vw, 4.5rem);
-  }
-  .reach {
-    padding: 40px 0 45px;
-  }
-  .channel-list {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    justify-items: center;
-  }
-  .channel-list div {
-    font-size: 1.25rem;
   }
   .preview {
     padding: 24px;
@@ -1341,7 +1328,19 @@ tbody th small {
   .section-pad {
     padding-block: 65px;
   }
-  .faq .wide-break {
+  .bulk-example {
+    flex-direction: column;
+    gap: 20px;
+    text-align: center;
+  }
+  .bulk-example div p {
+    font-size: 1rem;
+    text-wrap: pretty;
+  }
+  .bulk-example .qualification {
+    font-size: 0.89rem;
+  }
+  .wide-break {
     display: none;
   }
   .products {
@@ -1406,7 +1405,7 @@ tbody th small {
     width: 22px;
   }
   h1 {
-    font-size: clamp(2.65rem, 11.55vw, 3.9rem);
+    font-size: clamp(1.9rem, 9.9vw, 3.9rem);
     line-height: 1.055;
     letter-spacing: -0.064em;
   }
@@ -1431,10 +1430,6 @@ tbody th small {
     width: min(93%, 400px);
     margin-top: 19px;
     line-height: 1.52;
-    text-wrap: balance;
-  }
-  .wide-break {
-    display: none;
   }
   .cta-pair {
     margin-top: 25px;
@@ -1451,21 +1446,6 @@ tbody th small {
   .cta-pair .secondary svg {
     width: 16px;
     height: 16px;
-  }
-  .reach {
-    padding: 32px 0 38px;
-  }
-  .reach h2 {
-    font-size: 0.92rem;
-  }
-  .channel-list {
-    gap: 20px 9px;
-    margin-top: 24px;
-  }
-  .channel-list div {
-    gap: 6px;
-    font-size: clamp(0.9rem, 3.6vw, 1.13rem);
-    letter-spacing: -0.035em;
   }
   h2 {
     font-size: clamp(2.08rem, 7.1vw, 2.38rem);
@@ -1610,7 +1590,7 @@ tbody th small {
     font-size: 0.845rem;
   }
   .khmer .hero-copy h1 {
-    font-size: clamp(2.2rem, 9.2vw, 3.6rem);
+    font-size: clamp(1.95rem, 9.8vw, 3.6rem);
   }
   .khmer .hero-copy p {
     font-size: 1.01rem;
@@ -1687,15 +1667,6 @@ tbody th small {
     flex-wrap: wrap;
     font-size: 0.795rem;
   }
-  .channel-list {
-    grid-template-columns: 1fr 1fr;
-    justify-items: start;
-    padding: 0 6%;
-    gap: 18px 16px;
-  }
-  .channel-list div {
-    font-size: 1.035rem;
-  }
 }
 @media (max-width: 340px) {
   .utilities {
@@ -1706,9 +1677,6 @@ tbody th small {
   }
   .sample-dialog .comparison {
     margin-inline: -10px;
-  }
-  .hero h1 {
-    font-size: 2.3rem;
   }
   .menu-trigger {
     width: 20px;
