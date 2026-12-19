@@ -35,10 +35,10 @@ def run(data):
     if action != "save":
         raise ValueError()
     body = {k: data[k] for k in ("reference", "report")}
-    key = str(uuid.UUID(data["write_key"]))
+    body["write_key"] = str(uuid.UUID(data["write_key"]))
     request = urllib.request.Request(
         ORIGIN + "/api/research", data=json.dumps(body,ensure_ascii=False).encode(),
-        headers={"Content-Type": "application/json", "Authorization": "Bearer " + key},
+        headers={"Content-Type": "application/json"},
     )
     with client.open(request, timeout=40) as response:
         print("HTTP", response.status)

@@ -139,12 +139,12 @@ try {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: "Bearer " + key,
         },
-        body: JSON.stringify({ reference, report }),
+        body: JSON.stringify({ reference, report, write_key: key }),
       },
       status,
     );
+  await send(undefined, report, 401);
   await send(crypto.randomUUID(), report, 403);
   await send(key, {}, 422);
   await send(key, report, 204);
