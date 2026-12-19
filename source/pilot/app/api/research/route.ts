@@ -49,10 +49,10 @@ export async function POST(req: Request) {
         .onConflictDoNothing();
     return response(204);
   }
-  const key = req.headers
-    .get("authorization")
-    ?.match(/^Bearer ([\da-f-]{36})$/)?.[1];
-  if (!key) return response(401);
+  // The hosting gateway owns Authorization. Bind the private one-time
+  // credential to this submission in the same JSON envelope as the result.
+  const key = body.write_key;
+  if (!z.string().uuid().safeParse(key).success) return response(401);
   const data = report.safeParse(body.report);
   if (!data.success) return response(422);
   const saved = await db
