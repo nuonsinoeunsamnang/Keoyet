@@ -390,3 +390,33 @@
   font-weight: bold;
   margin-bottom: 10px;
 }
+.kyops .sourcing details textarea[hidden] {
+  display: none;
+}
+.kyops .sourcing [lang="km"] {
+  line-height: 1.85;
+  letter-spacing: normal;
+}
+.kyops .sourcing details [aria-pressed] {
+  border-radius: 7px;
+  padding: 5px 12px;
+}
+.kyops .sourcing details [aria-pressed="true"] {
+  background: #e6efff;
+  color: #143b93;
+}
+.kyops .sourcing .photos {
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+.kyops .sourcing .photos a {
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px;
+  max-width: 100%;
+  font-size: 0.82rem;
+}
+.kyops .sourcing .photos img {
+  object-fit: contain;
+}

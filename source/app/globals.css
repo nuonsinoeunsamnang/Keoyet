@@ -1811,3 +1811,24 @@ tbody th small {
     font-size: 0.81rem;
   }
 }
+
+.request-languages {
+  display: inline-flex;
+  margin: 12px 0 0;
+  padding: 3px;
+  border-radius: 10px;
+  background: #eef3fa;
+}
+.request-languages button {
+  padding: 6px 14px;
+  border-radius: 8px;
+  font-size: 0.91rem;
+  line-height: 1.55;
+  color: #415675;
+}
+.request-languages button[aria-pressed="true"] {
+  background: white;
+  color: #144fcf;
+  box-shadow: 0 1px 3px #142c511f;
+  font-weight: 600;
+}

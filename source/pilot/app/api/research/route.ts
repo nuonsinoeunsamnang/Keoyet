@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { requests, researchJobs as jobs } from "@/db/schema";
 import { report } from "@/lib/research";
@@ -28,7 +28,7 @@ export async function POST(req: Request) {
   const reference = parsed.data;
   const db = getDb();
   // Enrol a submission received before the queue existed. No caller can
-  // choose a key or reset an existing row by repeating this operation.
+  // choose a key. Upgrade a legacy result once, preserving the original until saved.
   if (body.prepare === true) {
     if (!z.string().uuid().safeParse(body.submissionId).success)
       return response(400);
@@ -42,11 +42,25 @@ export async function POST(req: Request) {
         ),
       )
       .get();
-    if (found)
+    if (found) {
       await db
         .insert(jobs)
         .values({ reference, writeKey: crypto.randomUUID() })
         .onConflictDoNothing();
+      if (z.string().datetime().safeParse(body.upgradeFrom).success) {
+        await db
+          .update(jobs)
+          .set({ writeKey: crypto.randomUUID() })
+          .where(
+            and(
+              eq(jobs.reference, reference),
+              eq(jobs.completed, body.upgradeFrom),
+              isNull(jobs.writeKey),
+              sql`json_extract(${jobs.report}, '$.version') IS NULL`,
+            ),
+          );
+      }
+    }
     return response(204);
   }
   // The hosting gateway owns Authorization. Bind the private one-time
@@ -112,11 +126,12 @@ export async function PATCH(req: Request) {
     ...item,
     ...items[n],
     terms: [items[n].name],
+    khmer: undefined,
   }));
   const result = await db
     .update(jobs)
     .set({
-      report: { ...value, items: edited, leads: [], questions: [] },
+      report: { items: edited, leads: [], questions: [] },
       writeKey: crypto.randomUUID(),
     })
     .where(ready)

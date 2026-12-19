@@ -368,6 +368,7 @@ export default function Home() {
               <Example l={l} start={() => order()} />
             ) : (
               <Intake
+                selectLanguage={selectLanguage}
                 l={l}
                 km={km}
                 category={category}

@@ -4,6 +4,14 @@ const required = z.string().trim().min(1);
 const item = z
   .object({
     name: required.max(180),
+    khmer: z
+      .object({
+        name: required.max(240),
+        unit: required.max(60),
+        specs: required.max(2000),
+      })
+      .strict()
+      .optional(),
     quantity: z.number().positive().finite().nullable(),
     unit: required.max(50),
     specs: required.max(1400),
@@ -46,6 +54,7 @@ const lead = z
             url: link,
             listing: required.max(400),
             check: required.max(400),
+            checkKm: required.max(600).optional(),
           })
           .strict(),
       )
@@ -53,14 +62,57 @@ const lead = z
       .max(100),
   })
   .strict();
+const photo = z
+  .object({
+    line: z.number().int().positive(),
+    label: required.max(90),
+    data: z
+      .string()
+      .max(150000)
+      .regex(
+        /^data:image\/(?:jpeg;base64,\/9j\/|png;base64,iVBORw0KGgo)[A-Za-z0-9+/]+={0,2}$/,
+      )
+      .refine((s) => {
+        try {
+          return atob(s.split(",")[1]).length > 10;
+        } catch {
+          return false;
+        }
+      }),
+  })
+  .strict();
+
 export const report = z
   .object({
+    version: z.literal(2).optional(),
+    sources: z
+      .array(
+        z
+          .object({
+            source: required.max(100),
+            url: link,
+            detail: required.max(480),
+          })
+          .strict(),
+      )
+      .max(40)
+      .optional(),
     items: z.array(item).max(100),
     leads: z.array(lead).max(80),
     questions: z.array(required.max(300)).max(15),
+    photos: z.array(photo).max(24).optional(),
   })
   .strict()
   .superRefine((r, ctx) => {
+    for (const photo of r.photos ?? [])
+      if (photo.line > r.items.length)
+        ctx.addIssue({ code: "custom", message: "Unknown image item" });
+    if (
+      r.version === 2 &&
+      (r.items.some((i) => !i.khmer) ||
+        r.leads.some((l) => l.matches.some((m) => !m.checkKm)))
+    )
+      ctx.addIssue({ code: "custom", message: "Provide both languages" });
     const identities = new Set<string>();
     if (!r.items.length && !r.questions.length)
       ctx.addIssue({ code: "custom", message: "Explain missing items" });
@@ -90,12 +142,37 @@ export function summary(i: Research["items"][number]) {
 export function draftInquiry(
   lead: Research["leads"][number],
   items: Research["items"],
+  language: "en" | "km" = "en",
 ) {
+  const km = language === "km";
   const lines = [...new Set(lead.matches.map((m) => m.line))].map((n) => {
     const i = items[n - 1];
+    if (km && i.khmer)
+      return [
+        i.quantity ?? "មិនទាន់កំណត់ចំនួន",
+        i.khmer.unit,
+        "·",
+        i.khmer.name,
+        "—",
+        i.khmer.specs,
+      ].join(" ");
     return summary(i) + " — " + i.specs;
   });
-  const checks = [...new Set(lead.matches.map((m) => m.check))];
+  const checks = [
+    ...new Set(
+      lead.matches.map((m) => (km && m.checkKm ? m.checkKm : m.check)),
+    ),
+  ];
+  if (km)
+    return [
+      "សួស្តី " +
+        lead.supplier +
+        " សូមជួយផ្តល់សម្រង់តម្លៃសម្រាប់ទំនិញខាងក្រោម៖",
+      ...lines,
+      "",
+      ...checks,
+      "សូមបញ្ជាក់ចំនួនដែលមានក្នុងស្តុក តម្លៃល្អបំផុតក្នុងមួយឯកតាសម្រាប់ចំនួនសរុបនេះ ថាតើតម្លៃរួមបញ្ចូលអាករលើតម្លៃបន្ថែម (VAT) ឬទេ ថ្លៃនិងរយៈពេលដឹកជញ្ជូន ការធានា និងលក្ខខណ្ឌទូទាត់ប្រាក់។ នេះគ្រាន់តែជាការសាកសួរតម្លៃប៉ុណ្ណោះ។ សូមអរគុណ!",
+    ].join("\n");
   return [
     "Hi " + lead.supplier + ", could you quote the following?",
     ...lines,
