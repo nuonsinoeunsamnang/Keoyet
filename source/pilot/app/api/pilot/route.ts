@@ -1,8 +1,8 @@
 import { env } from "cloudflare:workers";
-import { desc, eq, getTableColumns } from "drizzle-orm";
+import { desc, eq, getTableColumns, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { requests, updates } from "@/db/schema";
+import { requests, updates, researchJobs as jobs } from "@/db/schema";
 import { entry } from "@/lib/pilot";
 import { access } from "@/lib/operator";
 
@@ -28,8 +28,14 @@ export async function GET(req: Request) {
   const { submissionId: ignored, ...columns } = getTableColumns(requests);
   const [inbox, history] = await db.batch([
     db
-      .select(columns)
+      .select({
+        ...columns,
+        research: jobs.report,
+        checkedAt: jobs.completed,
+        queued: sql`case when ${jobs.writeKey} is null then 0 else 1 end`,
+      })
       .from(requests)
+      .leftJoin(jobs, eq(requests.reference, jobs.reference))
       .orderBy(desc(requests.receivedAt), desc(requests.reference)),
     db.select().from(updates).orderBy(desc(updates.created), desc(updates.id)),
   ]);

@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { requests } from "@/db/schema";
+import { requests, researchJobs } from "@/db/schema";
 import {
   byteLimit,
   localDate,
@@ -63,7 +63,8 @@ async function matches(f: File) {
 }
 export async function POST(request: Request) {
   const origin = request.headers.get("origin");
-  const fromPages = origin === "https://keoyet.com" || origin === "https://www.keoyet.com";
+  const fromPages =
+    origin === "https://keoyet.com" || origin === "https://www.keoyet.com";
   if (!fromPages && request.headers.get("sec-fetch-site") === "cross-site")
     return fail("origin", 403);
   const response = await acceptRequest(request);
@@ -123,7 +124,17 @@ async function acceptRequest(request: Request) {
       // are never returned in the receipt or derived from a public reference.
       uploaded.push({ name, bytes: f.size, path: "/api/attachment/" + key });
     }
-    await db.insert(requests).values({ ...spec, reference, files: uploaded });
+    const write = db
+      .insert(requests)
+      .values({ ...spec, reference, files: uploaded });
+    if (/^test only\b/im.test(spec.description.trim())) await write;
+    else
+      await db.batch([
+        write,
+        db
+          .insert(researchJobs)
+          .values({ reference, writeKey: crypto.randomUUID() }),
+      ]);
     return ok(reference);
   } catch {
     const saved = await lookup().catch(() => undefined);

@@ -9,6 +9,21 @@ export const sample: Inquiry = {
   locale: "en",
   files: [],
   delivery: "Phnom Penh",
+  research: {
+    items: [
+      {
+        name: "Water dispensers",
+        quantity: 40,
+        unit: "units",
+        specs: "Confirm stock, delivery, warranty and payment after delivery.",
+        evidence: "Practice request",
+        terms: ["water dispenser", "ម៉ាស៊ីនទឹកក្តៅទឹកត្រជាក់"],
+      },
+    ],
+    leads: [],
+    questions: ["What type of dispenser is needed?"],
+  },
+  checkedAt: "2026-12-19T04:00:00Z",
   neededBy: null,
   description:
     "40 water dispensers. Confirm stock, delivery, warranty and payment after delivery.",

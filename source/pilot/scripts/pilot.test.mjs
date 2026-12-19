@@ -44,3 +44,50 @@ test("one latest offer per supplier, total and manual checks required", () => {
     1,
   );
 });
+
+import { report, draftInquiry } from "../lib/research.ts";
+test("one inquiry covers two lines without buyer data or a supposed quote", () => {
+  const item = {
+    name: "Paper",
+    quantity: 12,
+    unit: "boxes",
+    specs: "A4",
+    evidence: "Page 1",
+    terms: ["paper"],
+  };
+  const match = {
+    line: 1,
+    url: "https://shop.example.test/product",
+    listing: "Advertised",
+    check: "Can you supply all units?",
+  };
+  const lead = {
+    supplier: "Test shop",
+    telegram: null,
+    email: null,
+    matches: [match, { ...match, line: 2 }],
+  };
+  const data = {
+    items: [item, { ...item, name: "Pens" }],
+    leads: [lead],
+    questions: [],
+  };
+  assert.ok(report.safeParse(data).success);
+  const text = draftInquiry(lead, data.items);
+  assert.ok(text.includes("Paper") && text.includes("Pens"));
+  assert.ok(!text.includes("Advertised"));
+  assert.equal(text.match(/Can you supply/g).length, 1);
+  assert.ok(!report.safeParse({ ...data, items: [item] }).success);
+  assert.ok(
+    !report.safeParse({
+      ...data,
+      leads: [lead, { ...lead, supplier: "TEST SHOP" }],
+    }).success,
+  );
+  assert.ok(
+    !report.safeParse({
+      ...data,
+      leads: [{ ...lead, matches: [{ ...match, url: "javascript:alert(1)" }] }],
+    }).success,
+  );
+});

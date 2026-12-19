@@ -15,6 +15,13 @@
       "when": 1797722371355,
       "tag": "0001_magical_terror",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797723499534,
+      "tag": "0002_careful_vector",
+      "breakpoints": true
     }
   ]
 }

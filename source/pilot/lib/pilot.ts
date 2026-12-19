@@ -33,7 +33,11 @@ export type Update = {
 export type Inquiry = Omit<
   typeof import("../db/schema").requests.$inferSelect,
   "submissionId"
->;
+> & {
+  research?: import("./research").Research | null;
+  checkedAt?: string | null;
+  queued?: number;
+};
 export function current(updates: Update[]) {
   const seen = new Set<string>();
   return updates.filter(({ entry: e }) => {
