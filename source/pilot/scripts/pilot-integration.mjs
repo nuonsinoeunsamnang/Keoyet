@@ -108,6 +108,72 @@ try {
     201,
   );
   assert.equal((await fetchData()).history[0].entry.supplier, "Shop");
+  const endpoint = origin + "/api/research";
+  const job = () =>
+    db
+      .prepare("SELECT * FROM research_jobs WHERE reference=?")
+      .bind(reference)
+      .first();
+  const key = (await job()).write_key;
+  assert.ok(key);
+  assert.equal(inbox[0].queued, 1);
+  assert.ok(!JSON.stringify(inbox).includes(key));
+  const report = {
+    items: [
+      {
+        name: "Sample",
+        quantity: 5,
+        unit: "sets",
+        specs: "Red",
+        terms: ["Sample"],
+        evidence: "Page 1",
+      },
+    ],
+    leads: [],
+    questions: ["Confirm delivery."],
+  };
+  const send = (key, report, status) =>
+    check(
+      endpoint,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + key,
+        },
+        body: JSON.stringify({ reference, report }),
+      },
+      status,
+    );
+  await send(crypto.randomUUID(), report, 403);
+  await send(key, {}, 422);
+  await send(key, report, 204);
+  await send(key, report, 403);
+  const saved = (await fetchData()).inbox[0];
+  assert.deepEqual(saved.research, report);
+  assert.equal(saved.queued, 0);
+  assert.equal((await job()).write_key, null);
+  const patch = {
+    method: "PATCH",
+    headers: { ...headers, origin, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      reference,
+      completed: saved.checkedAt,
+      items: [{ ...report.items[0], quantity: 7 }],
+    }),
+  };
+  await check(
+    endpoint,
+    { ...patch, headers: { ...patch.headers, origin: "https://other.test" } },
+    403,
+  );
+  await check(endpoint, patch, 204);
+  await check(endpoint, patch, 409);
+  assert.equal((await fetchData()).inbox[0].research.items[0].quantity, 7);
+  assert.notEqual((await job()).write_key, key);
+  console.log(
+    "PASS: auto-queue, private readback, invalid writes, one-use key, owner correction and requeue",
+  );
   console.log(
     "PASS: anonymous and nonowner denied, PDF-only submission, inbox, download, supplier log, history",
   );

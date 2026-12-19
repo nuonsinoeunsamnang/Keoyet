@@ -33,3 +33,15 @@ export const updates = sqliteTable("pilot_updates", {
     .notNull()
     .$type<import("../lib/pilot").Entry>(),
 });
+
+// Each request has at most one research result. A queued write is single-use.
+export const researchJobs = sqliteTable("research_jobs", {
+  reference: text("reference")
+    .primaryKey()
+    .references(() => requests.reference),
+  writeKey: text("write_key"),
+  report: text("report", { mode: "json" }).$type<
+    import("../lib/research").Research
+  >(),
+  completed: text("completed"),
+});

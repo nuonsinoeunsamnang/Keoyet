@@ -18,6 +18,7 @@ import {
   type Inquiry,
   type Update,
 } from "@/lib/pilot";
+import ResearchPanel from "./research";
 import { sample, examples } from "./sample";
 
 type Data = { inbox: Inquiry[]; history: Update[] };
@@ -115,6 +116,10 @@ export default function Desk({
       r.organization,
       r.contact,
       ...r.files.map((f) => f.name),
+      ...(r.research?.items.map((i) =>
+        [i.name, i.specs, ...i.terms].join(" "),
+      ) ?? []),
+      ...(r.research?.leads.map((l) => l.supplier) ?? []),
     ]
       .join(" ")
       .toLowerCase()
@@ -220,7 +225,11 @@ export default function Desk({
                         ? "Test"
                         : data.history.some((h) => h.reference === r.reference)
                           ? "In progress"
-                          : "New"}
+                          : r.queued
+                            ? "Research queued"
+                            : r.research
+                              ? "Researched"
+                              : "New"}
                     </em>
                   </button>
                 ))}
@@ -345,9 +354,14 @@ function Case({
         Delivery · {r.delivery || "To confirm"} &nbsp; / &nbsp; Needed by ·{" "}
         {r.neededBy || "To confirm"}
       </p>
+      <ResearchPanel
+        request={r}
+        onLog={(supplier) => start({ ...blank, supplier })}
+        editing={!!draft}
+      />
       <div className="bar">
         <h3>
-          Suppliers <span>{offers.length}</span>
+          Supplier log <span>{offers.length}</span>
         </h3>
         {!draft && (
           <button className="action" onClick={() => start(blank)}>
@@ -446,10 +460,7 @@ function Case({
       )}
       <div role="status">{message}</div>
       {!offers.length ? (
-        <p>
-          Review the buyer’s requirements, then add a supplier to track the
-          first conversation.
-        </p>
+        <p>Log a supplier reply to start tracking the first conversation.</p>
       ) : (
         <>
           <p>

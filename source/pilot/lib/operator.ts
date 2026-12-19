@@ -6,7 +6,7 @@ export function access(req: Request, owner?: string) {
   if (!owner || owner.trim().toLowerCase() !== email.trim().toLowerCase())
     return 403;
   if (
-    req.method === "POST" &&
+    req.method !== "GET" &&
     (req.headers.get("origin") !== new URL(req.url).origin ||
       req.headers.get("content-type") !== "application/json")
   )
