@@ -1,0 +1,35 @@
+import { sql } from "drizzle-orm";
+import { sqliteTable, text } from "drizzle-orm/sqlite-core";
+
+export const requests = sqliteTable("sourcing_requests", {
+  reference: text("reference").primaryKey(),
+  // An individual form may be retried if a client loses connectivity.
+  submissionId: text("submission_id").notNull().unique(),
+  receivedAt: text("received_at")
+    .notNull()
+    .default(sql`CURRENT_TIMESTAMP`),
+  status: text("status").notNull().default("new"),
+  name: text("name").notNull(),
+  contact: text("contact").notNull(),
+  organization: text("organization"),
+  locale: text("locale").notNull(),
+  description: text("description").notNull(),
+  delivery: text("delivery"),
+  neededBy: text("needed_by"),
+  files: text("attachments", { mode: "json" })
+    .notNull()
+    .$type<{ name: string; bytes: number; path: string }[]>(),
+});
+
+export const updates = sqliteTable("pilot_updates", {
+  id: text("id").primaryKey(),
+  reference: text("reference")
+    .notNull()
+    .references(() => requests.reference),
+  created: text("created")
+    .notNull()
+    .default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
+  entry: text("entry", { mode: "json" })
+    .notNull()
+    .$type<import("../lib/pilot").Entry>(),
+});

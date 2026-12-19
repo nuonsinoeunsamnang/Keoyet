@@ -1,0 +1,11 @@
+{
+  "name": "keoyet-pilot-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --experimental-strip-types --test scripts/pilot.test.mjs"
+  },
+  "dependencies": {
+    "zod": "3.25.76"
+  }
+}

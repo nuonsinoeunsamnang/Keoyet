@@ -1,0 +1,320 @@
+.kyops {
+  min-height: 100svh;
+  background: #f5f8fc;
+  color: var(--text);
+  --ink: #164fcf;
+  overflow-wrap: anywhere;
+}
+.kyops header,
+.kyops header div,
+.kyops .toolbar,
+.kyops .bar,
+.kyops .buttons,
+.kyops .line,
+.kyops .find,
+.kyops .check {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.kyops header,
+.kyops .toolbar,
+.kyops .bar {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.kyops header {
+  background: white;
+  border-bottom: 1px solid var(--border);
+  padding: 17px max(5%, calc((100% - 1160px) / 2));
+}
+.kyops header div {
+  font-size: 1.35rem;
+  font-weight: 720;
+  letter-spacing: -0.055em;
+}
+.kyops header span {
+  padding-left: 16px;
+  border-left: 1px solid var(--border);
+  font-size: 1rem;
+  letter-spacing: -0.02em;
+  color: var(--sub);
+  font-weight: 500;
+}
+.kyops .frame {
+  width: min(1160px, 92%);
+  margin: auto;
+  padding: 36px 0 80px;
+}
+.kyops h1 {
+  font-size: clamp(1.8rem, 4vw, 2.4rem);
+  line-height: 1.2;
+  font-weight: 650;
+  letter-spacing: -0.05em;
+}
+.kyops h2 {
+  font-size: 1.55rem;
+  margin: 7px 0;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+}
+.kyops h3 {
+  font-size: 1.18rem;
+  letter-spacing: -0.025em;
+}
+.kyops h3 span,
+.kyops p,
+.kyops small,
+.kyops .toolbar button {
+  color: var(--sub);
+}
+.kyops small {
+  font-size: 0.82rem;
+  display: block;
+}
+.kyops a,
+.kyops button,
+.kyops summary {
+  cursor: pointer;
+  color: var(--ink);
+  font-size: 0.925rem;
+  font-weight: 580;
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  justify-content: center;
+}
+.kyops a:hover,
+.kyops button:hover,
+.kyops summary:hover {
+  text-decoration: underline;
+}
+.kyops .action {
+  border-radius: 10px;
+  padding: 11px 17px;
+  color: white;
+  background: var(--blue);
+}
+.kyops .action:hover {
+  background: var(--ink);
+  text-decoration: none;
+}
+.kyops .gate,
+.kyops aside,
+.kyops section {
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  box-shadow: 0 3px 8px #182d4a04;
+}
+.kyops .gate {
+  width: min(450px, 92%);
+  margin: 12vh auto 0;
+  display: grid;
+  text-align: center;
+  padding: 40px 30px;
+  gap: 18px;
+}
+.kyops .stamp {
+  margin: auto;
+  background: #eaf2ff;
+  padding: 16px;
+  border-radius: 18px;
+  color: var(--blue);
+  font-size: 1.5rem;
+}
+.kyops .panels {
+  display: grid;
+  grid-template-columns: minmax(255px, 30%) minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+  margin-top: 24px;
+}
+.kyops aside {
+  overflow: hidden;
+}
+.kyops .find {
+  padding: 16px 20px;
+  color: var(--sub);
+}
+.kyops .find input {
+  width: 100%;
+  min-width: 0;
+  border: none;
+}
+.kyops .list {
+  max-height: 67vh;
+  overflow: auto;
+}
+.kyops .list button {
+  width: 100%;
+  display: grid;
+  justify-content: stretch;
+  gap: 5px;
+  padding: 18px 20px;
+  text-align: left;
+  border-top: 1px solid var(--border);
+  color: inherit;
+  text-decoration: none;
+  font-weight: 450;
+}
+.kyops .list button:is(:hover, [aria-pressed="true"]) {
+  background: #edf4ff;
+}
+.kyops .list button[aria-pressed="true"] {
+  box-shadow: inset 4px 0 var(--blue);
+}
+.kyops .list span {
+  color: var(--sub);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.kyops em {
+  font-style: normal;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 7px;
+  padding: 3px 9px;
+  background: #e6edff;
+  color: #1445ae;
+  font-size: 0.875rem;
+  font-weight: 560;
+  width: fit-content;
+}
+.kyops em[data-state="Payment conflict"] {
+  color: #a32d21;
+  background: #fff0ec;
+}
+.kyops em[data-state="For review"] {
+  color: #0c6755;
+  background: #e4f8ef;
+}
+.kyops em[data-state="Needs details"] {
+  color: #85500a;
+  background: #fff5da;
+}
+.kyops section {
+  padding: clamp(18px, 3vw, 32px);
+}
+.kyops .brief,
+.kyops .log {
+  white-space: pre-wrap;
+  margin: 12px 0;
+}
+.kyops .file {
+  display: flex;
+  justify-content: flex-start;
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+.kyops .bar {
+  border-top: 1px solid var(--border);
+  padding: 24px 0 12px;
+  margin-top: 24px;
+}
+.kyops article,
+.kyops form {
+  margin: 16px 0;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+}
+.kyops .line {
+  flex-wrap: wrap;
+  gap: 9px;
+}
+.kyops .line b:last-child {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.kyops article p {
+  padding: 12px 15px;
+  background: #f2f6fc;
+  border-radius: 8px;
+  color: #344663;
+}
+.kyops article button {
+  margin-top: 15px;
+}
+.kyops details,
+.kyops .log {
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+}
+.kyops aside p {
+  padding: 18px;
+}
+.kyops form,
+.kyops .pair {
+  display: grid;
+  gap: 14px;
+}
+.kyops .pair {
+  grid-template-columns: 1fr 1fr;
+}
+.kyops form label {
+  font-size: 0.9rem;
+  font-weight: 550;
+  min-width: 0;
+}
+.kyops form :is(input:not([type="checkbox"]), textarea, select) {
+  color: var(--text);
+  margin-top: 5px;
+  background: white;
+  display: block;
+  width: 100%;
+  font-size: 1rem;
+  font-weight: 400;
+  border: 1px solid #c9d3e2;
+  border-radius: 8px;
+  padding: 9px 11px;
+  resize: vertical;
+}
+.kyops .select {
+  position: relative;
+}
+.kyops .select select {
+  appearance: none;
+  padding-right: 30px;
+}
+.kyops .select svg {
+  position: absolute;
+  right: 12px;
+  top: 13px;
+  pointer-events: none;
+}
+.kyops [role="status"]:not(:empty) {
+  padding: 12px 0;
+  font-weight: 560;
+}
+@media (max-width: 760px) {
+  .kyops .panels,
+  .kyops .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .kyops .list {
+    max-height: 185px;
+  }
+  .kyops header span {
+    display: none;
+  }
+  .kyops .frame {
+    padding-top: 24px;
+  }
+  .kyops article,
+  .kyops form {
+    padding: 14px;
+  }
+  .kyops .gate {
+    margin-top: 7vh;
+    padding: 30px 18px;
+  }
+  .kyops .line b:last-child {
+    margin: 0;
+  }
+  .kyops .toolbar {
+    gap: 8px;
+  }
+}

@@ -1,0 +1,492 @@
+"use client";
+import { useEffect, useState } from "react";
+import {
+  Inbox,
+  LockKeyhole,
+  Plus,
+  Paperclip,
+  RefreshCw,
+  Search,
+  CheckCircle2,
+  ChevronDown,
+} from "lucide-react";
+import {
+  current,
+  question,
+  stages,
+  type Entry,
+  type Inquiry,
+  type Update,
+} from "@/lib/pilot";
+import { sample, examples } from "./sample";
+
+type Data = { inbox: Inquiry[]; history: Update[] };
+const date = (s: string) =>
+  new Date(s.includes("T") ? s : s.replace(" ", "T") + "Z").toLocaleString(
+    "en-GB",
+    {
+      timeZone: "Asia/Phnom_Penh",
+      day: "numeric",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+    },
+  );
+const usd = (v: string) =>
+  v
+    ? Number(v).toLocaleString("en-US", { style: "currency", currency: "USD" })
+    : "Unconfirmed";
+const blank: Entry = {
+  supplier: "",
+  stage: "Lead",
+  note: "",
+  total: "",
+  verified: false,
+  next: "",
+};
+const title = (r: Inquiry) =>
+  r.description.trim() || r.files[0]?.name || r.reference;
+
+export default function Desk({
+  login,
+  logout,
+}: {
+  login: string;
+  logout: string;
+}) {
+  const [state, set] = useState("loading"),
+    [data, put] = useState<Data>({ inbox: [], history: [] });
+  const [selected, pick] = useState(""),
+    [filter, search] = useState(""),
+    [retry, refresh] = useState(0);
+  const [stale, warn] = useState(false);
+  useEffect(() => {
+    if (new URLSearchParams(location.search).get("demo") === "1") {
+      put({ inbox: [sample], history: examples });
+      set("demo");
+      return;
+    }
+    let active = true,
+      busy = false;
+    async function sync() {
+      if (busy || document.hidden) return;
+      busy = true;
+      try {
+        const res = await fetch("/api/pilot", { cache: "no-store" });
+        if (!active) return;
+        if (res.status === 401 || res.status === 403) {
+          put({ inbox: [], history: [] });
+          set(res.status === 401 ? "login" : "denied");
+          return;
+        }
+        if (!res.ok) throw Error();
+        const next: Data = await res.json();
+        if (active) {
+          pick((id) => id || next.inbox[0]?.reference || "");
+          put(next);
+          set("live");
+          warn(false);
+        }
+      } catch {
+        if (active) {
+          warn(true);
+          set((s) => (s === "live" ? s : "error"));
+        }
+      } finally {
+        busy = false;
+      }
+    }
+    sync();
+    const timer = setInterval(sync, 15000);
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      active = false;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", sync);
+    };
+  }, [retry]);
+  const demo = state === "demo",
+    inside = state === "live" || demo;
+  const visible = data.inbox.filter((r) =>
+    [
+      r.reference,
+      title(r),
+      r.name,
+      r.organization,
+      r.contact,
+      ...r.files.map((f) => f.name),
+    ]
+      .join(" ")
+      .toLowerCase()
+      .includes(filter.trim().toLowerCase()),
+  );
+  const row = visible.find((r) => r.reference === selected) || visible[0];
+  const records = data.history.filter((h) => h.reference === row?.reference);
+  const update = (item: Update) => {
+    put((d) => ({
+      ...d,
+      history: [item, ...d.history.filter((h) => h.id !== item.id)],
+    }));
+    if (!demo) refresh((r) => r + 1);
+  };
+  return (
+    <div className="kyops">
+      <header>
+        <div>
+          <img src="/favicon.svg" width="32" height="32" alt="" />
+          Keoyet <span>Supplier desk</span>
+        </div>
+        {demo ? (
+          <a href="/pilot">Open private inbox</a>
+        ) : state === "live" || state === "denied" ? (
+          <a href={logout} target="_top">
+            Sign out
+          </a>
+        ) : (
+          <LockKeyhole />
+        )}
+      </header>
+      {!inside ? (
+        <main className="gate">
+          <div className="stamp">
+            <Inbox />
+          </div>
+          <h1>Request inbox</h1>
+          {state === "loading" ? (
+            <p>Checking access…</p>
+          ) : state === "denied" ? (
+            <p>
+              This inbox is private. Sign out and use the ChatGPT account that
+              owns Keoyet.
+            </p>
+          ) : state === "error" ? (
+            <>
+              <p>Couldn’t load requests.</p>
+              <button className="action" onClick={() => refresh((r) => r + 1)}>
+                Retry
+              </button>
+            </>
+          ) : (
+            <>
+              <p>
+                Sign in with the ChatGPT account that owns Keoyet to review
+                requests and supplier replies.
+              </p>
+              <a className="action" href={login} target="_top">
+                Sign in with ChatGPT
+              </a>
+            </>
+          )}
+          <a href="/pilot?demo=1">Try the 40-dispenser example</a>
+        </main>
+      ) : (
+        <main className="frame">
+          <div className="toolbar">
+            <h1>Request inbox</h1>
+            {demo ? (
+              <strong>Practice only · Changes reset on reload</strong>
+            ) : (
+              <button onClick={() => refresh((r) => r + 1)}>
+                <RefreshCw />
+                {stale ? "Refresh failed · Retry" : "Updates every 15 seconds"}
+              </button>
+            )}
+          </div>
+          <div className="panels">
+            <aside>
+              <label className="find">
+                <Search />
+                <input
+                  aria-label="Search requests"
+                  placeholder="Search requests"
+                  value={filter}
+                  onChange={(e) => search(e.target.value)}
+                />
+              </label>
+              <div className="list">
+                {visible.map((r) => (
+                  <button
+                    key={r.reference}
+                    aria-pressed={r === row}
+                    onClick={() => pick(r.reference)}
+                  >
+                    <small>
+                      {r.reference} · {date(r.receivedAt)}
+                    </small>
+                    <b>{r.name}</b>
+                    <span>{title(r)}</span>
+                    <em>
+                      {/test only/i.test(r.description)
+                        ? "Test"
+                        : data.history.some((h) => h.reference === r.reference)
+                          ? "In progress"
+                          : "New"}
+                    </em>
+                  </button>
+                ))}
+              </div>
+              {!visible.length && (
+                <p>{filter ? "No matching requests" : "No requests yet"}</p>
+              )}
+            </aside>
+            {row ? (
+              <Case
+                key={row.reference}
+                r={row}
+                items={records}
+                demo={demo}
+                update={update}
+              />
+            ) : (
+              <section>
+                <h2>
+                  {filter
+                    ? "Try a different search"
+                    : "Waiting for your first request"}
+                </h2>
+                <p>New requests from keoyet.com will appear here.</p>
+              </section>
+            )}
+          </div>
+        </main>
+      )}
+    </div>
+  );
+}
+
+function Case({
+  r,
+  items,
+  demo,
+  update,
+}: {
+  r: Inquiry;
+  items: Update[];
+  demo: boolean;
+  update: (item: Update) => void;
+}) {
+  const [draft, edit] = useState<Entry | null>(null),
+    [busy, lock] = useState(false),
+    [message, notify] = useState("");
+  const offers = current(items),
+    ready = offers.filter((o) => o.entry.stage === "For review");
+  function start(e: Entry) {
+    notify("");
+    edit({ ...e, note: "", verified: false });
+  }
+  async function save(event: React.FormEvent) {
+    event.preventDefault();
+    if (!draft || busy) return;
+    lock(true);
+    notify("");
+    try {
+      const item = {
+        id: crypto.randomUUID(),
+        reference: r.reference,
+        entry: {
+          ...draft,
+          supplier: draft.supplier.trim(),
+          note: draft.note.trim(),
+        },
+      };
+      if (!item.entry.supplier || !item.entry.note) {
+        notify("Add a supplier and a source or reply.");
+        return;
+      }
+      if (demo) update({ ...item, created: new Date().toISOString() });
+      else {
+        const res = await fetch("/api/pilot", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(item),
+        });
+        if (!res.ok) throw Error();
+        update(await res.json());
+      }
+      edit(null);
+      notify(demo ? "Practice update added." : "Update saved.");
+    } catch {
+      notify(
+        "Save could not be confirmed. Check the timeline before retrying.",
+      );
+    } finally {
+      lock(false);
+    }
+  }
+  return (
+    <section>
+      <small>
+        {r.reference} · {date(r.receivedAt)} Phnom Penh time
+      </small>
+      <h2>{r.organization || r.name}</h2>
+      <p>
+        {r.organization && r.name + " · "}
+        {r.contact}
+      </p>
+      <div className="brief">
+        {r.description || "See the attached specifications."}
+      </div>
+      {r.files.map(
+        (f) =>
+          /^\/api\/attachment\/[a-f0-9]{64}$/.test(f.path) && (
+            <a
+              key={f.path}
+              className="file"
+              href={f.path}
+              download
+              referrerPolicy="no-referrer"
+            >
+              <Paperclip />
+              {f.name}
+            </a>
+          ),
+      )}
+      <p>
+        Delivery · {r.delivery || "To confirm"} &nbsp; / &nbsp; Needed by ·{" "}
+        {r.neededBy || "To confirm"}
+      </p>
+      <div className="bar">
+        <h3>
+          Suppliers <span>{offers.length}</span>
+        </h3>
+        {!draft && (
+          <button className="action" onClick={() => start(blank)}>
+            <Plus />
+            Add supplier
+          </button>
+        )}
+      </div>
+      {draft && (
+        <form onSubmit={save}>
+          <div className="pair">
+            <label>
+              Supplier
+              <input
+                required
+                maxLength={120}
+                value={draft.supplier}
+                onChange={(e) => edit({ ...draft, supplier: e.target.value })}
+              />
+            </label>
+            <label>
+              Status
+              <div className="select">
+                <select
+                  value={draft.stage}
+                  onChange={(e) =>
+                    edit({
+                      ...draft,
+                      stage: e.target.value as Entry["stage"],
+                      verified: false,
+                    })
+                  }
+                >
+                  {stages.map((s) => (
+                    <option key={s}>{s}</option>
+                  ))}
+                </select>
+                <ChevronDown />
+              </div>
+            </label>
+          </div>
+          <label>
+            Source or supplier reply
+            <textarea
+              required
+              rows={3}
+              maxLength={3000}
+              value={draft.note}
+              onChange={(e) => edit({ ...draft, note: e.target.value })}
+            />
+          </label>
+          <label>
+            Full order total in USD
+            <input
+              type="number"
+              step="0.01"
+              min="0.01"
+              max="9999999999.99"
+              required={draft.stage === "For review"}
+              placeholder="Leave blank if unknown"
+              value={draft.total}
+              onChange={(e) => edit({ ...draft, total: e.target.value })}
+            />
+          </label>
+          {draft.stage === "For review" && (
+            <label className="check">
+              <input
+                type="checkbox"
+                required
+                checked={draft.verified}
+                onChange={(e) => edit({ ...draft, verified: e.target.checked })}
+              />
+              I checked written evidence for specs, full stock, warranty,
+              delivery, taxes and payment terms.
+            </label>
+          )}
+          <label>
+            Next step or draft question
+            <textarea
+              rows={2}
+              maxLength={800}
+              value={draft.next}
+              placeholder={question({ ...draft, next: "" })}
+              onChange={(e) => edit({ ...draft, next: e.target.value })}
+            />
+          </label>
+          <div className="buttons">
+            <button className="action" disabled={busy}>
+              {busy ? "Saving…" : "Save update"}
+            </button>
+            <button type="button" disabled={busy} onClick={() => edit(null)}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
+      <div role="status">{message}</div>
+      {!offers.length ? (
+        <p>
+          Review the buyer’s requirements, then add a supplier to track the
+          first conversation.
+        </p>
+      ) : (
+        <>
+          <p>
+            {ready.length} of {offers.length} ready for review. Follow-ups stay
+            here until you send them yourself.
+          </p>
+          {offers.map(({ entry: e, id }) => (
+            <article key={id}>
+              <div className="line">
+                <b>{e.supplier}</b>
+                <em data-state={e.stage}>
+                  {e.stage === "For review" && <CheckCircle2 />}
+                  {e.stage}
+                </em>
+                <b>{usd(e.total)}</b>
+              </div>
+              <div className="brief">{e.note}</div>
+              <p>
+                <strong>Next</strong> · {question(e)}
+              </p>
+              {!draft && <button onClick={() => start(e)}>Log update</button>}
+            </article>
+          ))}
+          <details>
+            <summary>Activity history ({items.length})</summary>
+            {items.map(({ entry: e, id, created }) => (
+              <div className="log" key={id}>
+                <small>
+                  {date(created)} · {e.supplier} · {e.stage} · {usd(e.total)}
+                </small>
+                <div>{e.note}</div>
+                {e.next && <p>{e.next}</p>}
+              </div>
+            ))}
+          </details>
+        </>
+      )}
+    </section>
+  );
+}
