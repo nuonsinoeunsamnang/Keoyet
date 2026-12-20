@@ -1,7 +1,113 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { Inquiry } from "@/lib/pilot";
 import { summary, draftInquiry } from "@/lib/research";
+
+import type { Research } from "@/lib/research";
+
+function Pictures({ data, lines }: { data: Research; lines: number[] }) {
+  const photos = data.photos?.filter((p) => lines.includes(p.line));
+  if (!photos?.length) return null;
+  return (
+    <div className="line photos">
+      {photos.map((p, index) => (
+        <a
+          key={index}
+          href={p.data}
+          download={p.label.replace(/[^a-zA-Z0-9_-]+/g, "-") || "product"}
+        >
+          <img
+            loading="lazy"
+            src={p.data}
+            alt={p.label}
+            width={116}
+            height={82}
+          />
+          <span>{p.label}</span>
+          <span>ទាញយករូបភាព · Download</span>
+        </a>
+      ))}
+    </div>
+  );
+}
+function Draft({
+  lead,
+  data,
+}: {
+  lead: Research["leads"][number];
+  data: Research;
+}) {
+  const [lang, choose] = useState<"km" | "en">("km");
+  const [message, notify] = useState("");
+  const fields = useRef<HTMLDivElement>(null);
+  const languages = ["km", "en"] as const;
+  async function copy() {
+    const t = fields.current?.querySelector<HTMLTextAreaElement>(
+      "textarea:not([hidden])",
+    );
+    if (!t) return;
+    try {
+      await navigator.clipboard.writeText(t.value);
+      notify(lang === "km" ? "បានចម្លងហើយ។" : "Draft copied.");
+    } catch {
+      t.focus();
+      t.select();
+      notify(
+        lang === "km"
+          ? "សូមចម្លងអត្ថបទដែលបានជ្រើសរើស។"
+          : "Copy the selected text manually.",
+      );
+    }
+  }
+  return (
+    <details>
+      <summary>សំណើសុំសម្រង់តម្លៃ · Supplier inquiry</summary>
+      <div className="line" role="group" aria-label="ភាសា / Language">
+        {languages.map((code) => (
+          <button
+            key={code}
+            lang={code}
+            aria-pressed={code === lang}
+            onClick={() => {
+              choose(code);
+              notify("");
+            }}
+          >
+            {code === "km" ? "ខ្មែរ" : "English"}
+          </button>
+        ))}
+      </div>
+      <div ref={fields}>
+        {languages.map((code) => (
+          <textarea
+            rows={9}
+            key={code}
+            lang={code}
+            aria-label={
+              (code === "km" ? "សំណើសុំសម្រង់តម្លៃ · " : "Draft for ") +
+              lead.supplier
+            }
+            hidden={code !== lang}
+            defaultValue={draftInquiry(lead, data.items, code)}
+            onChange={() => notify("")}
+          />
+        ))}
+      </div>
+      <div className="line">
+        <button className="action" onClick={copy}>
+          {lang === "km" ? "ចម្លងសារ" : "Copy draft"}
+        </button>
+        <span role="status">{message}</span>
+      </div>
+      <Pictures data={data} lines={lead.matches.map((m) => m.line)} />
+      <small>
+        {lang === "km"
+          ? "សូមពិនិត្យសារ និងភ្ជាប់រូបភាពដោយខ្លួនឯង មុននឹងផ្ញើ។"
+          : "Review the text and attach any images yourself before sending."}
+      </small>
+    </details>
+  );
+}
 
 export default function ResearchPanel({
   request: r,
@@ -144,6 +250,8 @@ export default function ResearchPanel({
         items.map((i, n) => (
           <div className="part" key={n}>
             <b>{summary(i)}</b>
+            {i.khmer && <div lang="km">{i.khmer.name}</div>}
+            <Pictures data={data} lines={[n + 1]} />
             <small>{i.evidence}</small>
             <p>{i.specs}</p>
             <details>
@@ -163,6 +271,21 @@ export default function ResearchPanel({
           </ul>
         </div>
       )}
+      {data.sources?.length ? (
+        <details>
+          <summary>
+            ប្រភពស្រាវជ្រាវ · Sources checked ({data.sources.length})
+          </summary>
+          {data.sources.map((s, i) => (
+            <p key={i}>
+              <a href={s.url} target="_blank" rel="noreferrer">
+                {s.source}
+              </a>{" "}
+              · {s.detail}
+            </p>
+          ))}
+        </details>
+      ) : null}
       <div role="status">{status}</div>
       {r.queued ? (
         <p>Updated research queued.</p>
@@ -223,30 +346,7 @@ export default function ResearchPanel({
                   <p>{m.check}</p>
                 </div>
               ))}
-              <details>
-                <summary>Review draft inquiry</summary>
-                <textarea
-                  rows={7}
-                  aria-label={"Draft for " + l.supplier}
-                  defaultValue={draftInquiry(l, items)}
-                />
-                <button
-                  onClick={async (e) => {
-                    const t = e.currentTarget
-                      .previousElementSibling as HTMLTextAreaElement;
-                    try {
-                      await navigator.clipboard.writeText(t.value);
-                      e.currentTarget?.blur();
-                      setStatus("Draft copied.");
-                    } catch {
-                      t.select();
-                      setStatus("Select and copy the draft manually.");
-                    }
-                  }}
-                >
-                  Copy draft
-                </button>
-              </details>
+              <Draft data={data} lead={l} key={r.reference + r.checkedAt} />
               {!editing && (
                 <button onClick={() => onLog(l.supplier)}>Log reply</button>
               )}

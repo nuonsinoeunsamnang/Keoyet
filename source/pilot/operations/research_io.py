@@ -1,4 +1,5 @@
 """One-use research writer for the Keoyet scheduled task. No credentials on disk."""
+import base64
 import json
 import os
 import re
@@ -36,8 +37,25 @@ def run(data):
         raise ValueError()
     body = {k: data[k] for k in ("reference", "report")}
     body["write_key"] = str(uuid.UUID(data["write_key"]))
+    photos = []
+    for image in data.get("images", []):
+        path = image["file"]
+        if not re.fullmatch(r"[A-Za-z0-9_-]+[.](?:jpg|jpeg|png)", path) or os.path.islink(path):
+            raise ValueError()
+        with open(path, "rb") as f:
+            raw = f.read(110001)
+        if len(raw) > 110000:
+            raise ValueError()
+        mime = "png" if raw.startswith(b"\x89PNG\r\n\x1a\n") else "jpeg"
+        photos.append({"line": image["line"], "label": image["label"],
+                       "data": "data:image/" + mime + ";base64," + base64.b64encode(raw).decode()})
+    if photos:
+        body["report"]["photos"] = photos
+    payload = json.dumps(body, ensure_ascii=False).encode()
+    if len(payload) > 200000:
+        raise ValueError()
     request = urllib.request.Request(
-        ORIGIN + "/api/research", data=json.dumps(body,ensure_ascii=False).encode(),
+        ORIGIN + "/api/research", data=payload,
         headers={"Content-Type": "application/json"},
     )
     with client.open(request, timeout=40) as response:

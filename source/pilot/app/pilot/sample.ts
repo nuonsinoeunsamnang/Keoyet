@@ -13,6 +13,12 @@ export const sample: Inquiry = {
     items: [
       {
         name: "Water dispensers",
+        khmer: {
+          name: "ម៉ាស៊ីនទឹកក្តៅទឹកត្រជាក់",
+          unit: "គ្រឿង",
+          specs:
+            "សូមបញ្ជាក់ចំនួនក្នុងស្តុក ការដឹកជញ្ជូន ការធានា និងការទូទាត់ក្រោយពេលដឹកជញ្ជូន។",
+        },
         quantity: 40,
         unit: "units",
         specs: "Confirm stock, delivery, warranty and payment after delivery.",
@@ -20,7 +26,22 @@ export const sample: Inquiry = {
         terms: ["water dispenser", "ម៉ាស៊ីនទឹកក្តៅទឹកត្រជាក់"],
       },
     ],
-    leads: [],
+    leads: [
+      {
+        supplier: "Supplier A",
+        telegram: null,
+        email: null,
+        matches: [
+          {
+            line: 1,
+            url: "https://example.org/",
+            listing: "Practice example only. No real listing.",
+            check: "Can we pay after delivery?",
+            checkKm: "តើយើងអាចទូទាត់ប្រាក់ក្រោយពេលទទួលទំនិញបានទេ?",
+          },
+        ],
+      },
+    ],
     questions: ["What type of dispenser is needed?"],
   },
   checkedAt: "2026-12-19T04:00:00Z",

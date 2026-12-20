@@ -91,3 +91,45 @@ test("one inquiry covers two lines without buyer data or a supposed quote", () =
     }).success,
   );
 });
+
+test("bilingual inquiries keep quantity, model and seller question separate from internal notes", () => {
+  const item = {
+    name: "Fan F3",
+    unit: "units",
+    quantity: 7,
+    specs: "Blue",
+    terms: ["Fan", "កង្ហារ"],
+    evidence: "private page",
+    khmer: { name: "កង្ហារ F3", unit: "គ្រឿង", specs: "ពណ៌ខៀវ" },
+  };
+  const match = {
+    line: 1,
+    url: "https://shop.example.test/",
+    listing: "internal",
+    check: "In stock?",
+    checkKm: "មានក្នុងស្តុកទេ?",
+  };
+  const lead = { supplier: "A", telegram: null, email: null, matches: [match] };
+  const data = { version: 2, items: [item], leads: [lead], questions: [] };
+  assert.ok(report.safeParse(data).success);
+  assert.ok(
+    !report.safeParse({ ...data, items: [{ ...item, khmer: undefined }] })
+      .success,
+  );
+  const km = draftInquiry(lead, [item], "km");
+  assert.match(km, /7 គ្រឿង · កង្ហារ F3/);
+  assert.match(km, /ពណ៌ខៀវ/);
+  assert.match(km, /មានក្នុងស្តុក/);
+  assert.doesNotMatch(km, /internal|private|In stock/);
+  assert.match(draftInquiry(lead, [item], "en"), /7 units · Fan F3/);
+  for (const photo of [
+    { line: 1, label: "Fan", data: "data:image/svg+xml;base64,PHN2Zz4=" },
+    { line: 1, label: "Fan", data: "https://example.test/tracker.jpg" },
+    {
+      line: 2,
+      label: "Fan",
+      data: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+    },
+  ])
+    assert.equal(report.safeParse({ ...data, photos: [photo] }).success, false);
+});

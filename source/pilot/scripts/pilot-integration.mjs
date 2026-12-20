@@ -153,12 +153,76 @@ try {
   assert.deepEqual(saved.research, report);
   assert.equal(saved.queued, 0);
   assert.equal((await job()).write_key, null);
+  const upgrade = (timestamp, id = body.get("submissionId")) =>
+    check(
+      endpoint,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          prepare: true,
+          reference,
+          submissionId: id,
+          upgradeFrom: timestamp,
+        }),
+      },
+      204,
+    );
+  await upgrade(saved.checkedAt, crypto.randomUUID());
+  assert.equal((await job()).write_key, null);
+  await upgrade(saved.checkedAt);
+  const key2 = (await job()).write_key;
+  assert.ok(key2 && key2 !== key);
+  await upgrade(saved.checkedAt);
+  assert.equal((await job()).write_key, key2);
+  const picture = {
+    line: 1,
+    label: "Sample",
+    data: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+  };
+  await send(
+    key2,
+    {
+      ...report,
+      version: 2,
+      items: [
+        {
+          ...report.items[0],
+          khmer: { name: "គំរូ", unit: "ឈុត", specs: "ពណ៌ក្រហម" },
+        },
+      ],
+      photos: [picture],
+    },
+    204,
+  );
+  const next = (await fetchData()).inbox[0];
+  await upgrade(next.checkedAt);
+  assert.equal((await job()).write_key, null);
+  assert.ok(!JSON.stringify(next).includes("base64"));
+  const imageUrl = origin + next.research.photos[0].data;
+  await check(imageUrl, {}, 401);
+  await check(
+    imageUrl,
+    {
+      headers: {
+        ...headers,
+        "oai-authenticated-user-email": "other@example.test",
+      },
+    },
+    403,
+  );
+  const img = await check(imageUrl, { headers }, 200);
+  assert.equal(img.headers.get("Content-Type"), "image/png");
+  assert.equal(
+    Buffer.from(await img.arrayBuffer()).toString("base64"),
+    picture.data.split(",")[1],
+  );
   const patch = {
     method: "PATCH",
     headers: { ...headers, origin, "Content-Type": "application/json" },
     body: JSON.stringify({
       reference,
-      completed: saved.checkedAt,
+      completed: next.checkedAt,
       items: [{ ...report.items[0], quantity: 7 }],
     }),
   };
@@ -169,6 +233,11 @@ try {
   );
   await check(endpoint, patch, 204);
   await check(endpoint, patch, 409);
+  await check(imageUrl, { headers }, 404);
+  assert.equal((await fetchData()).inbox[0].research.items[0].khmer, undefined);
+  console.log(
+    "PASS: legacy upgrade once, private image download, corrections clear stale translations and pictures",
+  );
   assert.equal((await fetchData()).inbox[0].research.items[0].quantity, 7);
   assert.notEqual((await job()).write_key, key);
   console.log(

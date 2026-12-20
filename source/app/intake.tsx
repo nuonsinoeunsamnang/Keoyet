@@ -14,11 +14,12 @@ import { type L, content } from "./site";
 type Props = {
   l: L;
   km: boolean;
+  selectLanguage: (km: boolean) => void;
   category: number;
   finish: () => void;
   setLocked: (lock: boolean) => void;
 };
-export function Intake({ l, km, category, finish, setLocked }: Props) {
+export function Intake({ l, km, selectLanguage, category, finish, setLocked }: Props) {
   const [stage, setStage] = useState(1);
   const [files, setFiles] = useState<File[]>([]);
   const [err, setErr] = useState("");
@@ -174,6 +175,10 @@ export function Intake({ l, km, category, finish, setLocked }: Props) {
         <ClipboardList />
         {l("Request for quotes", "សំណើសុំសម្រង់តម្លៃ")}
         <span>{stage} / 2</span>
+      </div>
+      <div className="request-languages" role="group" aria-label="ភាសា / Language">
+        <button type="button" lang="km" aria-pressed={km} onClick={() => selectLanguage(true)}>ខ្មែរ</button>
+        <button type="button" lang="en" aria-pressed={!km} onClick={() => selectLanguage(false)}>English</button>
       </div>
       <h2 id="dialog-title" tabIndex={-1} ref={title}>
         {stage === 1
