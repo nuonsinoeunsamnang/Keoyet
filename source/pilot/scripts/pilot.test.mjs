@@ -440,3 +440,67 @@ test("speech fails closed, escapes SSML, chooses an explicit voice and streams w
     502,
   );
 });
+
+test("operator contact corrections are scoped to supplier and request and never count as replies", () => {
+  const request = {
+    reference: "A",
+    description: "demo",
+    receivedAt: "2026-06-01",
+    research: {
+      items: [{ name: "Fan", terms: [] }],
+      leads: [
+        {
+          supplier: "Shop",
+          email: "old@example.test",
+          matches: [{ line: 1, listing: "Fan" }],
+        },
+      ],
+    },
+  };
+  const event = {
+    id: "contact",
+    reference: "A",
+    created: "2026-06-03",
+    entry: {
+      supplier: "Shop",
+      stage: "Contact",
+      contact: { email: "new@example.test", telegram: "@demo_shop" },
+      note: "Verified public directory",
+      verified: false,
+      total: "",
+      next: "",
+    },
+  };
+  assert.ok(entry.safeParse(event.entry).success);
+  assert.equal(
+    entry.safeParse({
+      ...event.entry,
+      contact: { email: null, telegram: "@x?text=a" },
+    }).success,
+    false,
+  );
+  assert.deepEqual(current([event]), []);
+  const rows = catalog([request, { ...request, reference: "B" }], [event])[0];
+  assert.ok(
+    rows
+      .filter((r) => r.reference === "A")
+      .every(
+        (r) => r.email === "new@example.test" && r.telegram === "@demo_shop",
+      ),
+  );
+  assert.ok(
+    rows
+      .filter((r) => r.reference === "B")
+      .every((r) => r.email === "old@example.test" && !r.telegram),
+  );
+  const cleared = {
+    ...event,
+    id: "cleared",
+    entry: { ...event.entry, contact: { email: null, telegram: null } },
+  };
+  assert.ok(
+    catalog([request], [cleared, event])[0].every(
+      (r) => !r.email && !r.telegram,
+    ),
+  );
+});

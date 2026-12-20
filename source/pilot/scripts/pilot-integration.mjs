@@ -401,6 +401,20 @@ try {
     sent: { channel: "Email", language: "km" },
   };
   await saveEvent(event);
+  const contact = {
+    supplier: "Shop",
+    stage: "Contact",
+    verified: false,
+    total: "",
+    note: "Supplier directory",
+    next: "",
+    contact: { email: "orders@example.test", telegram: "@example_shop" },
+  };
+  await saveEvent(
+    { ...contact, contact: { email: "bad", telegram: null } },
+    400,
+  );
+  await saveEvent(contact);
   const quote = {
     supplier: "Shop",
     stage: "Price record",
@@ -436,6 +450,7 @@ try {
   );
   await saveEvent(payment);
   const ledger = (await fetchData()).history;
+  assert.deepEqual(ledger.find((h) => h.entry.contact)?.entry, contact);
   assert.deepEqual(ledger.find((h) => h.entry.sent).entry.sent, event.sent);
   assert.deepEqual(
     ledger.find((h) => h.entry.price?.kind === "Quoted").entry.price,

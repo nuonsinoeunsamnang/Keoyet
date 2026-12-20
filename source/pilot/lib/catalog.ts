@@ -37,7 +37,13 @@ export function catalog(inbox: Inquiry[], history: Update[], query = "") {
     if (/^test only\b/im.test(request.description.trim())) continue;
     const r = request.research;
     const reference = request.reference;
+    // Owner edits are scoped to the request. Never route an inquiry to a
+    // similarly named supplier in another request.
+    const logs = history.filter((h) => h.reference === reference);
+    const contactFor = (supplier: string) =>
+      logs.find((h) => h.entry.contact && h.entry.supplier === supplier);
     for (const lead of r?.leads ?? []) {
+      const contact = contactFor(lead.supplier)?.entry.contact ?? lead;
       for (const match of lead.matches) {
         const item = r?.items[match.line - 1];
         if (!item) continue;
@@ -45,8 +51,8 @@ export function catalog(inbox: Inquiry[], history: Update[], query = "") {
           reference,
           supplier: lead.supplier,
           kind: match.basis === "shop" ? "Shop lead" : "Public listing",
-          email: lead.email ?? undefined,
-          telegram: lead.telegram ?? undefined,
+          email: contact.email ?? undefined,
+          telegram: contact.telegram ?? undefined,
           date: request.checkedAt ?? request.receivedAt,
           item: item.name,
           url: match.url,
@@ -60,7 +66,7 @@ export function catalog(inbox: Inquiry[], history: Update[], query = "") {
         });
       }
     }
-    for (const u of history.filter((h) => h.reference === reference)) {
+    for (const u of logs) {
       const e = u.entry,
         p = e.price;
       const verified =
@@ -80,6 +86,12 @@ export function catalog(inbox: Inquiry[], history: Update[], query = "") {
       add({
         reference,
         supplier: e.supplier,
+        ...(e.contact && contactFor(e.supplier) === u
+          ? {
+              email: e.contact.email ?? undefined,
+              telegram: e.contact.telegram ?? undefined,
+            }
+          : {}),
         date: p?.date ?? u.created,
         kind: p?.kind ?? (verified ? "Reviewed quote" : e.stage),
         item: p?.item ?? name,
