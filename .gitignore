@@ -20,3 +20,5 @@ vendor/bundle/
 .idea
 .vscode
 node_modules
+/source/pilot/dist/
+/keoyet-revision.txt

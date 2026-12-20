@@ -127,6 +127,7 @@ export async function PATCH(req: Request) {
     ...items[n],
     terms: [items[n].name],
     khmer: undefined,
+    categories: undefined,
   }));
   const result = await db
     .update(jobs)

@@ -23,6 +23,7 @@ export const sample: Inquiry = {
         unit: "units",
         specs: "Confirm stock, delivery, warranty and payment after delivery.",
         evidence: "Practice request",
+        categories: ["Appliance shops", "Office equipment dealers"],
         terms: ["water dispenser", "ម៉ាស៊ីនទឹកក្តៅទឹកត្រជាក់"],
       },
     ],
@@ -34,6 +35,7 @@ export const sample: Inquiry = {
         matches: [
           {
             line: 1,
+            basis: "shop",
             url: "https://example.org/",
             listing: "Practice example only. No real listing.",
             check: "Can we pay after delivery?",
@@ -42,7 +44,7 @@ export const sample: Inquiry = {
         ],
       },
     ],
-    questions: ["What type of dispenser is needed?"],
+    questions: [],
   },
   checkedAt: "2026-12-19T04:00:00Z",
   neededBy: null,
@@ -50,6 +52,27 @@ export const sample: Inquiry = {
     "40 water dispensers. Confirm stock, delivery, warranty and payment after delivery.",
 };
 export const examples: Update[] = [
+  ...[
+    [
+      "Supplier C",
+      "5360",
+      "$134 each · Delivery in 3 days · 12-month warranty",
+    ],
+    ["Supplier D", "5440", "$136 each · Delivery tomorrow · 24-month warranty"],
+  ].map(([supplier, total, terms]) => ({
+    id: supplier,
+    reference: "EXAMPLE",
+    created: "2026-12-19T05:05:00Z",
+    entry: {
+      supplier,
+      stage: "For review" as const,
+      verified: true,
+      total,
+      terms: terms + " · VAT and delivery included · Pay on delivery",
+      note: "Fictional full-order offer for all 40 units.",
+      next: "",
+    },
+  })),
   {
     id: "a",
     reference: "EXAMPLE",

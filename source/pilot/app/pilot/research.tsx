@@ -1,7 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import type { Inquiry } from "@/lib/pilot";
-import { summary, draftInquiry } from "@/lib/research";
+import { summary, draftInquiry, rankedLeads } from "@/lib/research";
 
 import type { Research } from "@/lib/research";
 
@@ -14,7 +14,7 @@ function Pictures({ data, lines }: { data: Research; lines: number[] }) {
         <a
           key={index}
           href={p.data}
-          download={p.label.replace(/[^a-zA-Z0-9_-]+/g, "-") || "product"}
+          download={"item-" + p.line + "-" + (index + 1)}
         >
           <img
             loading="lazy"
@@ -110,10 +110,12 @@ function Draft({
 }
 
 export default function ResearchPanel({
+  view,
   request: r,
   onLog,
   editing,
 }: {
+  view: string;
   request: Inquiry;
   onLog: (supplier: string) => void;
   editing: boolean;
@@ -123,7 +125,8 @@ export default function ResearchPanel({
     [correct, setCorrect] = useState(false),
     [status, setStatus] = useState(""),
     [busy, setBusy] = useState(false);
-  if (!data && !r.queued) return null;
+  if (!data && !r.queued)
+    return <p>No research yet. You can still add a supplier in Replies.</p>;
   if (!data)
     return (
       <article>
@@ -135,9 +138,7 @@ export default function ResearchPanel({
       </article>
     );
   const { items, leads, questions } = data;
-  const shown = leads.filter(
-    (l) => !line || l.matches.some((m) => m.line === line),
-  );
+  const shown = rankedLeads(leads, line);
   async function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
@@ -180,180 +181,196 @@ export default function ResearchPanel({
   }
   return (
     <div className="sourcing">
-      <div className="bar">
-        <h3>Requested items · {items.length}</h3>
-        <div className="line">
-          {!r.queued && items.length > 0 && r.reference !== "EXAMPLE" && (
-            <button onClick={() => setCorrect(!correct)}>
-              {correct ? "Cancel" : "Edit items"}
-            </button>
-          )}
-          <button onClick={download}>Export JSON</button>
-        </div>
-      </div>
-      {correct ? (
-        <form onSubmit={save}>
-          {items.map((item, i) => (
-            <fieldset key={i}>
-              <legend>Item {i + 1}</legend>
-              <label>
-                Product or service
-                <input
-                  name={"n" + i}
-                  required
-                  maxLength={180}
-                  defaultValue={item.name}
-                />
-              </label>
-              <div className="pair">
-                <label>
-                  Quantity
-                  <input
-                    name={"q" + i}
-                    type="number"
-                    min="0.000001"
-                    step="any"
-                    defaultValue={item.quantity ?? ""}
-                  />
-                </label>
-                <label>
-                  Unit
-                  <input
-                    name={"u" + i}
-                    required
-                    maxLength={50}
-                    defaultValue={item.unit}
-                  />
-                </label>
-              </div>
-              <label>
-                Specifications
-                <textarea
-                  name={"s" + i}
-                  rows={4}
-                  maxLength={1400}
-                  required
-                  defaultValue={item.specs}
-                />
-              </label>
-            </fieldset>
-          ))}
-          <p>
-            Saving clears old suggestions and queues a new search. Your supplier
-            log stays intact.
-          </p>
-          <button disabled={busy} className="action">
-            Save and research again
-          </button>
-        </form>
-      ) : (
-        items.map((i, n) => (
-          <div className="part" key={n}>
-            <b>{summary(i)}</b>
-            {i.khmer && <div lang="km">{i.khmer.name}</div>}
-            <Pictures data={data} lines={[n + 1]} />
-            <small>{i.evidence}</small>
-            <p>{i.specs}</p>
-            <details>
-              <summary>Search terms</summary>
-              <p>{i.terms.join(" · ")}</p>
-            </details>
-          </div>
-        ))
-      )}
-      {questions.length > 0 && (
-        <div className="ask">
-          <b>To clarify</b>
-          <ul>
-            {questions.map((q, i) => (
-              <li key={i}>{q}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {data.sources?.length ? (
-        <details>
-          <summary>
-            ប្រភពស្រាវជ្រាវ · Sources checked ({data.sources.length})
-          </summary>
-          {data.sources.map((s, i) => (
-            <p key={i}>
-              <a href={s.url} target="_blank" rel="noreferrer">
-                {s.source}
-              </a>{" "}
-              · {s.detail}
-            </p>
-          ))}
-        </details>
-      ) : null}
-      <div role="status">{status}</div>
-      {r.queued ? (
-        <p>Updated research queued.</p>
-      ) : (
-        <>
-          <div className="bar">
-            <h3>Supplier leads · {shown.length}</h3>
-            {items.length > 1 && (
-              <label>
-                <span>Filter </span>
-                <select
-                  aria-label="Filter leads by item"
-                  value={line}
-                  onChange={(e) => setLine(Number(e.target.value))}
-                >
-                  <option value={0}>All items</option>
-                  {items.map((i, n) => (
-                    <option value={n + 1} key={n}>
-                      {i.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+      <div hidden={view !== "Items"}>
+        <div className="bar">
+          <h3>Requested items · {items.length}</h3>
+          <div className="line">
+            {!r.queued && items.length > 0 && r.reference !== "EXAMPLE" && (
+              <button onClick={() => setCorrect(!correct)}>
+                {correct ? "Cancel" : "Edit items"}
+              </button>
             )}
+            <button onClick={download}>Export JSON</button>
           </div>
-          <small>
-            Public listings · {r.checkedAt?.slice(0, 10)} · Confirm stock and
-            terms directly. Nothing is sent automatically.
-          </small>
-          {shown.length === 0 && (
+        </div>
+        {correct ? (
+          <form onSubmit={save}>
+            {items.map((item, i) => (
+              <fieldset key={i}>
+                <legend>Item {i + 1}</legend>
+                <label>
+                  Product or service
+                  <input
+                    name={"n" + i}
+                    required
+                    maxLength={180}
+                    defaultValue={item.name}
+                  />
+                </label>
+                <div className="pair">
+                  <label>
+                    Quantity
+                    <input
+                      name={"q" + i}
+                      type="number"
+                      min="0.000001"
+                      step="any"
+                      defaultValue={item.quantity ?? ""}
+                    />
+                  </label>
+                  <label>
+                    Unit
+                    <input
+                      name={"u" + i}
+                      required
+                      maxLength={50}
+                      defaultValue={item.unit}
+                    />
+                  </label>
+                </div>
+                <label>
+                  Specifications
+                  <textarea
+                    name={"s" + i}
+                    rows={4}
+                    maxLength={1400}
+                    required
+                    defaultValue={item.specs}
+                  />
+                </label>
+              </fieldset>
+            ))}
             <p>
-              No supplier with supporting evidence found for this selection.
+              Saving clears old suggestions and queues a new search. Your
+              supplier log stays intact.
             </p>
-          )}
-          {shown.map((l) => (
-            <article key={l.supplier}>
-              <div className="bar">
-                <b>{l.supplier}</b>
-                <div className="line">
-                  {l.telegram && (
-                    <a
-                      href={"https://t.me/" + l.telegram.slice(1)}
-                      rel="noreferrer"
-                      target="_blank"
-                    >
-                      {l.telegram}
-                    </a>
-                  )}
-                  {l.email && <a href={"mailto:" + l.email}>{l.email}</a>}
-                </div>
-              </div>
-              {l.matches.map((m, i) => (
-                <div key={i} className="match">
-                  <a href={m.url} target="_blank" rel="noreferrer">
-                    {items[m.line - 1].name} · {new URL(m.url).hostname}
-                  </a>
-                  <div>{m.listing}</div>
-                  <p>{m.check}</p>
-                </div>
+            <button disabled={busy} className="action">
+              Save and research again
+            </button>
+          </form>
+        ) : (
+          items.map((i, n) => (
+            <div className="part" key={n}>
+              <b>{summary(i)}</b>
+              {i.khmer && <div lang="km">{i.khmer.name}</div>}
+              <Pictures data={data} lines={[n + 1]} />
+              <small>{i.evidence}</small>
+              <p>{i.specs}</p>
+              <details>
+                <summary>Search terms and shop types</summary>
+                {i.categories?.length ? (
+                  <p>{i.categories.join(" · ")}</p>
+                ) : null}
+                <p>{i.terms.join(" · ")}</p>
+              </details>
+            </div>
+          ))
+        )}
+        {questions.length > 0 && (
+          <div className="ask">
+            <b>To clarify</b>
+            <ul>
+              {questions.map((q, i) => (
+                <li key={i}>{q}</li>
               ))}
-              <Draft data={data} lead={l} key={r.reference + r.checkedAt} />
-              {!editing && (
-                <button onClick={() => onLog(l.supplier)}>Log reply</button>
+            </ul>
+          </div>
+        )}
+        <div role="status">{status}</div>
+      </div>
+      <div hidden={view !== "Suppliers"}>
+        {data.sources?.length ? (
+          <details>
+            <summary>
+              ប្រភពស្រាវជ្រាវ · Sources checked ({data.sources.length})
+            </summary>
+            {data.sources.map((s, i) => (
+              <p key={i}>
+                <a href={s.url} target="_blank" rel="noreferrer">
+                  {s.source}
+                </a>{" "}
+                · {s.detail}
+              </p>
+            ))}
+          </details>
+        ) : null}
+        {r.queued ? (
+          <p>Updated research queued.</p>
+        ) : (
+          <>
+            <div className="bar">
+              <h3>Supplier leads · {shown.length}</h3>
+              {items.length > 1 && (
+                <label>
+                  <span>Filter </span>
+                  <select
+                    aria-label="Filter leads by item"
+                    value={line}
+                    onChange={(e) => setLine(Number(e.target.value))}
+                  >
+                    <option value={0}>All items</option>
+                    {items.map((i, n) => (
+                      <option value={n + 1} key={n}>
+                        {i.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
               )}
-            </article>
-          ))}
-        </>
-      )}
+            </div>
+            <small>
+              Public listings · {r.checkedAt?.slice(0, 10)} · Confirm stock and
+              terms directly. Nothing is sent automatically.
+            </small>
+            {shown.length === 0 && (
+              <p>
+                No supplier with supporting evidence found for this selection.
+              </p>
+            )}
+            {shown.map((l) => (
+              <article key={l.supplier}>
+                <div className="bar">
+                  <b>{l.supplier}</b>
+                  <div className="line">
+                    {l.telegram && (
+                      <a
+                        href={"https://t.me/" + l.telegram.slice(1)}
+                        rel="noreferrer"
+                        target="_blank"
+                      >
+                        {l.telegram}
+                      </a>
+                    )}
+                    {l.email && <a href={"mailto:" + l.email}>{l.email}</a>}
+                  </div>
+                </div>
+                {l.matches.map((m, i) => (
+                  <div key={i} className="match">
+                    <em>
+                      {m.basis === "shop"
+                        ? "Shop type · ask first"
+                        : m.basis === "model"
+                          ? "Model listed"
+                          : m.basis === "product"
+                            ? "Product family"
+                            : "Check fit"}
+                    </em>{" "}
+                    <a href={m.url} target="_blank" rel="noreferrer">
+                      {items[m.line - 1].name} · {new URL(m.url).hostname}
+                    </a>
+                    <div>{m.listing}</div>
+                    <p>{m.check}</p>
+                  </div>
+                ))}
+                <Draft data={data} lead={l} key={r.reference + r.checkedAt} />
+                {!editing && (
+                  <button onClick={() => onLog(l.supplier)}>Log reply</button>
+                )}
+              </article>
+            ))}
+          </>
+        )}
+      </div>
     </div>
   );
 }
