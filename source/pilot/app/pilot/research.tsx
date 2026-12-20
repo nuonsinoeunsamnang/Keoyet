@@ -15,6 +15,7 @@ function Pictures({ data, lines }: { data: Research; lines: number[] }) {
           key={index}
           href={p.data}
           download={"item-" + p.line + "-" + (index + 1)}
+          referrerPolicy="no-referrer"
         >
           <img
             loading="lazy"
@@ -251,11 +252,25 @@ export default function ResearchPanel({
         ) : (
           items.map((i, n) => (
             <div className="part" key={n}>
-              <b>{summary(i)}</b>
-              {i.khmer && <div lang="km">{i.khmer.name}</div>}
-              <Pictures data={data} lines={[n + 1]} />
-              <small>{i.evidence}</small>
-              <p>{i.specs}</p>
+              <div className="item-row">
+                <Pictures data={data} lines={[n + 1]} />
+                <div>
+                  <b>{summary(i)}</b>
+                  {i.khmer && <div lang="km">{i.khmer.name}</div>}
+                  <small>{i.evidence}</small>
+                  {r.files.length > 0 &&
+                    !data.photos?.some((p) => p.line === n + 1) && (
+                      <small>
+                        {r.queued
+                          ? "Photo review pending"
+                          : data.photoLines || data.version === 2
+                            ? "No matching product photo found"
+                            : "No photo linked yet"}
+                      </small>
+                    )}
+                  <p>{i.specs}</p>
+                </div>
+              </div>
               <details>
                 <summary>Search terms and shop types</summary>
                 {i.categories?.length ? (

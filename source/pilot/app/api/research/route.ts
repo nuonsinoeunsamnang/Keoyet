@@ -2,7 +2,7 @@ import { z } from "zod";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { requests, researchJobs as jobs } from "@/db/schema";
-import { report } from "@/lib/research";
+import { report, photo } from "@/lib/research";
 import { env } from "cloudflare:workers";
 import { access } from "@/lib/operator";
 
@@ -56,7 +56,7 @@ export async function POST(req: Request) {
               eq(jobs.reference, reference),
               eq(jobs.completed, body.upgradeFrom),
               isNull(jobs.writeKey),
-              sql`json_extract(${jobs.report}, '$.version') IS NULL`,
+              sql`json_extract(${jobs.report}, '$.version') IS NULL AND json_extract(${jobs.report}, '$.photoLines') IS NULL`,
             ),
           );
       }
@@ -67,12 +67,52 @@ export async function POST(req: Request) {
   // credential to this submission in the same JSON envelope as the result.
   const key = body.write_key;
   if (!z.string().uuid().safeParse(key).success) return response(401);
+  // An old completed request may need only its pictures populated. The
+  // server retains the complete report and quote timestamp, even when the
+  // research tool only has a truncated view. Consume the same one-use key.
+  if (body.photoFor !== undefined) {
+    const input = z
+      .object({
+        photoFor: z.string().datetime(),
+        photos: z.array(photo).max(24),
+      })
+      .safeParse(body);
+    if (!input.success) return response(422);
+    const guard = and(
+      eq(jobs.reference, reference),
+      eq(jobs.writeKey, key),
+      eq(jobs.completed, input.data.photoFor),
+      sql`json_extract(${jobs.report}, '$.version') IS NULL AND json_extract(${jobs.report}, '$.photoLines') IS NULL`,
+    );
+    const row = await db
+      .select({ value: jobs.report })
+      .from(jobs)
+      .where(guard)
+      .get();
+    if (!row?.value || row.value.photos?.length) return response(403);
+    const photos = input.data.photos;
+    const value = {
+      photoLines: photos.map((p) => p.line),
+      ...row.value,
+      photos,
+    };
+    if (!report.safeParse(value).success) return response(422);
+    const saved = await db
+      .update(jobs)
+      .set({ report: value, writeKey: null })
+      .where(guard)
+      .returning({ ref: jobs.reference });
+    return response(saved.length ? 204 : 403);
+  }
   const data = report.safeParse(body.report);
   if (!data.success) return response(422);
   const saved = await db
     .update(jobs)
     .set({
-      report: data.data,
+      report: {
+        ...data.data,
+        photoLines: data.data.photos?.map((p) => p.line),
+      },
       completed: new Date().toISOString(),
       writeKey: null,
     })

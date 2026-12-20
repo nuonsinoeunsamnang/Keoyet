@@ -327,6 +327,49 @@ try {
     Buffer.from(await img.arrayBuffer()).toString("base64"),
     picture.data.split(",")[1],
   );
+  // Replay the old report in isolated storage. Photo repair must not reset
+  // the existing supplier information, matching timestamp or quote eligibility.
+  const legacy = {
+    items: report.items,
+    questions: report.questions,
+    leads: next.research.leads,
+  };
+  await db
+    .prepare("UPDATE research_jobs SET report=? WHERE reference=?")
+    .bind(JSON.stringify(legacy), reference)
+    .run();
+  await upgrade(next.checkedAt);
+  const repairKey = (await job()).write_key;
+  const repair = (photos, code, at = next.checkedAt) =>
+    check(
+      endpoint,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          reference,
+          write_key: repairKey,
+          photoFor: at,
+          photos,
+        }),
+      },
+      code,
+    );
+  await repair([{ ...picture, line: 2 }], 422);
+  await repair([picture], 403, "2020-01-01T00:00:00Z");
+  await repair([picture], 204);
+  await repair([picture], 403);
+  await upgrade(next.checkedAt);
+  assert.equal((await job()).write_key, null);
+  const fixed = (await fetchData()).inbox[0];
+  assert.deepEqual(fixed.research.leads, legacy.leads);
+  assert.deepEqual(fixed.research.photoLines, [1]);
+  assert.equal(fixed.checkedAt, next.checkedAt);
+  assert.equal(buyerDraft(fixed, (await fetchData()).history), draft);
+  await check(origin + fixed.research.photos[0].data, { headers }, 200);
+  console.log(
+    "PASS: image-only upgrade preserves offers and leads, refuses stale writes and repeats",
+  );
   const patch = {
     method: "PATCH",
     headers: { ...headers, origin, "Content-Type": "application/json" },

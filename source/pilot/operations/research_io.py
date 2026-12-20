@@ -45,6 +45,22 @@ def clean_photo(path, budget):
     raise ValueError()
 
 
+def pdf_candidates(path):
+    """Prepare bounded local input for visual matching, never a public upload."""
+    prefix = "candidate-" + uuid.uuid4().hex[:8]
+    listing = subprocess.run(["pdfimages", "-list", path], capture_output=True,
+                             timeout=20, check=True).stdout.decode("ascii", "replace")
+    rows = [r.split() for r in listing.splitlines()[2:] if r.strip()]
+    if len(rows) > 100 or sum(int(r[3])*int(r[4]) for r in rows) > 50000000:
+        raise ValueError("Inspect large document in page ranges")
+    if rows:
+        subprocess.run(["pdfimages","-png",path,prefix], capture_output=True,
+                       timeout=45, check=True)
+    return [{"file": f"{prefix}-{int(r[1]):03d}.png", "page": int(r[0])}
+            for r in rows if r[2] == "image" and
+            os.path.isfile(f"{prefix}-{int(r[1]):03d}.png")]
+
+
 def run(data):
     client = urllib.request.build_opener(FixedOrigin)
     action = data["action"]
@@ -66,10 +82,15 @@ def run(data):
         with tempfile.NamedTemporaryFile(dir=".", delete=False) as f:
             f.write(content)
             print(os.path.basename(f.name))
+        if content.startswith(b"%PDF-"):
+            try:
+                print(json.dumps({"review": pdf_candidates(f.name)}))
+            except Exception:
+                print("Inspect the PDF manually. Automatic extraction incomplete.")
         return
-    if action != "save":
+    if action not in ("save", "photos"):
         raise ValueError()
-    body = {k: data[k] for k in ("reference", "report")}
+    body = {"reference": data["reference"]}
     body["write_key"] = str(uuid.UUID(data["write_key"]))
     photos = []
     for image in data.get("images", []):
@@ -80,8 +101,12 @@ def run(data):
         mime = "jpeg"
         photos.append({"line": image["line"], "label": image["label"],
                        "data": "data:image/" + mime + ";base64," + base64.b64encode(raw).decode()})
-    if photos:
-        body["report"]["photos"] = photos
+    if action == "photos":
+        body.update({"photos": photos, "photoFor": data["completed"]})
+    else:
+        body["report"] = data["report"]
+        if photos:
+            body["report"]["photos"] = photos
     payload = json.dumps(body, ensure_ascii=False).encode()
     if len(payload) > 200000:
         raise ValueError()

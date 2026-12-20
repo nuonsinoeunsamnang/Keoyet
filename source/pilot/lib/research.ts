@@ -64,7 +64,7 @@ const lead = z
       .max(100),
   })
   .strict();
-const photo = z
+export const photo = z
   .object({
     line: z.number().int().positive(),
     label: required.max(90),
@@ -86,6 +86,7 @@ const photo = z
 
 export const report = z
   .object({
+    photoLines: z.array(z.number().int().positive()).max(24).optional(),
     version: z.literal(2).optional(),
     sources: z
       .array(
