@@ -52,6 +52,41 @@ try {
     },
     403,
   );
+  const speechPost = {
+    method: "POST",
+    headers: { origin, "Content-Type": "application/json" },
+    body: JSON.stringify({ lang: "km", text: "សួស្តី" }),
+  };
+  await check(url + "?voice=1", speechPost, 401);
+  await check(
+    url + "?voice=1",
+    {
+      ...speechPost,
+      headers: {
+        ...speechPost.headers,
+        ...headers,
+        "oai-authenticated-user-email": "other@example.test",
+      },
+    },
+    403,
+  );
+  await check(
+    url + "?voice=1",
+    {
+      ...speechPost,
+      headers: {
+        ...speechPost.headers,
+        ...headers,
+        origin: "https://other.test",
+      },
+    },
+    403,
+  );
+  await check(
+    url + "?voice=1",
+    { ...speechPost, headers: { ...speechPost.headers, ...headers } },
+    503,
+  );
   const body = new FormData();
   for (const [k, v] of Object.entries({
     submissionId: crypto.randomUUID(),
@@ -346,8 +381,75 @@ try {
     },
     201,
   );
+  const saveEvent = (entry, status = 201) =>
+    check(
+      url,
+      {
+        method: "POST",
+        headers: { ...speechPost.headers, ...headers },
+        body: JSON.stringify({ reference, id: crypto.randomUUID(), entry }),
+      },
+      status,
+    );
+  const event = {
+    supplier: "Shop",
+    stage: "Outreach",
+    verified: false,
+    total: "",
+    note: "Manual confirmation",
+    next: "",
+    sent: { channel: "Email", language: "km" },
+  };
+  await saveEvent(event);
+  const quote = {
+    supplier: "Shop",
+    stage: "Price record",
+    verified: false,
+    total: "",
+    note: "Written quote",
+    next: "",
+    price: { ...price, kind: "Quoted", market: "Siem Reap", confirmed: true },
+  };
+  await saveEvent(
+    { ...quote, price: { ...quote.price, kind: "Advertised" } },
+    400,
+  );
+  const savedQuote = await (await saveEvent(quote)).json();
+  const payment = {
+    ...quote,
+    note: "Payment receipt",
+    price: {
+      ...quote.price,
+      kind: "Paid",
+      unitPrice: 4900,
+      quoteId: savedQuote.id,
+    },
+  };
+  await saveEvent({ ...payment, supplier: "Another shop" }, 400);
+  await saveEvent(
+    { ...payment, price: { ...payment.price, quantity: 50 } },
+    400,
+  );
+  await saveEvent(
+    { ...payment, price: { ...payment.price, quoteId: crypto.randomUUID() } },
+    400,
+  );
+  await saveEvent(payment);
   const ledger = (await fetchData()).history;
-  assert.deepEqual(ledger.find((h) => h.entry.price)?.entry.price, price);
+  assert.deepEqual(ledger.find((h) => h.entry.sent).entry.sent, event.sent);
+  assert.deepEqual(
+    ledger.find((h) => h.entry.price?.kind === "Quoted").entry.price,
+    quote.price,
+  );
+  assert.deepEqual(
+    ledger.find((h) => h.entry.price?.kind === "Paid" && !h.entry.price.quoteId)
+      ?.entry.price,
+    price,
+  );
+  assert.deepEqual(
+    ledger.find((h) => h.entry.price?.quoteId === savedQuote.id)?.entry,
+    payment,
+  );
   assert.equal(buyerDraft(next, ledger), draft);
   console.log(
     "PASS: private paid price persists without affecting buyer email",

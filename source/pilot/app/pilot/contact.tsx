@@ -1,0 +1,256 @@
+"use client";
+import { useEffect, useState, useRef } from "react";
+import { Mail, Send, Volume2, Square, Download, Share2 } from "lucide-react";
+import {
+  compose,
+  type Channel,
+  type Contact,
+  type Language,
+} from "@/lib/outreach";
+
+export function ContactButtons({
+  contact,
+  text,
+  lang,
+  demo,
+  onOpen,
+}: {
+  contact: Contact;
+  text?: string;
+  lang?: Language;
+  demo: boolean;
+  onOpen?: (channel: Channel) => void;
+}) {
+  const [notice, show] = useState("");
+  const available = (["Email", "Telegram"] as const).filter((channel) =>
+    compose(channel, contact),
+  );
+  if (!available.length) return null;
+  function open(channel: Channel) {
+    const link = compose(channel, contact, text, lang);
+    if (!link) return;
+    if (demo) {
+      show("Practice only · " + channel + " draft ready. No app opened.");
+    } else {
+      show("");
+      if (link.copyFirst) {
+        show(
+          "Long draft · Paste the copied text in " +
+            channel +
+            ". Split long messages if needed.",
+        );
+        try {
+          navigator.clipboard
+            .writeText(text!)
+            .catch(() =>
+              show(
+                "Copy the draft manually and paste it into " + channel + ".",
+              ),
+            );
+        } catch {
+          show("Copy the draft manually and paste it into " + channel + ".");
+        }
+      }
+      if (channel === "Email") window.location.href = link.url;
+      else window.open(link.url, "_blank", "noopener,noreferrer");
+    }
+    onOpen?.(channel);
+  }
+  return (
+    <>
+      {available.map((channel) => {
+        const to = channel === "Email" ? contact.email : contact.telegram;
+        return (
+          <button
+            className="channel"
+            type="button"
+            key={channel}
+            title={to ?? ""}
+            disabled={text !== undefined && !text.trim()}
+            onClick={() => open(channel)}
+          >
+            {channel === "Email" ? <Mail size={17} /> : <Send size={17} />}
+            {text === undefined ? to : channel}
+          </button>
+        );
+      })}
+      {notice && <small role="status">{notice}</small>}
+    </>
+  );
+}
+
+export function VoiceNote({
+  text,
+  lang,
+  ready,
+  onExport,
+}: {
+  text: string;
+  lang: Language;
+  ready: boolean;
+  onExport: () => void;
+}) {
+  const [playing, play] = useState(false);
+  const [status, notify] = useState("");
+  const [busy, lock] = useState(false);
+  const [audio, setAudio] = useState<File>();
+  const [src, setSrc] = useState("");
+  // Start loading the device voice list before the first playback gesture.
+  useEffect(() => {
+    window.speechSynthesis?.getVoices();
+  }, []);
+  const pending = useRef<AbortController | null>(null);
+  const utterance = useRef<SpeechSynthesisUtterance | null>(null);
+  function stop() {
+    if (utterance.current) {
+      utterance.current = null;
+      window.speechSynthesis.cancel();
+    }
+    play(false);
+  }
+  useEffect(() => {
+    // Never leave stale audio available after changing the inquiry or language.
+    setAudio(undefined);
+    notify("");
+    lock(false);
+    return () => {
+      pending.current?.abort();
+      stop();
+    };
+  }, [text, lang]);
+  useEffect(() => {
+    if (!audio) {
+      setSrc("");
+      return;
+    }
+    const url = URL.createObjectURL(audio);
+    setSrc(url);
+    return () => URL.revokeObjectURL(url);
+  }, [audio]);
+  function preview() {
+    if (playing) return stop();
+    notify("");
+    const engine = window.speechSynthesis;
+    const voice = engine
+      ?.getVoices()
+      .find(
+        (v) => v.localService && v.lang.toLowerCase().split(/[-_]/)[0] === lang,
+      );
+    if (!voice)
+      return notify(
+        "No local " +
+          (lang === "km" ? "Khmer" : "English") +
+          " voice found. Install a device voice or use the MP3 option when available.",
+      );
+    const speech = new SpeechSynthesisUtterance(text);
+    speech.voice = voice;
+    speech.lang = voice.lang;
+    speech.onend = speech.onerror = (e: SpeechSynthesisEvent) => {
+      if (utterance.current !== speech) return;
+      utterance.current = null;
+      play(false);
+      if (e.type === "error")
+        notify("Device playback failed. Check the installed voice.");
+    };
+    utterance.current = speech;
+    play(true);
+    engine.speak(speech);
+  }
+  async function generate() {
+    stop();
+    notify("");
+    lock(true);
+    const controller = new AbortController();
+    pending.current = controller;
+    try {
+      const res = await fetch("/api/pilot?voice=1", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text, lang }),
+        signal: controller.signal,
+      });
+      if (!res.ok || !res.headers.get("content-type")?.startsWith("audio/mpeg"))
+        throw Error();
+      const blob = await res.blob();
+      if (!blob.size) throw Error();
+      if (!controller.signal.aborted)
+        setAudio(
+          new File([blob], "keoyet-" + lang + ".mp3", { type: "audio/mpeg" }),
+        );
+    } catch {
+      if (!controller.signal.aborted)
+        notify(
+          "Couldn’t generate audio. Check speech settings or use a text draft.",
+        );
+    } finally {
+      if (!controller.signal.aborted) lock(false);
+    }
+  }
+  async function share(file: File) {
+    try {
+      await navigator.share({ files: [file] });
+      onExport();
+    } catch (error) {
+      if ((error as Error).name !== "AbortError")
+        notify("Download the MP3 and attach it manually.");
+    }
+  }
+  return (
+    <div className="voice">
+      <div className="line">
+        <button type="button" onClick={preview} disabled={!text.trim() || busy}>
+          {playing ? <Square size={16} /> : <Volume2 size={17} />}
+          {playing ? "Stop" : "Listen on device"}
+        </button>
+        {ready && !audio && (
+          <button
+            className="channel"
+            type="button"
+            onClick={generate}
+            disabled={busy || !text.trim() || text.length > 2500}
+          >
+            {busy ? "Generating…" : "Create MP3"}
+          </button>
+        )}
+      </div>
+      {ready ? (
+        <small>
+          Creating an MP3 sends only this draft to Azure Speech.{" "}
+          {text.length > 2500 && "Shorten to 2,500 characters."}
+        </small>
+      ) : (
+        <small>
+          Playback uses an installed voice. MP3 sharing needs Azure Speech
+          configured in Keoyet.
+        </small>
+      )}
+      {audio && src && (
+        <>
+          <audio
+            aria-label="Review voice message"
+            controls
+            src={src}
+            onPlay={stop}
+          />
+          <div className="line">
+            {navigator.canShare?.({ files: [audio] }) && (
+              <button className="channel" onClick={() => share(audio)}>
+                <Share2 size={17} />
+                Share audio
+              </button>
+            )}
+            <a onClick={onExport} download={audio.name} href={src}>
+              <Download size={17} />
+              Download MP3
+            </a>
+          </div>
+          <small>
+            Listen first. Choose the supplier in your sharing app or attach the
+            MP3 to the chat or email.
+          </small>
+        </>
+      )}
+      <div role="status">{status}</div>
+    </div>
+  );
+}

@@ -1,19 +1,44 @@
 "use client";
 import { useState } from "react";
 import type { Inquiry, Update } from "@/lib/pilot";
-import { catalog } from "@/lib/catalog";
+import { benchmarks, catalog } from "@/lib/catalog";
+import { ContactButtons } from "./contact";
+const fmt = (v: number) =>
+  v.toLocaleString("en-US", { maximumFractionDigits: 6 });
 export default function Catalog({
   inbox,
   history,
   open,
+  demo,
 }: {
   inbox: Inquiry[];
+  demo: boolean;
   history: Update[];
   open: (reference: string) => void;
 }) {
   const [query, search] = useState("");
   const [pricesOnly, restrict] = useState(false);
-  const groups = catalog(inbox, history, query)
+  const all = catalog(inbox, history);
+  const visible = query ? catalog(inbox, history, query) : all;
+  const visibleIds = new Set(visible.flat().map((row) => row.id));
+  const contactsByName = new Map(
+    all.flatMap((rows) => {
+      const contacts = [
+        ...new Set(
+          rows
+            .flatMap((r) => [r.email, r.telegram])
+            .filter((v): v is string => !!v),
+        ),
+      ];
+      return rows.map((r) => [r.supplier, contacts] as const);
+    }),
+  );
+  const comparisons = benchmarks(all.flat()).filter(
+    (group) =>
+      !query.trim() ||
+      group.samples.some((sample) => visibleIds.has(sample.id)),
+  );
+  const groups = visible
     .map((rows) =>
       rows.filter(
         (r) =>
@@ -43,10 +68,65 @@ export default function Catalog({
         value={query}
         onChange={(e) => search(e.target.value)}
       />
-      <p>
-        Check quantity, specifications, tax and delivery before using a past
-        price. Public listings are unconfirmed.
-      </p>
+      <div className="comparisons">
+        <h3>Negotiation benchmarks</h3>
+        <small>
+          Last 90 days · Latest checked unit price per supplier, with tax and
+          delivery. Only identical specifications, quantity, location, currency
+          and terms are grouped.
+        </small>
+        {!comparisons.length && (
+          <p>
+            No comparable prices yet. Record a written quote or completed
+            payment and check its evidence to start.
+          </p>
+        )}
+        {comparisons.map(({ key, samples, median }) => {
+          const first = samples[0],
+            n = samples.length;
+          return (
+            <details key={key}>
+              <summary>
+                <b>
+                  {first.kind} · {first.item} · {first.quantity} {first.unit} ·{" "}
+                  {first.market}
+                </b>
+                <span>
+                  {n} {n === 1 ? "supplier" : "suppliers"}
+                </span>
+                <strong>
+                  {median === null
+                    ? 3 - n + " more needed"
+                    : "Median " +
+                      first.currency +
+                      " " +
+                      fmt(median) +
+                      " per " +
+                      first.unit}
+                </strong>
+              </summary>
+              <p>
+                {first.specs} · {first.terms}
+              </p>
+              {median !== null && (
+                <p>
+                  Range · {first.currency} {fmt(first.perUnit!)} –{" "}
+                  {fmt(samples[n - 1].perUnit!)} per {first.unit}
+                </p>
+              )}
+              {samples.map((row) => (
+                <div className="line" key={row.supplier}>
+                  <b>{row.supplier}</b> · {row.currency} {fmt(row.perUnit!)} ·{" "}
+                  {row.date}
+                  <button onClick={() => open(row.reference)}>
+                    Open request
+                  </button>
+                </div>
+              ))}
+            </details>
+          );
+        })}
+      </div>
       {!groups.length && (
         <p>
           {pricesOnly
@@ -56,11 +136,7 @@ export default function Catalog({
       )}
       {groups.map((rows) => {
         const name = rows[0].supplier;
-        const contacts = [
-          ...new Set(
-            rows.flatMap((r) => [r.email, r.telegram]).filter(Boolean),
-          ),
-        ];
+        const contacts = contactsByName.get(name) ?? [];
         return (
           <details key={name}>
             <summary>
@@ -69,7 +145,21 @@ export default function Catalog({
                 {rows.length} {rows.length === 1 ? "record" : "records"}
               </span>
             </summary>
-            {contacts.length > 0 && <p>{contacts.join(" · ")}</p>}
+            {contacts.length > 0 && (
+              <div className="line">
+                {contacts.map((value) => (
+                  <ContactButtons
+                    key={value}
+                    demo={demo}
+                    contact={
+                      value.startsWith("@")
+                        ? { telegram: value }
+                        : { email: value }
+                    }
+                  />
+                ))}
+              </div>
+            )}
             {rows.map((r, n) => (
               <article key={n}>
                 <div className="line">
@@ -89,6 +179,11 @@ export default function Catalog({
                 )}
                 {r.amount && <div>Full order · USD {r.amount}</div>}
                 {r.specs && <small>{r.specs}</small>}
+                {r.market && (
+                  <small>
+                    {r.market} {r.checked ? "· Evidence checked" : ""}
+                  </small>
+                )}
                 <div className="brief">{r.detail}</div>
                 {r.terms && <p>{r.terms}</p>}
                 <div className="line">

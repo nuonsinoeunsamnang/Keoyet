@@ -1,6 +1,9 @@
 "use client";
 import { useRef, useState } from "react";
-import type { Inquiry } from "@/lib/pilot";
+import { Volume2 } from "lucide-react";
+import { ContactButtons, VoiceNote } from "./contact";
+import type { Language } from "@/lib/outreach";
+import type { Inquiry, Entry, Update } from "@/lib/pilot";
 import { summary, draftInquiry, rankedLeads } from "@/lib/research";
 
 import type { Research } from "@/lib/research";
@@ -34,79 +37,153 @@ function Pictures({ data, lines }: { data: Research; lines: number[] }) {
 function Draft({
   lead,
   data,
+  demo,
+  voiceReady,
+  onSent,
+  latest,
 }: {
   lead: Research["leads"][number];
   data: Research;
+  demo: boolean;
+  voiceReady: boolean;
+  onSent: (supplier: string, sent: NonNullable<Entry["sent"]>) => Promise<void>;
+  latest?: Update;
 }) {
-  const [lang, choose] = useState<"km" | "en">("km");
+  const [lang, choose] = useState<Language>("km");
+  const [drafts, edit] = useState(() => ({
+    km: draftInquiry(lead, data.items, "km"),
+    en: draftInquiry(lead, data.items, "en"),
+  }));
   const [message, notify] = useState("");
-  const fields = useRef<HTMLDivElement>(null);
-  const languages = ["km", "en"] as const;
+  const [voice, toggle] = useState(false);
+  const [opened, setOpened] = useState<NonNullable<Entry["sent"]>>();
+  const [busy, lock] = useState(false);
+  const field = useRef<HTMLTextAreaElement>(null);
+  const text = drafts[lang];
+  const km = lang === "km";
   async function copy() {
-    const t = fields.current?.querySelector<HTMLTextAreaElement>(
-      "textarea:not([hidden])",
-    );
-    if (!t) return;
     try {
-      await navigator.clipboard.writeText(t.value);
-      notify(lang === "km" ? "បានចម្លងហើយ។" : "Draft copied.");
+      await navigator.clipboard.writeText(text);
+      notify(km ? "បានចម្លងហើយ។" : "Draft copied.");
     } catch {
-      t.focus();
-      t.select();
+      field.current?.focus();
+      field.current?.select();
       notify(
-        lang === "km"
+        km
           ? "សូមចម្លងអត្ថបទដែលបានជ្រើសរើស។"
           : "Copy the selected text manually.",
       );
     }
   }
+  async function confirm() {
+    if (!opened || busy) return;
+    lock(true);
+    try {
+      await onSent(lead.supplier, opened);
+      setOpened(undefined);
+      notify("Sent message logged.");
+    } catch {
+      notify("Save unconfirmed. Check activity before retrying.");
+    } finally {
+      lock(false);
+    }
+  }
   return (
-    <details>
-      <summary>សំណើសុំសម្រង់តម្លៃ · Supplier inquiry</summary>
-      <div className="line" role="group" aria-label="ភាសា / Language">
-        {languages.map((code) => (
-          <button
-            key={code}
-            lang={code}
-            aria-pressed={code === lang}
-            onClick={() => {
-              choose(code);
-              notify("");
-            }}
-          >
-            {code === "km" ? "ខ្មែរ" : "English"}
-          </button>
-        ))}
-      </div>
-      <div ref={fields}>
-        {languages.map((code) => (
-          <textarea
-            rows={9}
-            key={code}
-            lang={code}
-            aria-label={
-              (code === "km" ? "សំណើសុំសម្រង់តម្លៃ · " : "Draft for ") +
-              lead.supplier
-            }
-            hidden={code !== lang}
-            defaultValue={draftInquiry(lead, data.items, code)}
-            onChange={() => notify("")}
-          />
-        ))}
-      </div>
+    <div className="outreach">
       <div className="line">
-        <button className="action" onClick={copy}>
-          {lang === "km" ? "ចម្លងសារ" : "Copy draft"}
-        </button>
-        <span role="status">{message}</span>
+        <b>Supplier inquiry</b>
+        <div className="choose-lang" role="group" aria-label="ភាសា / Language">
+          {(["km", "en"] as const).map((code) => (
+            <button
+              key={code}
+              lang={code}
+              aria-pressed={code === lang}
+              onClick={() => {
+                choose(code);
+                notify("");
+              }}
+            >
+              {code === "km" ? "ខ្មែរ" : "English"}
+            </button>
+          ))}
+        </div>
       </div>
-      <Pictures data={data} lines={lead.matches.map((m) => m.line)} />
+      <details>
+        <summary>
+          {km ? "ពិនិត្យ និងកែសម្រួល · Review draft" : "Review and edit draft"}
+        </summary>
+        <textarea
+          rows={8}
+          lang={lang}
+          ref={field}
+          aria-label={"Draft for " + lead.supplier}
+          value={text}
+          onChange={(e) => {
+            edit({ ...drafts, [lang]: e.target.value });
+            notify("");
+          }}
+        />
+        <Pictures data={data} lines={lead.matches.map((m) => m.line)} />
+      </details>
+      <div className="line" style={{ marginTop: 12 }}>
+        <ContactButtons
+          key={lang}
+          contact={lead}
+          lang={lang}
+          text={text}
+          demo={demo}
+          onOpen={(channel) => {
+            setOpened({ channel, language: lang });
+            notify("");
+          }}
+        />
+        <button
+          className="channel"
+          aria-expanded={voice}
+          onClick={() => toggle(!voice)}
+        >
+          <Volume2 size={17} />
+          Voice
+        </button>
+        <button onClick={copy} disabled={!text.trim()}>
+          {km ? "ចម្លងសារ" : "Copy draft"}
+        </button>
+      </div>
       <small>
-        {lang === "km"
-          ? "សូមពិនិត្យសារ និងភ្ជាប់រូបភាពដោយខ្លួនឯង មុននឹងផ្ញើ។"
-          : "Review the text and attach any images yourself before sending."}
+        {!lead.email && !lead.telegram && "No direct contact listed. "}
+        Review the draft in your app and attach photos manually. Nothing sends
+        automatically.
       </small>
-    </details>
+      {voice && (
+        <VoiceNote
+          text={text}
+          lang={lang}
+          ready={voiceReady}
+          onExport={() => setOpened({ channel: "Voice", language: lang })}
+        />
+      )}
+      {opened && (
+        <div className="line" style={{ marginTop: 12 }}>
+          <button className="action" disabled={busy} onClick={confirm}>
+            {busy ? "Saving…" : "I sent it · Log " + opened.channel}
+          </button>
+          <button disabled={busy} onClick={() => setOpened(undefined)}>
+            Dismiss
+          </button>
+        </div>
+      )}
+      <div role="status">{message}</div>
+      {latest && (
+        <small>
+          Last sent · {latest.entry.sent?.channel} ·{" "}
+          {latest.entry.sent?.language === "km" ? "Khmer" : "English"} ·{" "}
+          {new Date(latest.created).toLocaleString("en-GB", {
+            timeZone: "Asia/Phnom_Penh",
+          })}{" "}
+          Phnom Penh
+        </small>
+      )}
+    </div>
   );
 }
 
@@ -114,11 +191,17 @@ export default function ResearchPanel({
   view,
   request: r,
   onLog,
+  onSent,
+  history,
+  voiceReady,
   editing,
 }: {
   view: string;
   request: Inquiry;
-  onLog: (supplier: string) => void;
+  onLog: (supplier: string, price?: boolean) => void;
+  onSent: (supplier: string, sent: NonNullable<Entry["sent"]>) => Promise<void>;
+  history: Update[];
+  voiceReady: boolean;
   editing: boolean;
 }) {
   const data = r.research;
@@ -346,18 +429,9 @@ export default function ResearchPanel({
               <article key={l.supplier}>
                 <div className="bar">
                   <b>{l.supplier}</b>
-                  <div className="line">
-                    {l.telegram && (
-                      <a
-                        href={"https://t.me/" + l.telegram.slice(1)}
-                        rel="noreferrer"
-                        target="_blank"
-                      >
-                        {l.telegram}
-                      </a>
-                    )}
-                    {l.email && <a href={"mailto:" + l.email}>{l.email}</a>}
-                  </div>
+                  <small>
+                    {[l.email, l.telegram].filter(Boolean).join(" · ")}
+                  </small>
                 </div>
                 {l.matches.map((m, i) => (
                   <div key={i} className="match">
@@ -377,9 +451,27 @@ export default function ResearchPanel({
                     <p>{m.check}</p>
                   </div>
                 ))}
-                <Draft data={data} lead={l} key={r.reference + r.checkedAt} />
+                <Draft
+                  data={data}
+                  lead={l}
+                  key={r.reference + r.checkedAt}
+                  demo={r.reference === "EXAMPLE"}
+                  voiceReady={voiceReady}
+                  onSent={onSent}
+                  latest={history.find(
+                    (h) => h.entry.sent && h.entry.supplier === l.supplier,
+                  )}
+                />
                 {!editing && (
-                  <button onClick={() => onLog(l.supplier)}>Log reply</button>
+                  <div className="line supplier-actions">
+                    <button onClick={() => onLog(l.supplier)}>Log reply</button>
+                    <button
+                      className="channel"
+                      onClick={() => onLog(l.supplier, true)}
+                    >
+                      Record price
+                    </button>
+                  </div>
                 )}
               </article>
             ))}

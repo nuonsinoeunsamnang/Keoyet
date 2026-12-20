@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import {
   current,
+  matchesQuote,
   reviewed,
   buyerDraft,
   question,
@@ -24,7 +25,7 @@ import Catalog from "./catalog";
 import ResearchPanel from "./research";
 import { sample, examples } from "./sample";
 
-type Data = { inbox: Inquiry[]; history: Update[] };
+type Data = { inbox: Inquiry[]; history: Update[]; voiceReady?: boolean };
 const date = (s: string) =>
   new Date(s.includes("T") ? s : s.replace(" ", "T") + "Z").toLocaleString(
     "en-GB",
@@ -211,6 +212,7 @@ export default function Desk({
           {directory && (
             <Catalog
               {...data}
+              demo={demo}
               open={(ref) => {
                 search("");
                 pick(ref);
@@ -275,6 +277,7 @@ export default function Desk({
                 key={row.reference}
                 r={row}
                 items={records}
+                voiceReady={!!data.voiceReady}
                 demo={demo}
                 update={update}
               />
@@ -298,11 +301,13 @@ export default function Desk({
 function Case({
   r,
   items,
+  voiceReady,
   demo,
   update,
 }: {
   r: Inquiry;
   items: Update[];
+  voiceReady: boolean;
   demo: boolean;
   update: (item: Update) => void;
 }) {
@@ -320,10 +325,25 @@ function Case({
     ["Replies", offers.length],
     ["Buyer email", ready.length],
   ] as const;
-  function start(e: Entry) {
+  const [sourceQuote, linkQuote] = useState<Update>();
+  function start(e: Entry, source?: Update) {
+    linkQuote(source);
     notify("");
     show("Replies");
     edit({ ...e, note: "", verified: false, terms: "" });
+  }
+  async function persist(entry: Entry) {
+    const item = { id: crypto.randomUUID(), reference: r.reference, entry };
+    if (demo) update({ ...item, created: new Date().toISOString() });
+    else {
+      const res = await fetch("/api/pilot", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(item),
+      });
+      if (!res.ok) throw Error();
+      update(await res.json());
+    }
   }
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -345,41 +365,38 @@ function Case({
               date: field("day"),
               quantity: Number(field("qty")),
               terms: field("conditions"),
+              market: field("market"),
+              confirmed: fields.has("confirmed") ? true : undefined,
             }
           : undefined;
-      const item = {
-        id: crypto.randomUUID(),
-        reference: r.reference,
-        entry: {
-          ...draft,
-          price,
-          total: price ? "" : draft.total,
-          supplier: draft.supplier.trim(),
-          note: draft.note.trim(),
-        },
-      };
       if (
-        !item.entry.supplier ||
-        !item.entry.note ||
+        !draft.supplier.trim() ||
+        !draft.note.trim() ||
         (price && (!price.item || !price.unit || !price.terms))
       ) {
-        notify("Add a supplier and a source or reply.");
+        notify("Add a supplier, source and price details.");
         return;
       }
-      if (demo) update({ ...item, created: new Date().toISOString() });
-      else {
-        const res = await fetch("/api/pilot", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(item),
-        });
-        if (!res.ok) throw Error();
-        update(await res.json());
+      if (price?.confirmed && (!price.market || !price.specs)) {
+        notify("Add specifications and delivery area to compare this price.");
+        return;
       }
+      const record = {
+        ...draft,
+        price,
+        total: price ? "" : draft.total,
+        supplier: draft.supplier.trim(),
+        note: draft.note.trim(),
+      };
+      if (sourceQuote && price && matchesQuote(sourceQuote.entry, record))
+        price.quoteId = sourceQuote.id;
+      await persist(record);
       edit(null);
       notify(
         price
-          ? "Saved to the supplier catalog."
+          ? sourceQuote && !price.quoteId
+            ? "Saved separately. The supplier, item, terms or date differ from the quote."
+            : "Saved to the supplier catalog."
           : demo
             ? "Practice update added."
             : "Update saved.",
@@ -445,7 +462,28 @@ function Case({
         <ResearchPanel
           view={view}
           request={r}
-          onLog={(supplier) => start({ ...blank, supplier })}
+          onLog={(supplier, price) =>
+            start({
+              ...blank,
+              supplier,
+              stage: price ? "Price record" : "Lead",
+            })
+          }
+          history={items}
+          voiceReady={voiceReady}
+          onSent={(supplier, sent) =>
+            persist({
+              ...blank,
+              supplier,
+              stage: "Outreach",
+              sent,
+              note:
+                sent.channel +
+                " inquiry sent in " +
+                (sent.language === "km" ? "Khmer" : "English") +
+                " · Confirmed by operator.",
+            })
+          }
           editing={!!draft}
         />
       </div>
@@ -545,7 +583,9 @@ function Case({
               </label>
             </div>
             <label>
-              Source or supplier reply
+              {draft.stage === "Price record"
+                ? "Evidence · Message, quotation or receipt reference"
+                : "Source or supplier reply"}
               <textarea
                 required
                 rows={3}
@@ -555,7 +595,7 @@ function Case({
               />
             </label>
             {draft.stage === "Price record" ? (
-              <PriceFields request={r} />
+              <PriceFields request={r} original={draft.price} />
             ) : (
               <label>
                 Full order total in USD
@@ -660,9 +700,17 @@ function Case({
                 )}
               </article>
             ))}
-            <details>
-              <summary>Activity history ({items.length})</summary>
-              {items.map(({ entry: e, id, created }) => (
+          </>
+        )}
+        {items.length > 0 && (
+          <details open={!offers.length}>
+            <summary>Activity history ({items.length})</summary>
+            {items.map((event) => {
+              const { entry: e, id, created } = event;
+              const original =
+                e.price?.quoteId &&
+                items.find((item) => item.id === e.price?.quoteId)?.entry.price;
+              return (
                 <div className="log" key={id}>
                   <small>
                     {date(created)} · {e.supplier} · {e.stage} ·{" "}
@@ -676,32 +724,75 @@ function Case({
                       : usd(e.total)}
                   </small>
                   <div>{e.note}</div>
+                  {original && e.price && (
+                    <small>
+                      Original quote · {original.date} · {original.currency}{" "}
+                      {original.unitPrice} each · Paid {e.price.unitPrice} each
+                    </small>
+                  )}
                   {e.next && <p>{e.next}</p>}
+                  {e.price?.kind === "Quoted" && !draft && (
+                    <button
+                      onClick={() =>
+                        start(
+                          {
+                            ...blank,
+                            supplier: e.supplier,
+                            stage: "Price record",
+                            price: e.price,
+                          },
+                          event,
+                        )
+                      }
+                    >
+                      Record payment for this quote
+                    </button>
+                  )}
                 </div>
-              ))}
-            </details>
-          </>
+              );
+            })}
+          </details>
         )}
       </div>
     </section>
   );
 }
 
-function PriceFields({ request }: { request: Inquiry }) {
+function PriceFields({
+  request,
+  original,
+}: {
+  request: Inquiry;
+  original?: Entry["price"];
+}) {
+  const [kind, setKind] = useState(original ? "Paid" : "Quoted");
+  const [compare, enable] = useState(false);
   const items = request.research?.items ?? [];
-  const [index, select] = useState(items.length === 1 ? 0 : -1);
-  const line = items[index];
+  const [index, select] = useState(original ? -2 : items.length === 1 ? 0 : -1);
+  const line =
+    index === -2 && original
+      ? { ...original, name: original.item }
+      : items[index];
   const today = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
   return (
     <>
       <p>
         Private history only. Add the listing, quote or receipt reference above.
         This record will not change the buyer email.
+        {original &&
+          " The payment links to the original quote when the supplier, product, quantity, currency and terms match."}
       </p>
       <div className="pair">
         <label>
           Price type
-          <select name="kind">
+          <select
+            name="kind"
+            value={kind}
+            onChange={(e) => {
+              setKind(e.target.value);
+              enable(false);
+            }}
+          >
             <option>Quoted</option>
             <option>Paid</option>
             <option>Advertised</option>
@@ -725,6 +816,7 @@ function PriceFields({ request }: { request: Inquiry }) {
             value={index}
             onChange={(e) => select(Number(e.target.value))}
           >
+            {original && <option value={-2}>Use original quote</option>}
             <option value={-1}>Enter another item</option>
             {items.map((i, n) => (
               <option key={n} value={n}>
@@ -746,7 +838,12 @@ function PriceFields({ request }: { request: Inquiry }) {
         </label>
         <label>
           Specifications
-          <input name="specs" maxLength={1400} defaultValue={line?.specs} />
+          <input
+            name="specs"
+            required={compare}
+            maxLength={1400}
+            defaultValue={line?.specs}
+          />
         </label>
         <label>
           Quantity at this price
@@ -771,7 +868,7 @@ function PriceFields({ request }: { request: Inquiry }) {
       </div>
       <div className="pair">
         <label>
-          Unit price
+          {kind === "Paid" ? "Actual unit price paid" : "Unit price"}
           <input
             required
             name="unitPrice"
@@ -782,21 +879,52 @@ function PriceFields({ request }: { request: Inquiry }) {
         </label>
         <label>
           Currency
-          <select name="currency">
+          <select name="currency" defaultValue={original?.currency}>
             <option>USD</option>
             <option>KHR</option>
           </select>
         </label>
       </div>
       <label>
+        Delivery city or province
+        <input
+          name="market"
+          maxLength={120}
+          required={compare}
+          defaultValue={original?.market}
+          placeholder="e.g. Siem Reap"
+        />
+      </label>
+      <label>
         Terms
         <textarea
           required
           name="conditions"
+          defaultValue={original?.terms}
           maxLength={500}
           placeholder="VAT, delivery, payment, warranty or unknown"
         />
       </label>
+      {kind !== "Advertised" && (
+        <>
+          <label className="check">
+            <input
+              type="checkbox"
+              name="confirmed"
+              checked={compare}
+              onChange={(e) => enable(e.target.checked)}
+            />
+            {kind === "Paid"
+              ? "I checked proof of full payment and the actual unit cost including tax and delivery."
+              : "I checked a written quote for this exact item and quantity including tax and delivery."}
+          </label>
+          <small>
+            Only checked prices enter comparisons. Use consistent terms, e.g.
+            “Pay on delivery, 12-month warranty”. Leave unchecked for partial or
+            uncertain prices.
+          </small>
+        </>
+      )}
     </>
   );
 }

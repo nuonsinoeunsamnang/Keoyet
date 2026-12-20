@@ -30,8 +30,8 @@ export const sample: Inquiry = {
     leads: [
       {
         supplier: "Supplier A",
-        telegram: null,
-        email: null,
+        telegram: "@practice_only",
+        email: "shop@example.test",
         matches: [
           {
             line: 1,
