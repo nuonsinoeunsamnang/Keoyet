@@ -314,6 +314,44 @@ try {
     );
   }
   const draft = buyerDraft(next, (await fetchData()).history);
+  const price = {
+    kind: "Paid",
+    currency: "KHR",
+    unitPrice: 5000,
+    date: "2025-12-01",
+    quantity: 5,
+    unit: "set",
+    item: "Sample",
+    specs: "Red",
+    terms: "Delivered",
+  };
+  await check(
+    url,
+    {
+      method: "POST",
+      headers: { ...headers, origin, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        reference,
+        id: crypto.randomUUID(),
+        entry: {
+          supplier: "Shop",
+          stage: "Price record",
+          price,
+          total: "",
+          note: "Receipt in private ledger",
+          verified: false,
+          next: "",
+        },
+      }),
+    },
+    201,
+  );
+  const ledger = (await fetchData()).history;
+  assert.deepEqual(ledger.find((h) => h.entry.price)?.entry.price, price);
+  assert.equal(buyerDraft(next, ledger), draft);
+  console.log(
+    "PASS: private paid price persists without affecting buyer email",
+  );
   assert.ok(
     draft.includes("$125.00") &&
       draft.indexOf("$125.00") < draft.indexOf("$170.00"),

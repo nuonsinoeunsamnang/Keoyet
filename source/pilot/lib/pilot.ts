@@ -6,6 +6,7 @@ export const stages = [
   "Payment conflict",
   "For review",
   "Declined",
+  "Price record",
 ] as const;
 export const entry = z
   .object({
@@ -18,9 +19,35 @@ export const entry = z
       .regex(/^(?:[0-9]{1,10}(?:\.[0-9]{1,2})?)?$/),
     next: z.string().trim().max(800),
     verified: z.boolean(),
+    price: z
+      .object({
+        kind: z.enum(["Quoted", "Paid", "Advertised"]),
+        item: z.string().trim().min(1).max(180),
+        specs: z.string().trim().max(1400),
+        currency: z.enum(["USD", "KHR"]),
+        quantity: z.number().positive().finite(),
+        unit: z.string().trim().min(1).max(50),
+        unitPrice: z.number().positive().finite(),
+        date: z
+          .string()
+          .date()
+          .refine(
+            (d) =>
+              d <=
+              new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10),
+          ),
+        terms: z.string().trim().min(1).max(500),
+      })
+      .strict()
+      .optional(),
     terms: z.string().trim().max(500).optional(),
   })
   .strict()
+  .refine((e) =>
+    e.stage === "Price record"
+      ? !!e.price && !e.total && !e.verified
+      : !e.price,
+  )
   .refine(
     (e) => e.stage !== "For review" || (e.verified && Number(e.total) > 0),
   );
@@ -42,6 +69,7 @@ export type Inquiry = Omit<
 export function current(updates: Update[]) {
   const seen = new Set<string>();
   return updates.filter(({ entry: e }) => {
+    if (e.stage === "Price record") return false;
     const key = e.supplier.toLowerCase().replace(/\s+/g, " ");
     if (seen.has(key)) return false;
     seen.add(key);
@@ -55,6 +83,8 @@ export function question(e: Entry) {
       return "Can you accept the buyer’s payment terms at the quoted price?";
     case "Needs details":
       return "Can you confirm stock for the full quantity and the total including delivery and tax?";
+    case "Price record":
+      return "Keep proof of this historical price.";
     case "Lead":
       return "Can you supply the requested items and quote your best price for the full quantity?";
     case "Waiting for reply":
