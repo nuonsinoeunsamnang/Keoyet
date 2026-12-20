@@ -556,3 +556,106 @@
 .kyops .catalog article .line button {
   margin: 0;
 }
+
+.kyops .outreach {
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+  margin-top: 14px;
+}
+.kyops .outreach details {
+  border: 0;
+  padding-top: 0;
+}
+.kyops .outreach button,
+.kyops .supplier-actions button {
+  margin: 0;
+}
+.kyops .outreach .line {
+  margin-bottom: 10px;
+}
+.kyops .outreach .line:last-child {
+  margin-bottom: 0;
+}
+.kyops .outreach textarea {
+  font: inherit;
+  margin-bottom: 10px;
+}
+.kyops .channel {
+  min-height: 40px;
+  padding: 8px 12px;
+  background: #edf4ff;
+  border: 1px solid #d1e1ff;
+  border-radius: 9px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.kyops .channel:hover {
+  background: #deebff;
+  text-decoration: none;
+}
+.kyops button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.kyops .voice {
+  padding: 14px;
+  background: #f5f8fc;
+  border-radius: 10px;
+  margin: 12px 0;
+}
+.kyops .voice audio {
+  margin: 12px 0;
+  width: 100%;
+}
+.kyops .supplier-actions {
+  margin-top: 14px;
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+}
+.kyops .supplier-actions .channel {
+  margin-left: auto;
+}
+.kyops .supplier-actions small {
+  flex-basis: 100%;
+}
+.kyops .catalog .channel {
+  margin: 10px 0 0;
+}
+.kyops .outreach .choose-lang {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: auto;
+}
+.kyops .choose-lang button {
+  padding: 6px 10px;
+  border-radius: 7px;
+}
+.kyops .choose-lang [aria-pressed="true"] {
+  background: #e6efff;
+  color: #143b93;
+}
+.kyops .comparisons {
+  padding: 16px;
+  background: #f3f7fc;
+  border-radius: 12px;
+  margin-bottom: 22px;
+}
+.kyops .comparisons h3 {
+  font-weight: 630;
+  margin-bottom: 5px;
+}
+.kyops .comparisons p,
+.kyops .comparisons .line {
+  margin-top: 10px;
+}
+.kyops .comparisons summary {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.kyops .comparisons summary strong {
+  color: #0c6755;
+  font-size: 0.9rem;
+}
+.kyops .comparisons summary b {
+  min-width: min(100%, 170px);
+}

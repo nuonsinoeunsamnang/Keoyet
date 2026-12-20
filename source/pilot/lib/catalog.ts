@@ -18,6 +18,10 @@ export type RecordLine = {
   tags: string[];
   perUnit?: number;
   specs?: string;
+  checked?: boolean;
+  market?: string;
+  id?: string;
+  logged?: string;
 };
 const normalize = (s: string) =>
   s.normalize("NFKC").toLowerCase().trim().replace(/\s+/gu, " ");
@@ -79,6 +83,10 @@ export function catalog(inbox: Inquiry[], history: Update[], query = "") {
         date: p?.date ?? u.created,
         kind: p?.kind ?? (verified ? "Reviewed quote" : e.stage),
         item: p?.item ?? name,
+        market: p?.market,
+        checked: p?.confirmed,
+        id: u.id,
+        logged: u.created,
         detail: e.note,
         terms: p?.terms ?? e.terms ?? "",
         tags: p ? [] : (line?.terms ?? []),
@@ -105,6 +113,7 @@ export function catalog(inbox: Inquiry[], history: Update[], query = "") {
             row.detail,
             row.terms,
             row.specs,
+            row.market,
             row.email,
             row.telegram,
             ...row.tags,
@@ -115,4 +124,68 @@ export function catalog(inbox: Inquiry[], history: Update[], query = "") {
     )
     .filter((rows) => rows.length)
     .sort((a, b) => b[0].date.localeCompare(a[0].date));
+}
+
+// Compare explicit, evidence-checked unit prices only. No averages derived from
+// order totals. Keep each supplier's latest price for identical buying terms.
+export function benchmarks(rows: RecordLine[], now = Date.now()) {
+  const today = Date.parse(
+    new Date(now + 7 * 3600000).toISOString().slice(0, 10),
+  );
+  const buckets = new Map<string, Map<string, RecordLine>>();
+  for (const r of rows) {
+    const age = (today - Date.parse(r.date)) / 86400000;
+    if (
+      !r.checked ||
+      (r.kind !== "Quoted" && r.kind !== "Paid") ||
+      !r.specs ||
+      !r.market ||
+      !r.terms ||
+      !r.quantity ||
+      !r.unit ||
+      !r.currency ||
+      !r.perUnit ||
+      !Number.isFinite(age) ||
+      age < 0 ||
+      age >= 90 ||
+      ["unknown", "pending", "tbd", "?", "n/a"].some((word) =>
+        [r.specs!, r.market!, r.terms].some(
+          (value) => normalize(value) === word,
+        ),
+      )
+    )
+      continue;
+    const key = JSON.stringify([
+      r.kind,
+      r.currency,
+      r.quantity,
+      ...[r.item, r.specs, r.unit, r.market, r.terms].map(normalize),
+    ]);
+    const bySupplier = buckets.get(key) ?? new Map<string, RecordLine>();
+    const supplier = normalize(r.supplier);
+    const previous = bySupplier.get(supplier);
+    if (
+      !previous ||
+      r.date > previous.date ||
+      (r.date === previous.date && (r.logged ?? "") > (previous.logged ?? ""))
+    )
+      bySupplier.set(supplier, r);
+    buckets.set(key, bySupplier);
+  }
+  return [...buckets.entries()]
+    .map(([key, bySupplier]) => {
+      const samples = [...bySupplier.values()].sort(
+        (a, b) => a.perUnit! - b.perUnit!,
+      );
+      const n = samples.length,
+        mid = Math.floor(n / 2);
+      const median =
+        n < 3
+          ? null
+          : n % 2
+            ? samples[mid].perUnit!
+            : samples[mid - 1].perUnit! / 2 + samples[mid].perUnit! / 2;
+      return { key, samples, median };
+    })
+    .sort((a, b) => b.samples.length - a.samples.length);
 }

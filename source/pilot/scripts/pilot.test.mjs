@@ -298,3 +298,145 @@ test("supplier name lookup does not match isolated letters in other fields", () 
     ["Supplier C"],
   );
 });
+
+import { compose } from "../lib/outreach.ts";
+import { benchmarks } from "../lib/catalog.ts";
+import { synthesize } from "../lib/voice.ts";
+
+test("compose preserves edits, Khmer Unicode and a single intended recipient", () => {
+  const contact = {
+    email: "hello+orders@example.test",
+    telegram: "@test_shop",
+  };
+  const text = "សួស្តី & ? # 40\nBcc: example@test.invalid";
+  const mail = new URL(compose("Email", contact, text, "km").url);
+  assert.equal(mail.pathname, contact.email);
+  assert.deepEqual([...mail.searchParams.keys()], ["subject", "body"]);
+  assert.equal(mail.searchParams.get("body"), text.replace("\n", "\r\n"));
+  const telegram = new URL(compose("Telegram", contact, text).url);
+  assert.equal(telegram.pathname, "/test_shop");
+  assert.equal(telegram.searchParams.get("text"), text);
+  assert.equal(compose("Telegram", { telegram: "@test?x=bad" }), null);
+  assert.equal(compose("Email", { email: "hi@example.test?bcc=x" }), null);
+  assert.equal(compose("Email", {}), null);
+  const long = compose("Telegram", contact, "ក".repeat(4100));
+  assert.ok(long.copyFirst);
+  assert.equal(long.url, "https://t.me/test_shop");
+});
+test("outbound confirmations never supersede a supplier offer", () => {
+  const outbound = {
+    stage: "Outreach",
+    supplier: "Shop",
+    sent: { channel: "Telegram", language: "km" },
+    note: "sent",
+    verified: false,
+    total: "",
+    next: "",
+  };
+  assert.ok(entry.safeParse(outbound).success);
+  assert.ok(!entry.safeParse({ ...outbound, sent: undefined }).success);
+  assert.ok(!entry.safeParse({ ...outbound, stage: "Lead" }).success);
+  const offer = {
+    entry: {
+      supplier: "Shop",
+      stage: "For review",
+      verified: true,
+      total: "200",
+    },
+  };
+  assert.deepEqual(current([{ entry: outbound }, offer]), [offer]);
+});
+test("benchmarks need three suppliers and keep receipts separate from quotes", () => {
+  const now = Date.parse("2026-06-01T03:00:00Z");
+  const sample = {
+    supplier: "Shop",
+    kind: "Quoted",
+    checked: true,
+    item: "Paper",
+    quantity: 20,
+    unit: "ream",
+    currency: "USD",
+    market: "Siem Reap",
+    terms: "COD",
+    specs: "A4 80 gsm",
+    perUnit: 5,
+    date: "2026-05-31",
+    logged: "2026-06-01T01:00Z",
+  };
+  const other = { ...sample, supplier: "Other", perUnit: 7 };
+  const rows = [
+    sample,
+    other,
+    { ...sample, supplier: " shop ", date: "2026-05-29", perUnit: 399 },
+    { ...sample, perUnit: 100, logged: "2026-05-31T22:00Z" },
+    { ...sample, supplier: "Missing", checked: false },
+    { ...sample, supplier: "Listing", kind: "Advertised" },
+    { ...sample, supplier: "Old", date: "2026-03-03" },
+    { ...sample, supplier: "Later", date: "2026-06-02" },
+    { ...sample, supplier: "Unknown", terms: "unknown" },
+  ];
+  assert.equal(benchmarks(rows, now).length, 1);
+  assert.equal(benchmarks(rows, now)[0].median, null);
+  const third = { ...sample, supplier: "Third", perUnit: 6 };
+  for (const change of [
+    { kind: "Paid" },
+    { unit: "box" },
+    { currency: "KHR" },
+    { quantity: 40 },
+    { market: "Phnom Penh" },
+    { terms: "prepaid" },
+    { specs: "A5" },
+    { item: "Card" },
+  ]) {
+    const results = benchmarks([...rows, { ...third, ...change }], now);
+    assert.equal(results.length, 2);
+    assert.ok(results.every((r) => r.median === null));
+  }
+  assert.equal(benchmarks([...rows, third], now)[0].median, 6);
+  assert.equal(
+    benchmarks(
+      [...rows, third, { ...third, supplier: "Fourth", perUnit: 9 }],
+      now,
+    )[0].median,
+    6.5,
+  );
+});
+test("speech fails closed, escapes SSML, chooses an explicit voice and streams without storage", async () => {
+  const settings = {
+    AZURE_SPEECH_KEY: "synthetic",
+    AZURE_SPEECH_REGION: "eastus",
+  };
+  const data = { text: "សួស្តី & <audio src='bad'/>", lang: "km" };
+  assert.equal((await synthesize(data, {})).status, 503);
+  assert.equal(
+    (await synthesize({ ...data, text: "x".repeat(2501) }, settings)).status,
+    400,
+  );
+  assert.equal(
+    (await synthesize({ ...data, lang: "other" }, settings)).status,
+    400,
+  );
+  let request;
+  const res = await synthesize(data, settings, async (url, options) => {
+    request = { url, ...options };
+    return new Response("test audio", {
+      headers: { "content-type": "audio/mpeg" },
+    });
+  });
+  assert.match(request.url, /^https:\/\/eastus\.tts\.speech\.microsoft\.com\//);
+  assert.match(request.body, /km-KH-SreymomNeural/);
+  assert.match(request.body, /&amp; &lt;audio/);
+  assert.doesNotMatch(request.body, /<audio/);
+  assert.equal(res.headers.get("Cache-Control"), "private, no-store");
+  assert.equal(await res.text(), "test audio");
+  assert.equal(
+    (
+      await synthesize(
+        data,
+        settings,
+        async () => new Response("denied", { status: 403 }),
+      )
+    ).status,
+    502,
+  );
+});

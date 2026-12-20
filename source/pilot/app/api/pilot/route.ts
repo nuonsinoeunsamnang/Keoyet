@@ -3,9 +3,11 @@ import { and, desc, eq, getTableColumns, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { requests, updates, researchJobs as jobs } from "@/db/schema";
-import { entry } from "@/lib/pilot";
+import { speechReady, synthesize } from "@/lib/voice";
+import { entry, matchesQuote } from "@/lib/pilot";
 import { access } from "@/lib/operator";
 
+const speech = env as Cloudflare.Env & Parameters<typeof speechReady>[0];
 export const dynamic = "force-dynamic";
 const json = (data: unknown, status = 200) =>
   Response.json(data, {
@@ -83,7 +85,7 @@ export async function GET(req: Request) {
         });
     });
   }
-  return json({ inbox, history });
+  return json({ inbox, history, voiceReady: speechReady(speech) });
 }
 const input = z
   .object({
@@ -95,7 +97,10 @@ const input = z
 export async function POST(req: Request) {
   const status = check(req);
   if (status !== 200) return json(null, status);
-  const body = input.safeParse(await req.json().catch(() => null));
+  const payload = await req.json().catch(() => null);
+  if (new URL(req.url).searchParams.has("voice"))
+    return synthesize(payload, speech);
+  const body = input.safeParse(payload);
   if (!body.success) return json(null, 400);
   const db = getDb();
   const row = await db
@@ -104,6 +109,21 @@ export async function POST(req: Request) {
     .where(eq(requests.reference, body.data.reference))
     .get();
   if (!row) return json(null, 404);
+  const quoteId = body.data.entry.price?.quoteId;
+  if (quoteId) {
+    const quote = await db
+      .select({ entry: updates.entry })
+      .from(updates)
+      .where(
+        and(
+          eq(updates.id, quoteId),
+          eq(updates.reference, body.data.reference),
+        ),
+      )
+      .get();
+    if (!quote || !matchesQuote(quote.entry, body.data.entry))
+      return json(null, 400);
+  }
   const [written] = await db
     .insert(updates)
     .values(body.data)

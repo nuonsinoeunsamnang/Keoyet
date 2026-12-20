@@ -11,7 +11,14 @@ export const stages = [
 export const entry = z
   .object({
     supplier: z.string().trim().min(1).max(120),
-    stage: z.enum(stages),
+    stage: z.union([z.enum(stages), z.literal("Outreach")]),
+    sent: z
+      .object({
+        channel: z.enum(["Email", "Telegram", "Voice"]),
+        language: z.enum(["km", "en"]),
+      })
+      .strict()
+      .optional(),
     note: z.string().trim().min(1).max(3000),
     total: z
       .string()
@@ -22,6 +29,9 @@ export const entry = z
     price: z
       .object({
         kind: z.enum(["Quoted", "Paid", "Advertised"]),
+        quoteId: z.string().uuid().optional(),
+        market: z.string().trim().max(120).optional(),
+        confirmed: z.literal(true).optional(),
         item: z.string().trim().min(1).max(180),
         specs: z.string().trim().max(1400),
         currency: z.enum(["USD", "KHR"]),
@@ -39,10 +49,18 @@ export const entry = z
         terms: z.string().trim().min(1).max(500),
       })
       .strict()
+      .refine((p) => !p.quoteId || p.kind === "Paid")
+      .refine(
+        (p) =>
+          !p.confirmed || (p.kind !== "Advertised" && !!p.specs && !!p.market),
+      )
       .optional(),
     terms: z.string().trim().max(500).optional(),
   })
   .strict()
+  .refine((e) =>
+    e.stage === "Outreach" ? !!e.sent && !e.verified && !e.total : !e.sent,
+  )
   .refine((e) =>
     e.stage === "Price record"
       ? !!e.price && !e.total && !e.verified
@@ -66,10 +84,35 @@ export type Inquiry = Omit<
   checkedAt?: string | null;
   queued?: number;
 };
+// A payment can be recorded independently. Only link genuinely comparable lines.
+export function matchesQuote(quote: Entry, paid: Entry) {
+  const a = quote.price,
+    b = paid.price;
+  if (
+    !a ||
+    !b ||
+    a.kind !== "Quoted" ||
+    b.kind !== "Paid" ||
+    a.date > b.date ||
+    quote.supplier !== paid.supplier
+  )
+    return false;
+  return (
+    [
+      "item",
+      "specs",
+      "currency",
+      "quantity",
+      "unit",
+      "market",
+      "terms",
+    ] as const
+  ).every((key) => (a[key] ?? "") === (b[key] ?? ""));
+}
 export function current(updates: Update[]) {
   const seen = new Set<string>();
   return updates.filter(({ entry: e }) => {
-    if (e.stage === "Price record") return false;
+    if (e.stage === "Price record" || e.stage === "Outreach") return false;
     const key = e.supplier.toLowerCase().replace(/\s+/g, " ");
     if (seen.has(key)) return false;
     seen.add(key);
@@ -83,6 +126,8 @@ export function question(e: Entry) {
       return "Can you accept the buyer’s payment terms at the quoted price?";
     case "Needs details":
       return "Can you confirm stock for the full quantity and the total including delivery and tax?";
+    case "Outreach":
+      return "Wait for a supplier reply.";
     case "Price record":
       return "Keep proof of this historical price.";
     case "Lead":
