@@ -1,0 +1,44 @@
+Keoyet · On-device speech
+
+Khmer voice and vocabulary
+Sengtha, khmer-tts-female-v2 (khmer_tts_v3.onnx)
+Trained on the DDD-Cambodia speech corpus. CC BY-SA 4.0.
+https://huggingface.co/sengtha/khmer-tts-female-v2
+https://creativecommons.org/licenses/by-sa/4.0/
+The model is unchanged. Vocabulary is represented as an ordered string.
+
+English voice and vocabulary
+Piper en_US-ljspeech-medium. LJ Speech, public domain recordings.
+https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/ljspeech/medium
+Piper phoneme IDs from the accompanying voice configuration.
+
+Runtime and audio libraries
+Microsoft ONNX Runtime Web 1.22.0 (MIT). Copyright Microsoft Corporation.
+https://github.com/microsoft/onnxruntime/tree/v1.22.0
+Phonemizer 1.2.1 by Xenova (Apache 2.0). See phonemizer-license.txt.
+https://github.com/xenova/phonemizer.js
+eSpeak NG (GPL v3 or later) https://github.com/espeak-ng/espeak-ng
+MP3 encoder from @breezystack/lamejs 1.2.7 (LGPL). See lame-license.txt.
+https://lame.sourceforge.net/
+https://github.com/shijinyu/lamejs
+https://www.gnu.org/licenses/lgpl-3.0.html
+The runtime, phonemizer and MP3 modules are served separately and unchanged.
+
+MIT License
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

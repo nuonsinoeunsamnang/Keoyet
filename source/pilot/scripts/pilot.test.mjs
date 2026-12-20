@@ -504,3 +504,53 @@ test("operator contact corrections are scoped to supplier and request and never 
     ),
   );
 });
+
+import {
+  normalizeSpeech,
+  speechChunks,
+  voiceIds,
+} from "../lib/speech/voice-text.mjs";
+import { Mp3Encoder } from "@breezystack/lamejs";
+
+test("voice reads Khmer quantities, decimals, units and prices", () => {
+  assert.equal(normalizeSpeech("៤០ គ្រឿង", "km"), "សែសិប គ្រឿង");
+  assert.equal(normalizeSpeech("280 m³", "km"), "ពីររយ ប៉ែតសិប ម៉ែត្រគូប");
+  assert.equal(
+    normalizeSpeech("$1,250.50", "km"),
+    "មួយពាន់ ពីររយ ហាសិប ចុច ប្រាំ សូន្យ ដុល្លារ",
+  );
+  assert.equal(
+    normalizeSpeech("អាករលើតម្លៃបន្ថែម (VAT) 10%", "km"),
+    "អាករលើតម្លៃបន្ថែម ដប់ ភាគរយ",
+  );
+  assert.equal(normalizeSpeech("២៨០ m³", "en"), "280 cubic meters");
+});
+
+test("voice splits sentences while preserving quantity and model token boundaries", () => {
+  assert.deepEqual(speechChunks("Price 12.50.\nIn stock?", "en"), [
+    "Price 12.50.",
+    "In stock?",
+  ]);
+  assert.deepEqual(speechChunks("សួស្តី។ អរគុណ!", "km"), ["សួស្តី។", "អរគុណ!"]);
+  assert.deepEqual(speechChunks(" ... ", "km"), []);
+  assert.deepEqual(voiceIds("ក", "km"), [3, 66, 3]);
+  assert.deepEqual(voiceIds("a", "en"), [1, 0, 14, 0, 2]);
+  const long = "សូមអរគុណ ".repeat(60);
+  const parts = speechChunks(long, "km");
+  assert.ok(parts.length > 1 && parts.every((p) => p.length <= 135));
+  assert.equal(parts.join("").replaceAll(" ", ""), long.replaceAll(" ", ""));
+});
+
+test("speech encoder produces MP3 frames from synthesized samples", () => {
+  const encoder = new Mp3Encoder(1, 22050, 64);
+  const samples = Int16Array.from({ length: 11025 }, (_, i) =>
+    Math.round(9000 * Math.sin(i / 8)),
+  );
+  const mp3 = Buffer.concat([
+    Buffer.from(encoder.encodeBuffer(samples)),
+    Buffer.from(encoder.flush()),
+  ]);
+  assert.ok(mp3.length > 3500);
+  assert.equal(mp3[0], 0xff);
+  assert.equal(mp3[1] & 0xe0, 0xe0);
+});

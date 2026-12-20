@@ -659,3 +659,27 @@
 .kyops .comparisons summary b {
   min-width: min(100%, 170px);
 }
+
+.kyops .voice progress {
+  display: block;
+  margin-top: 12px;
+  width: 100%;
+  accent-color: var(--blue);
+}
+.kyops .voice .voice-credit {
+  margin-top: 10px;
+}
+.kyops .voice .voice-credit a {
+  font-size: inherit;
+}
+.kyops .voice input[type="file"] {
+  max-width: 100%;
+  display: block;
+  margin-top: 6px;
+}
+.kyops .voice .line b {
+  margin-right: auto;
+}
+.kyops .voice details {
+  margin-top: 10px;
+}

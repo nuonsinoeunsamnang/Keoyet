@@ -79,6 +79,45 @@ export function ContactButtons({
   );
 }
 
+function makeLocalMp3(
+  text: string,
+  lang: Language,
+  signal: AbortSignal,
+  progress: (message: string) => void,
+  manual: (url: string) => void,
+  file?: File,
+) {
+  return new Promise<Blob>((resolve, reject) => {
+    const worker = new Worker("/voice-v1/worker.js", { type: "module" });
+    function finish() {
+      worker.terminate();
+      signal.removeEventListener("abort", cancel);
+    }
+    function cancel() {
+      finish();
+      reject(new Error("Cancelled."));
+    }
+    signal.addEventListener("abort", cancel, { once: true });
+    worker.onerror = () => {
+      finish();
+      reject(
+        new Error("Unable to start the voice engine. Refresh and try again."),
+      );
+    };
+    worker.onmessage = ({ data }) => {
+      if (data.message) {
+        progress(data.message);
+        return;
+      }
+      finish();
+      if (data.download) manual(data.download);
+      if (data.error) reject(new Error(data.error));
+      else resolve(data.audio);
+    };
+    worker.postMessage({ text, lang, file });
+  });
+}
+
 export function VoiceNote({
   text,
   lang,
@@ -95,6 +134,10 @@ export function VoiceNote({
   const [busy, lock] = useState(false);
   const [audio, setAudio] = useState<File>();
   const [src, setSrc] = useState("");
+  const [manual, setManual] = useState("");
+  const km = lang === "km";
+  const invalid = !text.trim() || text.length > 2500;
+  const player = useRef<HTMLAudioElement>(null);
   // Start loading the device voice list before the first playback gesture.
   useEffect(() => {
     window.speechSynthesis?.getVoices();
@@ -111,6 +154,7 @@ export function VoiceNote({
   useEffect(() => {
     // Never leave stale audio available after changing the inquiry or language.
     setAudio(undefined);
+    setManual("");
     notify("");
     lock(false);
     return () => {
@@ -130,6 +174,7 @@ export function VoiceNote({
   function preview() {
     if (playing) return stop();
     notify("");
+    player.current?.pause();
     const engine = window.speechSynthesis;
     const voice = engine
       ?.getVoices()
@@ -140,7 +185,7 @@ export function VoiceNote({
       return notify(
         "No local " +
           (lang === "km" ? "Khmer" : "English") +
-          " voice found. Install a device voice or use the MP3 option when available.",
+          " voice found. Use Create MP3 to hear your draft.",
       );
     const speech = new SpeechSynthesisUtterance(text);
     speech.voice = voice;
@@ -156,35 +201,55 @@ export function VoiceNote({
     play(true);
     engine.speak(speech);
   }
-  async function generate() {
+  async function generate(cloud = false, file?: File) {
+    if (busy || invalid) return;
     stop();
-    notify("");
+    notify("Preparing voice…");
+    setManual("");
     lock(true);
     const controller = new AbortController();
     pending.current = controller;
+    const { signal } = controller;
     try {
-      const res = await fetch("/api/pilot?voice=1", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text, lang }),
-        signal: controller.signal,
-      });
-      if (!res.ok || !res.headers.get("content-type")?.startsWith("audio/mpeg"))
-        throw Error();
-      const blob = await res.blob();
-      if (!blob.size) throw Error();
-      if (!controller.signal.aborted)
+      let blob: Blob;
+      if (cloud && ready) {
+        const res = await fetch("/api/pilot?voice=1", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text, lang }),
+          signal,
+        });
+        if (
+          !res.ok ||
+          !res.headers.get("content-type")?.startsWith("audio/mpeg")
+        )
+          throw Error(
+            "Cloud voice unavailable. Try Create MP3 on this device.",
+          );
+        blob = await res.blob();
+      } else {
+        blob = await makeLocalMp3(text, lang, signal, notify, setManual, file);
+      }
+      if (!blob?.size) throw Error("No sound generated. Try a shorter draft.");
+      if (!signal.aborted) {
         setAudio(
           new File([blob], "keoyet-" + lang + ".mp3", { type: "audio/mpeg" }),
         );
-    } catch {
-      if (!controller.signal.aborted)
+        notify("");
+      }
+    } catch (e) {
+      if (!signal.aborted)
         notify(
-          "Couldn’t generate audio. Check speech settings or use a text draft.",
+          e instanceof Error ? e.message : "Couldn’t create MP3. Please retry.",
         );
     } finally {
-      if (!controller.signal.aborted) lock(false);
+      if (!signal.aborted) lock(false);
     }
+  }
+  function cancel() {
+    pending.current?.abort();
+    lock(false);
+    notify("Cancelled.");
   }
   async function share(file: File) {
     try {
@@ -198,35 +263,79 @@ export function VoiceNote({
   return (
     <div className="voice">
       <div className="line">
-        <button type="button" onClick={preview} disabled={!text.trim() || busy}>
-          {playing ? <Square size={16} /> : <Volume2 size={17} />}
-          {playing ? "Stop" : "Listen on device"}
-        </button>
-        {ready && !audio && (
+        <b>{km ? "Khmer" : "English"} voice</b>
+        {!audio && !busy && (
           <button
-            className="channel"
             type="button"
-            onClick={generate}
-            disabled={busy || !text.trim() || text.length > 2500}
+            className="action"
+            disabled={invalid}
+            onClick={() => generate()}
           >
-            {busy ? "Generating…" : "Create MP3"}
+            {km ? "បង្កើត MP3 · Create MP3" : "Create MP3"}
+          </button>
+        )}
+        {busy && (
+          <button type="button" onClick={cancel}>
+            Cancel
+          </button>
+        )}
+        {!busy && !audio && (
+          <button type="button" onClick={preview} disabled={!text.trim()}>
+            {playing ? <Square size={16} /> : <Volume2 size={17} />}
+            {playing ? "Stop" : "Use installed voice"}
           </button>
         )}
       </div>
-      {ready ? (
-        <small>
-          Creating an MP3 sends only this draft to Azure Speech.{" "}
-          {text.length > 2500 && "Shorten to 2,500 characters."}
-        </small>
-      ) : (
-        <small>
-          Playback uses an installed voice. MP3 sharing needs Azure Speech
-          configured in Keoyet.
-        </small>
+      {!audio && (
+        <>
+          <small>
+            Free on this device. Your draft stays here. First use downloads a{" "}
+            {km ? "115" : "64"} MB voice and the speech engine. Use Wi-Fi if
+            possible.
+          </small>
+          {text.length > 2500 && (
+            <p>Shorten the draft to 2,500 characters to make an MP3.</p>
+          )}
+          {ready && !busy && (
+            <details>
+              <summary>Optional cloud voice</summary>
+              <small>This sends the draft to Azure Speech.</small>
+              <button
+                type="button"
+                className="channel"
+                disabled={invalid}
+                onClick={() => generate(true)}
+              >
+                Create with Azure
+              </button>
+            </details>
+          )}
+        </>
+      )}
+      {busy && <progress aria-label="Generating voice" />}
+      <div role="status">{status}</div>
+      {!!manual && !busy && (
+        <div className="line">
+          <a href={manual} target="_blank" rel="noreferrer">
+            Download voice file
+          </a>
+          <label>
+            Choose voice file
+            <input
+              type="file"
+              accept=".onnx"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) generate(false, file);
+              }}
+            />
+          </label>
+        </div>
       )}
       {audio && src && (
         <>
           <audio
+            ref={player}
             aria-label="Review voice message"
             controls
             src={src}
@@ -245,12 +354,17 @@ export function VoiceNote({
             </a>
           </div>
           <small>
-            Listen first. Choose the supplier in your sharing app or attach the
-            MP3 to the chat or email.
+            Check quantities, names and model codes before sharing. Choose the
+            supplier in your sharing app or attach the MP3 manually.
           </small>
         </>
       )}
-      <div role="status">{status}</div>
+      <small className="voice-credit">
+        {km ? "Sengtha · DDD-Cambodia · CC BY-SA 4.0" : "Piper · LJSpeech"} ·{" "}
+        <a href="/voice-v1/credits.txt" target="_blank" rel="noreferrer">
+          Voice credits
+        </a>
+      </small>
     </div>
   );
 }

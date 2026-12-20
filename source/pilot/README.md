@@ -22,3 +22,11 @@ GitHub Actions runs the pilot UI build and API integration suite in isolated D1 
 For the hosted pilot, wait for the main workflow to pass and verify its Pages marker. From a clean checkout of that commit, run `node source/pilot/scripts/sync-release.mjs /absolute/hosted-checkout TESTED_FULL_SHA`. Review the diff including deletions, run the hosted build and `node scripts/pilot-integration.mjs`, then release through the existing authenticated host. Check both revision markers and update the research task to the identical main SHA. A missing or different marker means the two releases are out of sync. The upload reader needs the matching pending job reference and write key. Keep the schedule and sending policy unchanged.
 
 For rollback use a revert PR and the same checks. Keep migrations forward-only. Moving off the current gateway requires a replacement verified identity provider, independent storage and a verified data transfer before switching traffic. Never expose the test router or trust identity headers on a direct public endpoint.
+
+## Supplier voice messages
+
+The default Create MP3 action runs in a browser worker. It requires no key. On first use it downloads the selected public voice (about 115 MB for Khmer or 64 MB for English) and verifies the model before use. Only the model is cached when storage allows. The worker processes text locally and releases the recording when the draft changes or the panel closes. The optional Azure action is separate and only appears when configured. Confirm outreach manually after sending.
+
+In the host, pin the same versions of onnxruntime-web, phonemizer and @breezystack/lamejs as this directory. Run `node lib/speech/assets.mjs` before dev and build to stage the modules, runtime and notices under the ignored `public/voice-v1/` directory. The CI build stages them under dist instead. Do not commit models, generated audio or dependencies. See lib/speech/credits.txt for voice sources and licenses.
+
+Smoke test the practice case in Suppliers. Open Voice, create an MP3, check the amount and language in the player and download it. Switch languages, verify that the old audio disappears and repeat. Check that Cancel stops generation and that exporting a file alone never logs an inquiry as sent.

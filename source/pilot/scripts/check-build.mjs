@@ -1,9 +1,15 @@
 // Build the shared UI and handlers without the hosting framework. This router
 // is only for isolated Miniflare tests. Production needs a verified identity gateway.
+import { execFileSync } from "node:child_process";
 import { build } from "esbuild";
 import { rmSync } from "node:fs";
 import { resolve } from "node:path";
 rmSync("dist", { recursive: true, force: true });
+execFileSync(
+  process.execPath,
+  ["lib/speech/assets.mjs", "dist/client/voice-v1"],
+  { stdio: "inherit" },
+);
 const shared = {
   bundle: true,
   alias: { "@": resolve(".") },
