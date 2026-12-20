@@ -509,3 +509,50 @@
     width: 145px;
   }
 }
+.kyops .catalog {
+  margin-top: 20px;
+}
+.kyops .catalog .bar {
+  padding: 0;
+  border: 0;
+  margin: 0;
+}
+.kyops .catalog input[type="search"] {
+  width: 100%;
+  padding: 12px 15px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  margin: 16px 0;
+}
+.kyops .catalog details {
+  margin-top: 14px;
+}
+.kyops .catalog summary {
+  width: 100%;
+  justify-content: space-between;
+  text-align: left;
+  font-size: 1rem;
+}
+.kyops .catalog summary span {
+  color: var(--sub);
+  font-weight: 400;
+  font-size: 0.9rem;
+  flex-shrink: 0;
+}
+.kyops .catalog summary::before {
+  content: "+";
+}
+.kyops .catalog details[open] > summary::before {
+  content: "−";
+}
+.kyops .catalog summary b {
+  flex: 1;
+}
+.kyops .catalog article strong {
+  display: block;
+  margin: 12px 0;
+  color: #0c6755;
+}
+.kyops .catalog article .line button {
+  margin: 0;
+}

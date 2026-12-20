@@ -20,6 +20,7 @@ import {
   type Inquiry,
   type Update,
 } from "@/lib/pilot";
+import Catalog from "./catalog";
 import ResearchPanel from "./research";
 import { sample, examples } from "./sample";
 
@@ -62,6 +63,7 @@ export default function Desk({
   const [selected, pick] = useState(""),
     [filter, search] = useState(""),
     [retry, refresh] = useState(0);
+  const [directory, toggle] = useState(false);
   const [stale, warn] = useState(false);
   useEffect(() => {
     if (new URLSearchParams(location.search).get("demo") === "1") {
@@ -193,7 +195,10 @@ export default function Desk({
       ) : (
         <main className="frame">
           <div className="toolbar">
-            <h1>Request inbox</h1>
+            <h1>{directory ? "Supplier catalog" : "Request inbox"}</h1>
+            <button className="action" onClick={() => toggle(!directory)}>
+              {directory ? "Request inbox" : "Supplier catalog"}
+            </button>
             {demo ? (
               <strong>Practice only · Changes reset on reload</strong>
             ) : (
@@ -203,7 +208,17 @@ export default function Desk({
               </button>
             )}
           </div>
-          <div className="panels">
+          {directory && (
+            <Catalog
+              {...data}
+              open={(ref) => {
+                search("");
+                pick(ref);
+                toggle(false);
+              }}
+            />
+          )}
+          <div className="panels" hidden={directory}>
             <aside>
               <label className="find">
                 <Search />
@@ -310,22 +325,44 @@ function Case({
     show("Replies");
     edit({ ...e, note: "", verified: false, terms: "" });
   }
-  async function save(event: React.FormEvent) {
+  async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!draft || busy) return;
     lock(true);
     notify("");
     try {
+      const fields = new FormData(event.currentTarget);
+      const field = (name: string) => String(fields.get(name) ?? "").trim();
+      const price: Entry["price"] =
+        draft.stage === "Price record"
+          ? {
+              kind: field("kind") as "Quoted" | "Paid" | "Advertised",
+              item: field("item"),
+              specs: field("specs"),
+              currency: field("currency") as "USD" | "KHR",
+              unitPrice: Number(field("unitPrice")),
+              unit: field("unit"),
+              date: field("day"),
+              quantity: Number(field("qty")),
+              terms: field("conditions"),
+            }
+          : undefined;
       const item = {
         id: crypto.randomUUID(),
         reference: r.reference,
         entry: {
           ...draft,
+          price,
+          total: price ? "" : draft.total,
           supplier: draft.supplier.trim(),
           note: draft.note.trim(),
         },
       };
-      if (!item.entry.supplier || !item.entry.note) {
+      if (
+        !item.entry.supplier ||
+        !item.entry.note ||
+        (price && (!price.item || !price.unit || !price.terms))
+      ) {
         notify("Add a supplier and a source or reply.");
         return;
       }
@@ -340,7 +377,13 @@ function Case({
         update(await res.json());
       }
       edit(null);
-      notify(demo ? "Practice update added." : "Update saved.");
+      notify(
+        price
+          ? "Saved to the supplier catalog."
+          : demo
+            ? "Practice update added."
+            : "Update saved.",
+      );
     } catch {
       notify(
         "Save could not be confirmed. Check the timeline before retrying.",
@@ -455,10 +498,17 @@ function Case({
             Supplier log <span>{offers.length}</span>
           </h3>
           {!draft && (
-            <button className="action" onClick={() => start(blank)}>
-              <Plus />
-              Add supplier
-            </button>
+            <div className="line">
+              <button
+                onClick={() => start({ ...blank, stage: "Price record" })}
+              >
+                Record price
+              </button>
+              <button className="action" onClick={() => start(blank)}>
+                <Plus />
+                Add supplier
+              </button>
+            </div>
           )}
         </div>
         {draft && (
@@ -504,19 +554,23 @@ function Case({
                 onChange={(e) => edit({ ...draft, note: e.target.value })}
               />
             </label>
-            <label>
-              Full order total in USD
-              <input
-                type="number"
-                step="0.01"
-                min="0.01"
-                max="9999999999.99"
-                required={draft.stage === "For review"}
-                placeholder="Leave blank if unknown"
-                value={draft.total}
-                onChange={(e) => edit({ ...draft, total: e.target.value })}
-              />
-            </label>
+            {draft.stage === "Price record" ? (
+              <PriceFields request={r} />
+            ) : (
+              <label>
+                Full order total in USD
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  max="9999999999.99"
+                  required={draft.stage === "For review"}
+                  placeholder="Leave blank if unknown"
+                  value={draft.total}
+                  onChange={(e) => edit({ ...draft, total: e.target.value })}
+                />
+              </label>
+            )}
             {draft.stage === "For review" && (
               <label>
                 Terms for the buyer
@@ -543,16 +597,18 @@ function Case({
                 delivery, taxes and payment terms.
               </label>
             )}
-            <label>
-              Next step or draft question
-              <textarea
-                rows={2}
-                maxLength={800}
-                value={draft.next}
-                placeholder={question({ ...draft, next: "" })}
-                onChange={(e) => edit({ ...draft, next: e.target.value })}
-              />
-            </label>
+            {draft.stage !== "Price record" && (
+              <label>
+                Next step or draft question
+                <textarea
+                  rows={2}
+                  maxLength={800}
+                  value={draft.next}
+                  placeholder={question({ ...draft, next: "" })}
+                  onChange={(e) => edit({ ...draft, next: e.target.value })}
+                />
+              </label>
+            )}
             <div className="buttons">
               <button className="action" disabled={busy}>
                 {busy ? "Saving…" : "Save update"}
@@ -586,7 +642,22 @@ function Case({
                 <p>
                   <strong>Next</strong> · {question(e)}
                 </p>
-                {!draft && <button onClick={() => start(e)}>Log update</button>}
+                {!draft && (
+                  <div className="line">
+                    <button onClick={() => start(e)}>Log update</button>
+                    <button
+                      onClick={() =>
+                        start({
+                          ...blank,
+                          supplier: e.supplier,
+                          stage: "Price record",
+                        })
+                      }
+                    >
+                      Record price
+                    </button>
+                  </div>
+                )}
               </article>
             ))}
             <details>
@@ -594,7 +665,15 @@ function Case({
               {items.map(({ entry: e, id, created }) => (
                 <div className="log" key={id}>
                   <small>
-                    {date(created)} · {e.supplier} · {e.stage} · {usd(e.total)}
+                    {date(created)} · {e.supplier} · {e.stage} ·{" "}
+                    {e.price
+                      ? [
+                          e.price.kind,
+                          e.price.currency,
+                          e.price.unitPrice,
+                          e.price.item,
+                        ].join(" · ")
+                      : usd(e.total)}
                   </small>
                   <div>{e.note}</div>
                   {e.next && <p>{e.next}</p>}
@@ -605,5 +684,119 @@ function Case({
         )}
       </div>
     </section>
+  );
+}
+
+function PriceFields({ request }: { request: Inquiry }) {
+  const items = request.research?.items ?? [];
+  const [index, select] = useState(items.length === 1 ? 0 : -1);
+  const line = items[index];
+  const today = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+  return (
+    <>
+      <p>
+        Private history only. Add the listing, quote or receipt reference above.
+        This record will not change the buyer email.
+      </p>
+      <div className="pair">
+        <label>
+          Price type
+          <select name="kind">
+            <option>Quoted</option>
+            <option>Paid</option>
+            <option>Advertised</option>
+          </select>
+        </label>
+        <label>
+          Price date
+          <input
+            required
+            type="date"
+            name="day"
+            max={today}
+            defaultValue={today}
+          />
+        </label>
+      </div>
+      {items.length > 0 && (
+        <label>
+          Use request details
+          <select
+            value={index}
+            onChange={(e) => select(Number(e.target.value))}
+          >
+            <option value={-1}>Enter another item</option>
+            {items.map((i, n) => (
+              <option key={n} value={n}>
+                {i.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <div className="pair" key={index}>
+        <label>
+          Product or model
+          <input
+            required
+            name="item"
+            maxLength={180}
+            defaultValue={line?.name}
+          />
+        </label>
+        <label>
+          Specifications
+          <input name="specs" maxLength={1400} defaultValue={line?.specs} />
+        </label>
+        <label>
+          Quantity at this price
+          <input
+            required
+            name="qty"
+            type="number"
+            step="any"
+            min="0.000001"
+            defaultValue={line?.quantity ?? ""}
+          />
+        </label>
+        <label>
+          Unit
+          <input
+            required
+            name="unit"
+            maxLength={50}
+            defaultValue={line?.unit}
+          />
+        </label>
+      </div>
+      <div className="pair">
+        <label>
+          Unit price
+          <input
+            required
+            name="unitPrice"
+            type="number"
+            step="any"
+            min="0.000001"
+          />
+        </label>
+        <label>
+          Currency
+          <select name="currency">
+            <option>USD</option>
+            <option>KHR</option>
+          </select>
+        </label>
+      </div>
+      <label>
+        Terms
+        <textarea
+          required
+          name="conditions"
+          maxLength={500}
+          placeholder="VAT, delivery, payment, warranty or unknown"
+        />
+      </label>
+    </>
   );
 }

@@ -176,3 +176,113 @@ test("buyer email excludes stale, withdrawn and other buyers' offers", () => {
   assert.match(buyerDraft(r, [good]), /500\.00/);
   assert.doesNotMatch(buyerDraft(r, [good]), /PRIVATE/);
 });
+import { catalog } from "../lib/catalog.ts";
+test("supplier history keeps quantities, currencies, listing sources and verified offers separate", () => {
+  const r = {
+    reference: "A",
+    description: "Paper",
+    checkedAt: "2026-01-02T00:00:00Z",
+    research: {
+      items: [
+        {
+          name: "Paper",
+          unit: "ream",
+          quantity: 20,
+          terms: ["ក្រដាស"],
+          categories: ["Office shop"],
+        },
+      ],
+      leads: [
+        {
+          supplier: "Paper Shop",
+          matches: [
+            {
+              line: 1,
+              listing: "Public ad",
+              url: "https://example.test/",
+              check: "Stock?",
+            },
+          ],
+        },
+      ],
+    },
+  };
+  const q = {
+    reference: "A",
+    created: "2026-01-03T00:00:00Z",
+    entry: {
+      supplier: "Paper Shop",
+      stage: "For review",
+      verified: true,
+      total: "100",
+      note: "Written offer",
+      next: "",
+    },
+  };
+  const price = {
+    kind: "Paid",
+    currency: "KHR",
+    unitPrice: 17500,
+    date: "2026-01-04",
+    quantity: 15,
+    unit: "ream",
+    item: "Paper",
+    specs: "A4",
+    terms: "Delivered",
+  };
+  const paid = {
+    reference: "A",
+    created: "2026-01-05T00:00:00Z",
+    entry: {
+      supplier: "paper shop",
+      stage: "Price record",
+      total: "",
+      note: "Receipt",
+      next: "",
+      verified: false,
+      price,
+    },
+  };
+  assert.ok(entry.safeParse(paid.entry).success);
+  assert.ok(
+    !entry.safeParse({ ...paid.entry, price: { ...price, quantity: 0 } })
+      .success,
+  );
+  assert.ok(
+    !entry.safeParse({
+      ...paid.entry,
+      stage: "For review",
+      verified: true,
+      total: "1",
+    }).success,
+  );
+  const history = [paid, q];
+  assert.equal(buyerDraft(r, history), buyerDraft(r, [q]));
+  for (const term of ["paper shop", "paper"]) {
+    const groups = catalog([r], history, term);
+    assert.equal(groups.length, 1);
+    assert.deepEqual(
+      groups[0].map((x) => [x.kind, x.perUnit]),
+      [
+        ["Paid", 17500],
+        ["Reviewed quote", 5],
+        ["Public listing", undefined],
+      ],
+    );
+    assert.equal(groups[0][0].currency, "KHR");
+  }
+  assert.equal(catalog([r], history, "ក្រដាស").length, 1);
+  assert.equal(catalog([r], history, "office shop")[0].length, 1);
+  const multi = {
+    ...r,
+    research: {
+      ...r.research,
+      items: [...r.research.items, ...r.research.items],
+    },
+  };
+  assert.equal(catalog([multi], [q])[0][0].perUnit, undefined);
+  assert.equal(
+    catalog([{ ...r, description: "TEST ONLY" }], history).length,
+    0,
+  );
+});
