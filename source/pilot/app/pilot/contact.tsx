@@ -254,3 +254,127 @@ export function VoiceNote({
     </div>
   );
 }
+
+type Destination = { email: string | null; telegram: string | null };
+export type SaveContact = (
+  supplier: string,
+  contact: Destination,
+  source: string,
+) => Promise<void>;
+
+export function EditContact({
+  lead,
+  source,
+  save,
+}: {
+  lead: Destination & { supplier: string };
+  source?: string;
+  save: SaveContact;
+}) {
+  const [editing, edit] = useState(false);
+  const [message, notify] = useState("");
+  const [busy, lock] = useState(false);
+  const current = [lead.email, lead.telegram].filter(Boolean).join(" · ");
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const fields = new FormData(event.currentTarget);
+    const read = (key: string) => String(fields.get(key) ?? "").trim();
+    const handle = read("telegram")
+      .replace(/^(?:https?:\/\/)?t\.me\//i, "")
+      .replace(/\/$/, "")
+      .replace(/^@/, "");
+    const contact = {
+      email: read("email") || null,
+      telegram: handle ? "@" + handle : null,
+    };
+    const evidence = read("source");
+    if (
+      !evidence ||
+      (!current && !contact.email && !contact.telegram) ||
+      (contact.email && !compose("Email", contact)) ||
+      (contact.telegram && !compose("Telegram", contact))
+    ) {
+      notify("Check the email or Telegram username and include a source.");
+      return;
+    }
+    lock(true);
+    try {
+      await save(lead.supplier, contact, evidence);
+      edit(false);
+      notify("");
+    } catch {
+      notify("Could not confirm the save. Check the contact before retrying.");
+    } finally {
+      lock(false);
+    }
+  }
+  return (
+    <>
+      <div className="line">
+        <small title={source}>{current}</small>
+        <button
+          type="button"
+          aria-expanded={editing}
+          style={{ margin: 0 }}
+          onClick={() => {
+            edit(!editing);
+            notify("");
+          }}
+          disabled={busy}
+        >
+          {editing ? "Cancel" : current ? "Edit contact" : "Add contact"}
+        </button>
+      </div>
+      {editing && (
+        <form style={{ width: "100%", margin: "0 0 12px" }} onSubmit={submit}>
+          <div className="pair">
+            <label>
+              Business email
+              <input
+                type="email"
+                name="email"
+                maxLength={160}
+                defaultValue={lead.email ?? ""}
+              />
+            </label>
+            <label>
+              Telegram username
+              <input
+                name="telegram"
+                placeholder="@username or t.me/username"
+                maxLength={64}
+                defaultValue={lead.telegram ?? ""}
+              />
+            </label>
+          </div>
+          <label>
+            Contact source
+            <input
+              name="source"
+              required
+              maxLength={500}
+              defaultValue={source}
+              placeholder="Business website or confirmation from supplier"
+            />
+          </label>
+          <small>
+            Check the business identity first. Saves to this request and your
+            supplier catalog. No message will be sent.
+          </small>
+          <div className="line">
+            <button
+              type="submit"
+              style={{ margin: 0 }}
+              className="action"
+              disabled={busy}
+            >
+              {busy ? "Saving…" : "Save contact"}
+            </button>
+            <span role="status">{message}</span>
+          </div>
+        </form>
+      )}
+    </>
+  );
+}

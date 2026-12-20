@@ -1,7 +1,12 @@
 "use client";
 import { useRef, useState } from "react";
 import { Volume2 } from "lucide-react";
-import { ContactButtons, VoiceNote } from "./contact";
+import {
+  ContactButtons,
+  VoiceNote,
+  EditContact,
+  type SaveContact,
+} from "./contact";
 import type { Language } from "@/lib/outreach";
 import type { Inquiry, Entry, Update } from "@/lib/pilot";
 import { summary, draftInquiry, rankedLeads } from "@/lib/research";
@@ -192,6 +197,7 @@ export default function ResearchPanel({
   request: r,
   onLog,
   onSent,
+  onContact,
   history,
   voiceReady,
   editing,
@@ -200,6 +206,7 @@ export default function ResearchPanel({
   request: Inquiry;
   onLog: (supplier: string, price?: boolean) => void;
   onSent: (supplier: string, sent: NonNullable<Entry["sent"]>) => Promise<void>;
+  onContact: SaveContact;
   history: Update[];
   voiceReady: boolean;
   editing: boolean;
@@ -425,56 +432,66 @@ export default function ResearchPanel({
                 No supplier with supporting evidence found for this selection.
               </p>
             )}
-            {shown.map((l) => (
-              <article key={l.supplier}>
-                <div className="bar">
-                  <b>{l.supplier}</b>
-                  <small>
-                    {[l.email, l.telegram].filter(Boolean).join(" · ")}
-                  </small>
-                </div>
-                {l.matches.map((m, i) => (
-                  <div key={i} className="match">
-                    <em>
-                      {m.basis === "shop"
-                        ? "Shop type · ask first"
-                        : m.basis === "model"
-                          ? "Model listed"
-                          : m.basis === "product"
-                            ? "Product family"
-                            : "Check fit"}
-                    </em>{" "}
-                    <a href={m.url} target="_blank" rel="noreferrer">
-                      {items[m.line - 1].name} · {new URL(m.url).hostname}
-                    </a>
-                    <div>{m.listing}</div>
-                    <p>{m.check}</p>
+            {shown.map((lead) => {
+              const saved = history.find(
+                (h) => h.entry.supplier === lead.supplier && h.entry.contact,
+              );
+              const l = { ...lead, ...saved?.entry.contact };
+              return (
+                <article key={l.supplier}>
+                  <div className="bar">
+                    <b>{l.supplier}</b>
+                    <EditContact
+                      lead={l}
+                      source={saved?.entry.note}
+                      save={onContact}
+                    />
                   </div>
-                ))}
-                <Draft
-                  data={data}
-                  lead={l}
-                  key={r.reference + r.checkedAt}
-                  demo={r.reference === "EXAMPLE"}
-                  voiceReady={voiceReady}
-                  onSent={onSent}
-                  latest={history.find(
-                    (h) => h.entry.sent && h.entry.supplier === l.supplier,
+                  {l.matches.map((m, i) => (
+                    <div key={i} className="match">
+                      <em>
+                        {m.basis === "shop"
+                          ? "Shop type · ask first"
+                          : m.basis === "model"
+                            ? "Model listed"
+                            : m.basis === "product"
+                              ? "Product family"
+                              : "Check fit"}
+                      </em>{" "}
+                      <a href={m.url} target="_blank" rel="noreferrer">
+                        {items[m.line - 1].name} · {new URL(m.url).hostname}
+                      </a>
+                      <div>{m.listing}</div>
+                      <p>{m.check}</p>
+                    </div>
+                  ))}
+                  <Draft
+                    data={data}
+                    lead={l}
+                    key={r.reference + r.checkedAt}
+                    demo={r.reference === "EXAMPLE"}
+                    voiceReady={voiceReady}
+                    onSent={onSent}
+                    latest={history.find(
+                      (h) => h.entry.sent && h.entry.supplier === l.supplier,
+                    )}
+                  />
+                  {!editing && (
+                    <div className="line supplier-actions">
+                      <button onClick={() => onLog(l.supplier)}>
+                        Log reply
+                      </button>
+                      <button
+                        className="channel"
+                        onClick={() => onLog(l.supplier, true)}
+                      >
+                        Record price
+                      </button>
+                    </div>
                   )}
-                />
-                {!editing && (
-                  <div className="line supplier-actions">
-                    <button onClick={() => onLog(l.supplier)}>Log reply</button>
-                    <button
-                      className="channel"
-                      onClick={() => onLog(l.supplier, true)}
-                    >
-                      Record price
-                    </button>
-                  </div>
-                )}
-              </article>
-            ))}
+                </article>
+              );
+            })}
           </>
         )}
       </div>

@@ -11,7 +11,23 @@ export const stages = [
 export const entry = z
   .object({
     supplier: z.string().trim().min(1).max(120),
-    stage: z.union([z.enum(stages), z.literal("Outreach")]),
+    stage: z.union([z.enum(stages), z.enum(["Outreach", "Contact"])]),
+    contact: z
+      .object({
+        email: z
+          .string()
+          .trim()
+          .email()
+          .max(160)
+          .regex(/^[a-z0-9_+.'-]+@[a-z0-9.-]+\.[a-z]{2,}$/i)
+          .nullable(),
+        telegram: z
+          .string()
+          .regex(/^@[a-z0-9_]{4,32}$/i)
+          .nullable(),
+      })
+      .strict()
+      .optional(),
     sent: z
       .object({
         channel: z.enum(["Email", "Telegram", "Voice"]),
@@ -58,6 +74,9 @@ export const entry = z
     terms: z.string().trim().max(500).optional(),
   })
   .strict()
+  .refine((e) =>
+    e.stage === "Contact" ? !!e.contact && !e.verified && !e.total : !e.contact,
+  )
   .refine((e) =>
     e.stage === "Outreach" ? !!e.sent && !e.verified && !e.total : !e.sent,
   )
@@ -112,7 +131,12 @@ export function matchesQuote(quote: Entry, paid: Entry) {
 export function current(updates: Update[]) {
   const seen = new Set<string>();
   return updates.filter(({ entry: e }) => {
-    if (e.stage === "Price record" || e.stage === "Outreach") return false;
+    if (
+      e.stage === "Price record" ||
+      e.stage === "Outreach" ||
+      e.stage === "Contact"
+    )
+      return false;
     const key = e.supplier.toLowerCase().replace(/\s+/g, " ");
     if (seen.has(key)) return false;
     seen.add(key);
@@ -126,6 +150,8 @@ export function question(e: Entry) {
       return "Can you accept the buyer’s payment terms at the quoted price?";
     case "Needs details":
       return "Can you confirm stock for the full quantity and the total including delivery and tax?";
+    case "Contact":
+      return "Check the supplier contact before sending.";
     case "Outreach":
       return "Wait for a supplier reply.";
     case "Price record":

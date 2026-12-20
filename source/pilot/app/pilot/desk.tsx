@@ -471,6 +471,9 @@ function Case({
           }
           history={items}
           voiceReady={voiceReady}
+          onContact={(supplier, contact, note) =>
+            persist({ ...blank, stage: "Contact", supplier, contact, note })
+          }
           onSent={(supplier, sent) =>
             persist({
               ...blank,
@@ -724,6 +727,13 @@ function Case({
                       : usd(e.total)}
                   </small>
                   <div>{e.note}</div>
+                  {e.contact && (
+                    <small>
+                      {[e.contact.email, e.contact.telegram]
+                        .filter(Boolean)
+                        .join(" · ") || "Contact cleared"}
+                    </small>
+                  )}
                   {original && e.price && (
                     <small>
                       Original quote · {original.date} · {original.currency}{" "}
