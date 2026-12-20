@@ -420,3 +420,60 @@
 .kyops .sourcing .photos img {
   object-fit: contain;
 }
+.kyops [hidden] {
+  display: none !important;
+}
+.kyops nav {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 20px 0;
+  background: #f1f5fb;
+  padding: 5px;
+  border-radius: 12px;
+}
+.kyops nav button {
+  flex: 1 1 auto;
+  padding: 10px 8px;
+  color: #405371;
+  border-radius: 9px;
+  font-size: 0.925rem;
+}
+.kyops nav button[aria-pressed="true"] {
+  background: white;
+  color: var(--ink);
+  box-shadow: 0 1px 5px #182d4a24;
+}
+.kyops .buyer textarea {
+  width: 100%;
+  border: 1px solid var(--border);
+  padding: 16px;
+  border-radius: 10px;
+  resize: vertical;
+  margin: 12px 0;
+  font: inherit;
+}
+.kyops .buyer h3 {
+  margin-bottom: 10px;
+}
+.kyops .sourcing .bar,
+.kyops section > .bar {
+  margin-top: 10px;
+  padding-top: 12px;
+  border: 0;
+}
+.kyops .match em {
+  margin: 4px 4px 4px 0;
+}
+.kyops .list button {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (max-width: 760px) {
+  .kyops nav {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .kyops .list {
+    max-height: 165px;
+  }
+}

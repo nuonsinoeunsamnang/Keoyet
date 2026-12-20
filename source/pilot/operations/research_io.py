@@ -1,6 +1,7 @@
 """One-use research writer for the Keoyet scheduled task. No credentials on disk."""
 import base64
 import json
+import subprocess
 import os
 import re
 import sys
@@ -18,6 +19,32 @@ class FixedOrigin(urllib.request.HTTPRedirectHandler):
         return None
 
 
+def clean_photo(path, budget):
+    """Re-encode only a visually approved raster, stripping EXIF and thumbnails."""
+    if os.path.getsize(path) > 20 * 1024 * 1024:
+        raise ValueError()
+    with open(path, "rb") as f:
+        head = f.read(12)
+    if head.startswith(b"\x89PNG\r\n\x1a\n"):
+        fmt = "png"
+    elif head.startswith(b"\xff\xd8\xff"):
+        fmt = "jpeg"
+    elif head.startswith(b"RIFF") and head[8:] == b"WEBP":
+        fmt = "webp"
+    else:
+        raise ValueError()
+    for size in (1000, 720, 480, 320, 200, 128):
+        result = subprocess.run([
+            "convert", "-limit", "memory", "128MiB", "-limit", "map", "128MiB",
+            "-limit", "disk", "0", fmt + ":" + path + "[0]", "-auto-orient",
+            "-thumbnail", f"{size}x{size}>", "-background", "white", "-alpha", "remove",
+            "-strip", "-quality", "82", "jpeg:-"
+        ], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True, timeout=15)
+        if 0 < len(result.stdout) <= budget:
+            return result.stdout
+    raise ValueError()
+
+
 def run(data):
     client = urllib.request.build_opener(FixedOrigin)
     action = data["action"]
@@ -25,7 +52,14 @@ def run(data):
         path = data["path"]
         if not re.fullmatch(r"/api/attachment/[a-f0-9]{64}", path):
             raise ValueError()
-        with client.open(ORIGIN + path, timeout=40) as response:
+        ref = data["reference"]
+        if not re.fullmatch(r"KY-[A-F0-9]{10}", ref):
+            raise ValueError()
+        request = urllib.request.Request(ORIGIN + path, headers={
+            "X-Research-Reference": ref,
+            "X-Research-Key": str(uuid.UUID(data["write_key"])),
+        })
+        with client.open(request, timeout=40) as response:
             content = response.read(10485761)
             if not 0 < len(content) <= 10485760:
                 raise ValueError()
@@ -40,13 +74,10 @@ def run(data):
     photos = []
     for image in data.get("images", []):
         path = image["file"]
-        if not re.fullmatch(r"[A-Za-z0-9_-]+[.](?:jpg|jpeg|png)", path) or os.path.islink(path):
+        if not re.fullmatch(r"[A-Za-z0-9_-]+[.](?:jpg|jpeg|png|webp)", path) or os.path.islink(path):
             raise ValueError()
-        with open(path, "rb") as f:
-            raw = f.read(110001)
-        if len(raw) > 110000:
-            raise ValueError()
-        mime = "png" if raw.startswith(b"\x89PNG\r\n\x1a\n") else "jpeg"
+        raw = clean_photo(path, max(4000, 80000 // len(data["images"])))
+        mime = "jpeg"
         photos.append({"line": image["line"], "label": image["label"],
                        "data": "data:image/" + mime + ";base64," + base64.b64encode(raw).decode()})
     if photos:

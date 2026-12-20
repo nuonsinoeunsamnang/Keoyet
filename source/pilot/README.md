@@ -14,3 +14,11 @@ This directory tracks the pilot feature from the hosted Keoyet service, based on
 ## Tests
 
 With Node 22.13 or newer, run `npm ci` and `npm test` in this directory for the access and quote rules. In the hosted project after a production build, run `node scripts/pilot-integration.mjs` to exercise the compiled worker locally with isolated test storage. It submits a synthetic PDF and checks retrieval, permissions and update history. No production data is required.
+
+## Release from GitHub
+
+GitHub Actions runs the pilot UI build and API integration suite in isolated D1 and R2 before the Pages deployment. The temporary test router is never a production entry point. Pages publishes the commit ID at /keoyet-revision.txt. No production data or gateway keys are needed in CI.
+
+For the hosted pilot, wait for the main workflow to pass and verify its Pages marker. From a clean checkout of that commit, run `node source/pilot/scripts/sync-release.mjs /absolute/hosted-checkout TESTED_FULL_SHA`. Review the diff including deletions, run the hosted build and `node scripts/pilot-integration.mjs`, then release through the existing authenticated host. Check both revision markers and update the research task to the identical main SHA. A missing or different marker means the two releases are out of sync. The upload reader needs the matching pending job reference and write key. Keep the schedule and sending policy unchanged.
+
+For rollback use a revert PR and the same checks. Keep migrations forward-only. Moving off the current gateway requires a replacement verified identity provider, independent storage and a verified data transfer before switching traffic. Never expose the test router or trust identity headers on a direct public endpoint.

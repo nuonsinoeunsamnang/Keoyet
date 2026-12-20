@@ -12,6 +12,8 @@ import {
 } from "lucide-react";
 import {
   current,
+  reviewed,
+  buyerDraft,
   question,
   stages,
   type Entry,
@@ -112,6 +114,10 @@ export default function Desk({
     [
       r.reference,
       title(r),
+      ...(r.research?.items.flatMap((i) => [
+        i.khmer?.name,
+        ...(i.categories ?? []),
+      ]) ?? []),
       r.name,
       r.organization,
       r.contact,
@@ -193,7 +199,7 @@ export default function Desk({
             ) : (
               <button onClick={() => refresh((r) => r + 1)}>
                 <RefreshCw />
-                {stale ? "Refresh failed · Retry" : "Updates every 15 seconds"}
+                {stale ? "Refresh failed · Retry" : "Refresh"}
               </button>
             )}
           </div>
@@ -218,18 +224,29 @@ export default function Desk({
                     <small>
                       {r.reference} · {date(r.receivedAt)}
                     </small>
-                    <b>{r.name}</b>
-                    <span>{title(r)}</span>
+                    <b>{r.organization || r.name}</b>
+                    <span>
+                      {r.research?.items.map((i) => i.name).join(" · ") ||
+                        title(r)}
+                    </span>
+                    <small>
+                      {r.delivery || "Location pending"}
+                      {r.neededBy && " · Due " + r.neededBy}
+                    </small>
                     <em>
                       {/test only/i.test(r.description)
                         ? "Test"
-                        : data.history.some((h) => h.reference === r.reference)
-                          ? "In progress"
-                          : r.queued
-                            ? "Research queued"
-                            : r.research
-                              ? "Researched"
-                              : "New"}
+                        : reviewed(r, data.history).length
+                          ? "Quotes ready"
+                          : data.history.some(
+                                (h) => h.reference === r.reference,
+                              )
+                            ? "In progress"
+                            : r.queued
+                              ? "Research queued"
+                              : r.research
+                                ? "Researched"
+                                : "New"}
                     </em>
                   </button>
                 ))}
@@ -278,10 +295,20 @@ function Case({
     [busy, lock] = useState(false),
     [message, notify] = useState("");
   const offers = current(items),
-    ready = offers.filter((o) => o.entry.stage === "For review");
+    ready = reviewed(r, items);
+  const [view, show] = useState("Items");
+  const preview = buyerDraft(r, items);
+  const [copied, copy] = useState("");
+  const tabs = [
+    ["Items", r.research?.items.length],
+    ["Suppliers", r.research?.leads.length],
+    ["Replies", offers.length],
+    ["Buyer email", ready.length],
+  ] as const;
   function start(e: Entry) {
     notify("");
-    edit({ ...e, note: "", verified: false });
+    show("Replies");
+    edit({ ...e, note: "", verified: false, terms: "" });
   }
   async function save(event: React.FormEvent) {
     event.preventDefault();
@@ -332,172 +359,251 @@ function Case({
         {r.organization && r.name + " · "}
         {r.contact}
       </p>
-      <div className="brief">
-        {r.description || "See the attached specifications."}
-      </div>
-      {r.files.map(
-        (f) =>
-          /^\/api\/attachment\/[a-f0-9]{64}$/.test(f.path) && (
-            <a
-              key={f.path}
-              className="file"
-              href={f.path}
-              download
-              referrerPolicy="no-referrer"
-            >
-              <Paperclip />
-              {f.name}
-            </a>
-          ),
-      )}
       <p>
-        Delivery · {r.delivery || "To confirm"} &nbsp; / &nbsp; Needed by ·{" "}
-        {r.neededBy || "To confirm"}
+        {r.delivery || "Location pending"}
+        {r.neededBy && " · Due " + r.neededBy}
       </p>
-      <ResearchPanel
-        request={r}
-        onLog={(supplier) => start({ ...blank, supplier })}
-        editing={!!draft}
-      />
-      <div className="bar">
-        <h3>
-          Supplier log <span>{offers.length}</span>
-        </h3>
-        {!draft && (
-          <button className="action" onClick={() => start(blank)}>
-            <Plus />
-            Add supplier
+      <nav aria-label="Request sections">
+        {tabs.map(([label, n]) => (
+          <button
+            key={label}
+            aria-pressed={view === label}
+            onClick={() => show(label)}
+          >
+            {label}
+            {n ? " · " + n : ""}
           </button>
+        ))}
+      </nav>
+      <div hidden={view !== "Items"}>
+        <details open={!r.research?.items.length}>
+          <summary>Original request · {r.files.length} files</summary>
+          <div className="brief">
+            {r.description || "See the attached specifications."}
+          </div>
+          {r.files.map(
+            (f) =>
+              /^\/api\/attachment\/[a-f0-9]{64}$/.test(f.path) && (
+                <a
+                  key={f.path}
+                  className="file"
+                  href={f.path}
+                  download
+                  referrerPolicy="no-referrer"
+                >
+                  <Paperclip />
+                  {f.name}
+                </a>
+              ),
+          )}
+        </details>
+      </div>
+      <div hidden={view !== "Items" && view !== "Suppliers"}>
+        <ResearchPanel
+          view={view}
+          request={r}
+          onLog={(supplier) => start({ ...blank, supplier })}
+          editing={!!draft}
+        />
+      </div>
+      <div hidden={view !== "Buyer email"} className="buyer">
+        <h3>Quote comparison</h3>
+        {!preview ? (
+          <p>
+            Save a verified full-order quote in Replies to prepare an email.
+            After item changes, verify the quotes again.
+          </p>
+        ) : (
+          <>
+            <p>
+              {ready.length} of {offers.length} suppliers included. Check
+              delivery, taxes, warranty and payment terms before sharing.
+            </p>
+            <textarea
+              key={preview}
+              aria-label="Buyer email draft"
+              defaultValue={preview}
+              rows={14}
+              onChange={() => copy("")}
+            />
+            <div className="buttons">
+              <button
+                className="action"
+                onClick={async (e) => {
+                  const t = e.currentTarget
+                    .closest(".buyer")!
+                    .querySelector("textarea")!;
+                  try {
+                    await navigator.clipboard.writeText(t.value);
+                    copy("Copied. Nothing sent.");
+                  } catch {
+                    t.select();
+                    copy("Copy the selected text.");
+                  }
+                }}
+              >
+                Copy email
+              </button>
+              <span role="status">{copied}</span>
+            </div>
+          </>
         )}
       </div>
-      {draft && (
-        <form onSubmit={save}>
-          <div className="pair">
-            <label>
-              Supplier
-              <input
-                required
-                maxLength={120}
-                value={draft.supplier}
-                onChange={(e) => edit({ ...draft, supplier: e.target.value })}
-              />
-            </label>
-            <label>
-              Status
-              <div className="select">
-                <select
-                  value={draft.stage}
-                  onChange={(e) =>
-                    edit({
-                      ...draft,
-                      stage: e.target.value as Entry["stage"],
-                      verified: false,
-                    })
-                  }
-                >
-                  {stages.map((s) => (
-                    <option key={s}>{s}</option>
-                  ))}
-                </select>
-                <ChevronDown />
-              </div>
-            </label>
-          </div>
-          <label>
-            Source or supplier reply
-            <textarea
-              required
-              rows={3}
-              maxLength={3000}
-              value={draft.note}
-              onChange={(e) => edit({ ...draft, note: e.target.value })}
-            />
-          </label>
-          <label>
-            Full order total in USD
-            <input
-              type="number"
-              step="0.01"
-              min="0.01"
-              max="9999999999.99"
-              required={draft.stage === "For review"}
-              placeholder="Leave blank if unknown"
-              value={draft.total}
-              onChange={(e) => edit({ ...draft, total: e.target.value })}
-            />
-          </label>
-          {draft.stage === "For review" && (
-            <label className="check">
-              <input
-                type="checkbox"
-                required
-                checked={draft.verified}
-                onChange={(e) => edit({ ...draft, verified: e.target.checked })}
-              />
-              I checked written evidence for specs, full stock, warranty,
-              delivery, taxes and payment terms.
-            </label>
+      <div hidden={view !== "Replies"}>
+        <div className="bar">
+          <h3>
+            Supplier log <span>{offers.length}</span>
+          </h3>
+          {!draft && (
+            <button className="action" onClick={() => start(blank)}>
+              <Plus />
+              Add supplier
+            </button>
           )}
-          <label>
-            Next step or draft question
-            <textarea
-              rows={2}
-              maxLength={800}
-              value={draft.next}
-              placeholder={question({ ...draft, next: "" })}
-              onChange={(e) => edit({ ...draft, next: e.target.value })}
-            />
-          </label>
-          <div className="buttons">
-            <button className="action" disabled={busy}>
-              {busy ? "Saving…" : "Save update"}
-            </button>
-            <button type="button" disabled={busy} onClick={() => edit(null)}>
-              Cancel
-            </button>
-          </div>
-        </form>
-      )}
-      <div role="status">{message}</div>
-      {!offers.length ? (
-        <p>Log a supplier reply to start tracking the first conversation.</p>
-      ) : (
-        <>
-          <p>
-            {ready.length} of {offers.length} ready for review. Follow-ups stay
-            here until you send them yourself.
-          </p>
-          {offers.map(({ entry: e, id }) => (
-            <article key={id}>
-              <div className="line">
-                <b>{e.supplier}</b>
-                <em data-state={e.stage}>
-                  {e.stage === "For review" && <CheckCircle2 />}
-                  {e.stage}
-                </em>
-                <b>{usd(e.total)}</b>
-              </div>
-              <div className="brief">{e.note}</div>
-              <p>
-                <strong>Next</strong> · {question(e)}
-              </p>
-              {!draft && <button onClick={() => start(e)}>Log update</button>}
-            </article>
-          ))}
-          <details>
-            <summary>Activity history ({items.length})</summary>
-            {items.map(({ entry: e, id, created }) => (
-              <div className="log" key={id}>
-                <small>
-                  {date(created)} · {e.supplier} · {e.stage} · {usd(e.total)}
-                </small>
-                <div>{e.note}</div>
-                {e.next && <p>{e.next}</p>}
-              </div>
+        </div>
+        {draft && (
+          <form onSubmit={save}>
+            <div className="pair">
+              <label>
+                Supplier
+                <input
+                  required
+                  maxLength={120}
+                  value={draft.supplier}
+                  onChange={(e) => edit({ ...draft, supplier: e.target.value })}
+                />
+              </label>
+              <label>
+                Status
+                <div className="select">
+                  <select
+                    value={draft.stage}
+                    onChange={(e) =>
+                      edit({
+                        ...draft,
+                        stage: e.target.value as Entry["stage"],
+                        verified: false,
+                      })
+                    }
+                  >
+                    {stages.map((s) => (
+                      <option key={s}>{s}</option>
+                    ))}
+                  </select>
+                  <ChevronDown />
+                </div>
+              </label>
+            </div>
+            <label>
+              Source or supplier reply
+              <textarea
+                required
+                rows={3}
+                maxLength={3000}
+                value={draft.note}
+                onChange={(e) => edit({ ...draft, note: e.target.value })}
+              />
+            </label>
+            <label>
+              Full order total in USD
+              <input
+                type="number"
+                step="0.01"
+                min="0.01"
+                max="9999999999.99"
+                required={draft.stage === "For review"}
+                placeholder="Leave blank if unknown"
+                value={draft.total}
+                onChange={(e) => edit({ ...draft, total: e.target.value })}
+              />
+            </label>
+            {draft.stage === "For review" && (
+              <label>
+                Terms for the buyer
+                <textarea
+                  required
+                  maxLength={500}
+                  value={draft.terms || ""}
+                  placeholder="Delivery, VAT, warranty, payment and quote validity"
+                  onChange={(e) => edit({ ...draft, terms: e.target.value })}
+                />
+              </label>
+            )}
+            {draft.stage === "For review" && (
+              <label className="check">
+                <input
+                  type="checkbox"
+                  required
+                  checked={draft.verified}
+                  onChange={(e) =>
+                    edit({ ...draft, verified: e.target.checked })
+                  }
+                />
+                I checked written evidence for specs, full stock, warranty,
+                delivery, taxes and payment terms.
+              </label>
+            )}
+            <label>
+              Next step or draft question
+              <textarea
+                rows={2}
+                maxLength={800}
+                value={draft.next}
+                placeholder={question({ ...draft, next: "" })}
+                onChange={(e) => edit({ ...draft, next: e.target.value })}
+              />
+            </label>
+            <div className="buttons">
+              <button className="action" disabled={busy}>
+                {busy ? "Saving…" : "Save update"}
+              </button>
+              <button type="button" disabled={busy} onClick={() => edit(null)}>
+                Cancel
+              </button>
+            </div>
+          </form>
+        )}
+        <div role="status">{message}</div>
+        {!offers.length ? (
+          <p>Log a supplier reply to start tracking the first conversation.</p>
+        ) : (
+          <>
+            <p>
+              {ready.length} of {offers.length} ready for review. Follow-ups
+              stay here until you send them yourself.
+            </p>
+            {offers.map(({ entry: e, id }) => (
+              <article key={id}>
+                <div className="line">
+                  <b>{e.supplier}</b>
+                  <em data-state={e.stage}>
+                    {e.stage === "For review" && <CheckCircle2 />}
+                    {e.stage}
+                  </em>
+                  <b>{usd(e.total)}</b>
+                </div>
+                <div className="brief">{e.note}</div>
+                <p>
+                  <strong>Next</strong> · {question(e)}
+                </p>
+                {!draft && <button onClick={() => start(e)}>Log update</button>}
+              </article>
             ))}
-          </details>
-        </>
-      )}
+            <details>
+              <summary>Activity history ({items.length})</summary>
+              {items.map(({ entry: e, id, created }) => (
+                <div className="log" key={id}>
+                  <small>
+                    {date(created)} · {e.supplier} · {e.stage} · {usd(e.total)}
+                  </small>
+                  <div>{e.note}</div>
+                  {e.next && <p>{e.next}</p>}
+                </div>
+              ))}
+            </details>
+          </>
+        )}
+      </div>
     </section>
   );
 }

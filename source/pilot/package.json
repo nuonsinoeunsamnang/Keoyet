@@ -6,6 +6,8 @@
     "test": "node --experimental-strip-types --test scripts/pilot.test.mjs"
   },
   "dependencies": {
+    "drizzle-orm": "0.45.2",
+    "miniflare": "4.20260515.0",
     "zod": "3.25.76"
   }
 }

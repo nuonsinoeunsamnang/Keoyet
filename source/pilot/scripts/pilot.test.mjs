@@ -133,3 +133,46 @@ test("bilingual inquiries keep quantity, model and seller question separate from
   ])
     assert.equal(report.safeParse({ ...data, photos: [photo] }).success, false);
 });
+
+import { rankedLeads } from "../lib/research.ts";
+import { buyerDraft } from "../lib/pilot.ts";
+test("shop-type leads remain distinct and rank below direct evidence for each line", () => {
+  const shop = {
+    supplier: "installer",
+    matches: [
+      { line: 1, basis: "shop" },
+      { line: 2, basis: "model" },
+    ],
+  };
+  const model = { supplier: "dealer", matches: [{ line: 1, basis: "model" }] };
+  assert.deepEqual(rankedLeads([shop, model], 1), [model, shop]);
+  assert.deepEqual(rankedLeads([shop, model], 2), [shop]);
+});
+test("buyer email excludes stale, withdrawn and other buyers' offers", () => {
+  const r = { reference: "r", name: "Test", checkedAt: "2026-12-20T01:00:00Z" };
+  const good = {
+    reference: "r",
+    created: "2026-12-20T02:00:00Z",
+    entry: {
+      supplier: "Shop",
+      stage: "For review",
+      verified: true,
+      total: "500",
+      note: "PRIVATE",
+    },
+  };
+  assert.equal(buyerDraft(r, [{ ...good, reference: "other" }]), "");
+  assert.equal(
+    buyerDraft(r, [{ ...good, created: "2026-12-19T00:00:00Z" }]),
+    "",
+  );
+  assert.equal(
+    buyerDraft(r, [
+      { ...good, entry: { ...good.entry, stage: "Declined" } },
+      good,
+    ]),
+    "",
+  );
+  assert.match(buyerDraft(r, [good]), /500\.00/);
+  assert.doesNotMatch(buyerDraft(r, [good]), /PRIVATE/);
+});

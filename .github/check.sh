@@ -11,3 +11,15 @@ git diff --exit-code HEAD -- index.html keoyet.css keoyet.js || {
   exit 1
 }
 node --test .github/pages.test.mjs
+
+# Exercise the same handlers that ship in the private service, with no production credentials.
+(
+  cd source/pilot
+  node scripts/check-build.mjs
+  node scripts/pilot-integration.mjs
+  python3 -B -c 'import ast, pathlib; ast.parse(pathlib.Path("operations/research_io.py").read_text())'
+)
+# Publish only a public Git revision alongside Pages, never the pilot bundle.
+if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
+  git rev-parse HEAD > keoyet-revision.txt
+fi

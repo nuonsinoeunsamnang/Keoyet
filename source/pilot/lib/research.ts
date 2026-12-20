@@ -16,6 +16,7 @@ const item = z
     unit: required.max(50),
     specs: required.max(1400),
     evidence: required.max(180),
+    categories: z.array(required.max(100)).max(6).optional(),
     terms: z.array(required.max(180)).min(1).max(8),
   })
   .strict();
@@ -53,6 +54,7 @@ const lead = z
             line: z.number().int().positive(),
             url: link,
             listing: required.max(400),
+            basis: z.enum(["model", "product", "shop"]).optional(),
             check: required.max(400),
             checkKm: required.max(600).optional(),
           })
@@ -136,6 +138,25 @@ export const report = z
     }
   });
 export type Research = z.infer<typeof report>;
+export function rankedLeads(leads: Research["leads"], line: number) {
+  const rank = (l: Research["leads"][number]) =>
+    Math.min(
+      ...l.matches
+        .filter((m) => !line || m.line === line)
+        .map((m) =>
+          m.basis === "model"
+            ? 0
+            : m.basis === "product"
+              ? 1
+              : m.basis === "shop"
+                ? 3
+                : 2,
+        ),
+    );
+  return leads
+    .filter((l) => Number.isFinite(rank(l)))
+    .sort((a, b) => rank(a) - rank(b));
+}
 export function summary(i: Research["items"][number]) {
   return [i.quantity ?? "Quantity unknown", i.unit, "·", i.name].join(" ");
 }

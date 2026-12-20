@@ -1,3 +1,5 @@
+import { buyerDraft } from "../lib/pilot.ts";
+import { draftInquiry } from "../lib/research.ts";
 import { Miniflare } from "miniflare";
 import fs from "node:fs";
 import assert from "node:assert/strict";
@@ -62,7 +64,10 @@ try {
     neededBy: "",
   }))
     body.set(k, v);
-  body.set("attachment", new Blob(["%PDF-1.5 test"]), "sample.pdf");
+  const pdf = process.env.SYNTHETIC_PDF
+    ? fs.readFileSync(process.env.SYNTHETIC_PDF)
+    : Buffer.from("%PDF-1.5 test");
+  body.set("attachment", new Blob([pdf]), "sample.pdf");
   const form = new Response(body);
   const { reference } = await (
     await check(
@@ -83,9 +88,21 @@ try {
   const { inbox } = await fetchData();
   assert.equal(inbox[0].reference, reference);
   assert.equal(inbox[0].files[0].name, "sample.pdf");
-  assert.equal(
-    await (await check(origin + inbox[0].files[0].path, {}, 200)).text(),
-    "%PDF-1.5 test",
+  const original = origin + inbox[0].files[0].path;
+  await check(original, {}, 404);
+  await check(
+    original,
+    {
+      headers: {
+        ...headers,
+        "oai-authenticated-user-email": "wrong@example.test",
+      },
+    },
+    404,
+  );
+  assert.deepEqual(
+    Buffer.from(await (await check(original, { headers }, 200)).arrayBuffer()),
+    pdf,
   );
   await check(
     url,
@@ -116,6 +133,21 @@ try {
       .first();
   const key = (await job()).write_key;
   assert.ok(key);
+  const scoped = { "X-Research-Reference": reference, "X-Research-Key": key };
+  await check(
+    original,
+    { headers: { ...scoped, "X-Research-Reference": "KY-0000000000" } },
+    404,
+  );
+  await check(
+    original,
+    { headers: { ...scoped, "X-Research-Key": crypto.randomUUID() } },
+    404,
+  );
+  const bytes = Buffer.from(
+    await (await check(original, { headers: scoped }, 200)).arrayBuffer(),
+  );
+  assert.deepEqual(bytes, pdf);
   assert.equal(inbox[0].queued, 1);
   assert.ok(!JSON.stringify(inbox).includes(key));
   const report = {
@@ -149,6 +181,7 @@ try {
   await send(key, {}, 422);
   await send(key, report, 204);
   await send(key, report, 403);
+  await check(original, { headers: scoped }, 404);
   const saved = (await fetchData()).inbox[0];
   assert.deepEqual(saved.research, report);
   assert.equal(saved.queued, 0);
@@ -180,6 +213,23 @@ try {
     label: "Sample",
     data: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
   };
+  if (process.env.SYNTHETIC_PDF) {
+    const { execFileSync } = await import("node:child_process");
+    const tmp = fs.mkdtempSync("/tmp/keoyet-fixture-");
+    try {
+      execFileSync("pdfimages", ["-png", "-", tmp + "/item"], { input: bytes });
+      const data = execFileSync("python3", [
+        "-B",
+        "-c",
+        "from operations.research_io import clean_photo; import sys; sys.stdout.buffer.write(clean_photo(sys.argv[1],80000))",
+        tmp + "/item-000.png",
+      ]);
+      assert.ok(data.length > 100 && data.length <= 80000);
+      picture.data = "data:image/jpeg;base64," + data.toString("base64");
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  }
   await send(
     key2,
     {
@@ -189,6 +239,23 @@ try {
         {
           ...report.items[0],
           khmer: { name: "គំរូ", unit: "ឈុត", specs: "ពណ៌ក្រហម" },
+        },
+      ],
+      leads: [
+        {
+          supplier: "Shop",
+          email: null,
+          telegram: null,
+          matches: [
+            {
+              basis: "shop",
+              line: 1,
+              url: "https://shop.example.test/",
+              listing: "Office supplies",
+              check: "Can you supply five sets?",
+              checkKm: "តើមានប្រាំឈុតទេ?",
+            },
+          ],
         },
       ],
       photos: [picture],
@@ -212,7 +279,50 @@ try {
     403,
   );
   const img = await check(imageUrl, { headers }, 200);
-  assert.equal(img.headers.get("Content-Type"), "image/png");
+  assert.equal(
+    img.headers.get("Content-Type"),
+    process.env.SYNTHETIC_PDF ? "image/jpeg" : "image/png",
+  );
+  assert.match(
+    draftInquiry(next.research.leads[0], next.research.items, "km"),
+    /គំរូ/,
+  );
+  for (const [supplier, total] of [
+    ["Store B", "170"],
+    ["Shop", "125"],
+  ]) {
+    await check(
+      url,
+      {
+        method: "POST",
+        headers: { ...headers, origin, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          reference,
+          id: crypto.randomUUID(),
+          entry: {
+            supplier,
+            total,
+            verified: true,
+            stage: "For review",
+            note: "private log",
+            next: "private plan",
+            terms: "VAT and delivery included",
+          },
+        }),
+      },
+      201,
+    );
+  }
+  const draft = buyerDraft(next, (await fetchData()).history);
+  assert.ok(
+    draft.includes("$125.00") &&
+      draft.indexOf("$125.00") < draft.indexOf("$170.00"),
+  );
+  assert.doesNotMatch(draft, /private|api\/|@example/);
+  assert.match(draft, /No order/);
+  console.log(
+    "PASS: scoped attachment, Khmer inquiry, two written quotes, sorted buyer draft without internal notes",
+  );
   assert.equal(
     Buffer.from(await img.arrayBuffer()).toString("base64"),
     picture.data.split(",")[1],
@@ -234,6 +344,8 @@ try {
   await check(endpoint, patch, 204);
   await check(endpoint, patch, 409);
   await check(imageUrl, { headers }, 404);
+  const changed = await fetchData();
+  assert.equal(buyerDraft(changed.inbox[0], changed.history), "");
   assert.equal((await fetchData()).inbox[0].research.items[0].khmer, undefined);
   console.log(
     "PASS: legacy upgrade once, private image download, corrections clear stale translations and pictures",

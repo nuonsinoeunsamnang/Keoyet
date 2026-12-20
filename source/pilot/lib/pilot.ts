@@ -18,6 +18,7 @@ export const entry = z
       .regex(/^(?:[0-9]{1,10}(?:\.[0-9]{1,2})?)?$/),
     next: z.string().trim().max(800),
     verified: z.boolean(),
+    terms: z.string().trim().max(500).optional(),
   })
   .strict()
   .refine(
@@ -63,4 +64,71 @@ export function question(e: Entry) {
     case "Declined":
       return "Find another supplier for the uncovered items.";
   }
+}
+
+export function reviewed(r: Inquiry, items: Update[]) {
+  if (r.queued) return [];
+  return current(items.filter((u) => u.reference === r.reference))
+    .filter(
+      ({ entry: e, created }) =>
+        e.verified &&
+        e.stage === "For review" &&
+        Number(e.total) > 0 &&
+        (!r.checkedAt || Date.parse(created) >= Date.parse(r.checkedAt)),
+    )
+    .sort((a, b) => Number(a.entry.total) - Number(b.entry.total));
+}
+
+// Only fields explicitly intended for the buyer. Never include notes or source links.
+export function buyerDraft(r: Inquiry, updates: Update[]) {
+  const offers = reviewed(r, updates);
+  if (!offers.length) return "";
+  const km = r.locale === "km";
+  const lines =
+    r.research?.items.map((i) =>
+      [
+        i.quantity ?? "?",
+        km && i.khmer ? i.khmer.unit : i.unit,
+        km && i.khmer ? i.khmer.name : i.name,
+      ].join(" "),
+    ) ?? [];
+  const options = offers.map(({ entry: e }, n) =>
+    [
+      n +
+        1 +
+        ". " +
+        e.supplier +
+        " · " +
+        Number(e.total).toLocaleString("en-US", {
+          style: "currency",
+          currency: "USD",
+        }) +
+        " USD",
+      e.terms,
+    ]
+      .filter(Boolean)
+      .join(" — "),
+  );
+  return [
+    r.reference === "EXAMPLE" ? "SAMPLE ONLY · Fictional quotes" : "",
+    (km ? "សួស្តី " : "Hi ") + r.name + ",",
+    (km
+      ? "សម្រង់តម្លៃសរុបសម្រាប់សំណើ "
+      : "Here are the full-order quotes for ") +
+      r.reference +
+      (r.delivery ? " · " + r.delivery : ""),
+    lines.join("\n"),
+    options.join("\n"),
+    offers.length > 1
+      ? (km ? "តម្លៃសរុបទាបបំផុតគឺពី " : "The lowest reviewed total is from ") +
+        offers[0].entry.supplier +
+        "."
+      : "",
+    km
+      ? "សូមប្រាប់យើងថាតើអ្នកចង់ឱ្យយើងបញ្ជាក់ជម្រើសមួយណា។ យើងមិនទាន់បានបញ្ជាទិញទេ។"
+      : "Which option would you like us to reconfirm? No order has been placed.",
+    "Keoyet",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
 }
