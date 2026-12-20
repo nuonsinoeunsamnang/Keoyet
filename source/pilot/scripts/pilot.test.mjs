@@ -286,3 +286,15 @@ test("supplier history keeps quantities, currencies, listing sources and verifie
     0,
   );
 });
+test("supplier name lookup does not match isolated letters in other fields", () => {
+  const r = { reference: "A", description: "normal" };
+  const updates = ["Supplier C", "Supplier D"].map((supplier) => ({
+    reference: "A",
+    entry: { supplier, stage: "Lead", note: "Check delivery" },
+    created: "2026-01-01",
+  }));
+  assert.deepEqual(
+    catalog([r], updates, "supplier c").map((rows) => rows[0].supplier),
+    ["Supplier C"],
+  );
+});

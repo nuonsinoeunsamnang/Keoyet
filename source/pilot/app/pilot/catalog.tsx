@@ -83,7 +83,7 @@ export default function Catalog({
                     {r.perUnit.toLocaleString("en-US", {
                       maximumFractionDigits: 4,
                     })}{" "}
-                    per {r.unit} · Qty {r.quantity}
+                    each · {r.quantity} {r.unit}
                     {r.amount ? " · Order average" : ""}
                   </strong>
                 )}

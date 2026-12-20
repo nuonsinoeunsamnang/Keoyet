@@ -92,7 +92,7 @@ export function catalog(inbox: Inquiry[], history: Update[], query = "") {
       });
     }
   }
-  const tokens = normalize(query).split(" ");
+  const phrase = normalize(query);
   return [...groups.values()]
     .map((rows) => rows.sort((a, b) => b.date.localeCompare(a.date)))
     .map((rows) =>
@@ -110,7 +110,7 @@ export function catalog(inbox: Inquiry[], history: Update[], query = "") {
             ...row.tags,
           ].join(" "),
         );
-        return tokens.every((t) => haystack.includes(t));
+        return haystack.includes(phrase);
       }),
     )
     .filter((rows) => rows.length)
