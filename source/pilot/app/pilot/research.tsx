@@ -9,7 +9,12 @@ import {
 } from "./contact";
 import type { Language } from "@/lib/outreach";
 import type { Inquiry, Entry, Update } from "@/lib/pilot";
-import { summary, draftInquiry, rankedLeads } from "@/lib/research";
+import {
+  summary,
+  draftInquiry,
+  firstInquiry,
+  rankedLeads,
+} from "@/lib/research";
 
 import type { Research } from "@/lib/research";
 
@@ -55,16 +60,25 @@ function Draft({
   latest?: Update;
 }) {
   const [lang, choose] = useState<Language>("km");
+  // Start with registration. Move to the full quote request once contacted.
+  const [first, setFirst] = useState(!latest);
   const [drafts, edit] = useState(() => ({
-    km: draftInquiry(lead, data.items, "km"),
-    en: draftInquiry(lead, data.items, "en"),
+    first: {
+      km: firstInquiry(lead, data.items, "km"),
+      en: firstInquiry(lead, data.items, "en"),
+    },
+    quote: {
+      km: draftInquiry(lead, data.items, "km"),
+      en: draftInquiry(lead, data.items, "en"),
+    },
   }));
+  const step = first ? "first" : "quote";
   const [message, notify] = useState("");
   const [voice, toggle] = useState(false);
   const [opened, setOpened] = useState<NonNullable<Entry["sent"]>>();
   const [busy, lock] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
-  const text = drafts[lang];
+  const text = drafts[step][lang];
   const km = lang === "km";
   async function copy() {
     try {
@@ -96,7 +110,20 @@ function Draft({
   return (
     <div className="outreach">
       <div className="line">
-        <b>Supplier inquiry</b>
+        <div className="choose-lang" role="group" aria-label="Message">
+          {[true, false].map((value) => (
+            <button
+              key={String(value)}
+              aria-pressed={first === value}
+              onClick={() => {
+                setFirst(value);
+                notify("");
+              }}
+            >
+              {value ? "1. Registration first" : "2. Quote request"}
+            </button>
+          ))}
+        </div>
         <div className="choose-lang" role="group" aria-label="ភាសា / Language">
           {(["km", "en"] as const).map((code) => (
             <button
@@ -124,7 +151,10 @@ function Draft({
           aria-label={"Draft for " + lead.supplier}
           value={text}
           onChange={(e) => {
-            edit({ ...drafts, [lang]: e.target.value });
+            edit({
+              ...drafts,
+              [step]: { ...drafts[step], [lang]: e.target.value },
+            });
             notify("");
           }}
         />
@@ -132,7 +162,7 @@ function Draft({
       </details>
       <div className="line" style={{ marginTop: 12 }}>
         <ContactButtons
-          key={lang}
+          key={step + lang}
           contact={lead}
           lang={lang}
           text={text}

@@ -161,6 +161,42 @@ export function rankedLeads(leads: Research["leads"], line: number) {
 export function summary(i: Research["items"][number]) {
   return [i.quantity ?? "Quantity unknown", i.unit, "·", i.name].join(" ");
 }
+// Ask about registration and payment before specifications, so neither side
+// prices an order the buyer cannot place.
+export function firstInquiry(
+  lead: Research["leads"][number],
+  items: Research["items"],
+  language: "en" | "km" = "en",
+) {
+  const km = language === "km";
+  const names = [...new Set(lead.matches.map((m) => m.line))].map((n) => {
+    const i = items[n - 1];
+    return "• " + (km && i.khmer ? i.khmer.name : i.name);
+  });
+  if (km)
+    return [
+      "សួស្តី " + lead.supplier + "! យើងកំពុងស្វែងរកអ្នកផ្គត់ផ្គង់សម្រាប់៖",
+      ...names,
+      "",
+      "មុនពេលផ្ញើលក្ខណៈលម្អិត សូមជួយបញ្ជាក់៖",
+      "1. តើអ្នកមានទំនិញទាំងនេះទេ?",
+      "2. តើអាជីវកម្មរបស់អ្នកបានចុះបញ្ជី និងមានប៉ាតង់ឆ្នាំនេះទេ? បើមាន សូមផ្ញើរូបថតមក។",
+      "3. តើអ្នកបានចុះបញ្ជីអាករលើតម្លៃបន្ថែម (VAT) ទេ?",
+      "4. តើអ្នកអាចទទួលការទូទាត់ក្រោយពេលដឹកជញ្ជូនបានទេ? បើបាន ប៉ុន្មានថ្ងៃ?",
+      "សូមអរគុណ!",
+    ].join("\n");
+  return [
+    "Hi " + lead.supplier + "! We are looking for a supplier for:",
+    ...names,
+    "",
+    "Before we send the details, could you confirm:",
+    "1. Do you carry these items?",
+    "2. Is your business registered, with this year's patent tax certificate? If so, please send photos.",
+    "3. Are you registered for VAT?",
+    "4. Can you accept payment after delivery, and within how many days?",
+    "Thank you!",
+  ].join("\n");
+}
 export function draftInquiry(
   lead: Research["leads"][number],
   items: Research["items"],

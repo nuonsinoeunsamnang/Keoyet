@@ -1,5 +1,6 @@
 import { buyerDraft } from "../lib/pilot.ts";
 import { draftInquiry } from "../lib/research.ts";
+import { buyerDocument, shortlist } from "../lib/shortlist.ts";
 import { Miniflare } from "miniflare";
 import fs from "node:fs";
 import assert from "node:assert/strict";
@@ -525,6 +526,120 @@ try {
   console.log(
     "PASS: image-only upgrade preserves offers and leads, refuses stale writes and repeats",
   );
+  // Papers and offers, with the supplier's own files, through to the shortlist.
+  const attach = async (entry, files, status, extra = {}, id) => {
+    const form = new FormData();
+    form.set(
+      "update",
+      JSON.stringify({ reference, id: id ?? crypto.randomUUID(), entry }),
+    );
+    for (const [name, bytes] of files)
+      form.append("file", new Blob([bytes]), name);
+    const encoded = new Response(form);
+    return check(
+      url,
+      {
+        method: "POST",
+        headers: {
+          ...headers,
+          origin,
+          "Content-Type": encoded.headers.get("content-type"),
+          ...extra,
+        },
+        body: await encoded.arrayBuffer(),
+      },
+      status,
+    );
+  };
+  const bucket = await mf.getR2Bucket("BUCKET");
+  const count = async () => (await bucket.list()).objects.length;
+  const base = { supplier: "Shop", total: "", verified: false, next: "" };
+  const year = new Date(Date.now() + 7 * 3600000).getUTCFullYear();
+  const paper = (kind, extra = {}) => ({
+    ...base,
+    stage: "Paper",
+    note: "private note",
+    paper: { kind, status: "Received", ...extra },
+  });
+  const scan = ["certificate.pdf", Buffer.from("%PDF-1.5 certificate")];
+  const before = await count();
+  await saveEvent(paper("Registration"), 400);
+  await attach(paper("Registration"), [["fake.pdf", "not a pdf"]], 400);
+  await attach(paper("Registration"), [scan], 403, {
+    origin: "https://other.test",
+  });
+  await attach(paper("Registration"), [scan], 403, {
+    "oai-authenticated-user-email": "other@example.test",
+  });
+  await saveEvent(
+    { ...paper("VAT", { status: "None" }), files: [{ name: "x" }] },
+    400,
+  );
+  assert.equal(await count(), before);
+  const id = crypto.randomUUID();
+  const kept = await (
+    await attach(paper("Registration"), [scan], 201, {}, id)
+  ).json();
+  await attach(paper("Registration"), [scan], 409, {}, id);
+  assert.equal(await count(), before + 1);
+  const proof = origin + kept.entry.files[0].path;
+  await check(proof, {}, 404);
+  await check(
+    proof,
+    {
+      headers: {
+        ...headers,
+        "oai-authenticated-user-email": "other@example.test",
+      },
+    },
+    404,
+  );
+  assert.deepEqual(
+    Buffer.from(await (await check(proof, { headers }, 200)).arrayBuffer()),
+    scan[1],
+  );
+  await saveEvent(
+    paper("Registration", {
+      status: "Checked",
+      checkedOn: year + "-01-01",
+      method: "Registry",
+    }),
+  );
+  await attach(paper("Patent tax", { year }), [scan], 201);
+  await saveEvent(paper("Patent tax", { year: year + 1 }), 400);
+  await saveEvent(paper("VAT", { status: "None" }));
+  await attach(
+    {
+      ...base,
+      stage: "Offer",
+      note: "private note",
+      offer: {
+        line: 1,
+        item: "Sample",
+        quantity: 5,
+        unit: "sets",
+        unitPrice: 25,
+        currency: "USD",
+        vat: "Not charged",
+        delivery: "3 days",
+        payment: "30 days",
+        written: true,
+      },
+    },
+    [["reply.png", Buffer.from(picture.data.split(",")[1], "base64")]],
+    201,
+  );
+  const filled = await fetchData();
+  const [line] = shortlist(filled.inbox[0], filled.history);
+  assert.equal(line.ready, 1);
+  const document = buyerDocument(filled.inbox[0], filled.history, "en");
+  assert.match(document, /Registration checked/);
+  assert.doesNotMatch(document, /private note|certificate\.pdf|attachment/);
+  // Papers and offers leave the older full-order email untouched.
+  assert.equal(buyerDraft(filled.inbox[0], filled.history), draft);
+  console.log(
+    "PASS: private supplier papers, evidence rule, per-item offer and buyer shortlist",
+  );
   const patch = {
     method: "PATCH",
     headers: { ...headers, origin, "Content-Type": "application/json" },
@@ -544,6 +659,7 @@ try {
   await check(imageUrl, { headers }, 404);
   const changed = await fetchData();
   assert.equal(buyerDraft(changed.inbox[0], changed.history), "");
+  assert.equal(shortlist(changed.inbox[0], changed.history)[0].rows.length, 0);
   assert.equal((await fetchData()).inbox[0].research.items[0].khmer, undefined);
   console.log(
     "PASS: legacy upgrade once, private image download, corrections clear stale translations and pictures",

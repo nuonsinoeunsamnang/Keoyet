@@ -6,6 +6,9 @@ import { requests, updates, researchJobs as jobs } from "@/db/schema";
 import { speechReady, synthesize } from "@/lib/voice";
 import { entry, matchesQuote } from "@/lib/pilot";
 import { access } from "@/lib/operator";
+import { byteLimit, validateFiles } from "@/lib/request";
+import { matchesType, removeFiles, storeFiles } from "@/lib/files";
+import { hasEvidence } from "@/lib/shortlist";
 
 const speech = env as Cloudflare.Env & Parameters<typeof speechReady>[0];
 export const dynamic = "force-dynamic";
@@ -94,10 +97,33 @@ const input = z
     entry,
   })
   .strict();
+// An update is JSON, or a form with the same JSON plus the supplier's files.
+async function read(req: Request) {
+  if (!req.headers.get("content-type")?.startsWith("multipart/"))
+    return { payload: await req.json().catch(() => null), files: [] };
+  if (Number(req.headers.get("content-length")) > byteLimit + 90000)
+    return null;
+  try {
+    const form = await req.formData();
+    const files = form
+      .getAll("file")
+      .filter((f): f is File => typeof f !== "string");
+    if (
+      validateFiles(files) ||
+      !(await Promise.all(files.map(matchesType))).every(Boolean)
+    )
+      return null;
+    return { payload: JSON.parse(String(form.get("update"))), files };
+  } catch {
+    return null;
+  }
+}
 export async function POST(req: Request) {
   const status = check(req);
   if (status !== 200) return json(null, status);
-  const payload = await req.json().catch(() => null);
+  const received = await read(req);
+  if (!received) return json(null, 400);
+  const { payload, files } = received;
   if (new URL(req.url).searchParams.has("voice"))
     return synthesize(payload, speech);
   const body = input.safeParse(payload);
@@ -124,11 +150,43 @@ export async function POST(req: Request) {
     if (!quote || !matchesQuote(quote.entry, body.data.entry))
       return json(null, 400);
   }
-  const [written] = await db
-    .insert(updates)
-    .values(body.data)
-    .onConflictDoNothing()
-    .returning();
-  if (!written) return json(null, 409);
-  return json(written, 201);
+  // A certificate counts only when its file is on record.
+  if (body.data.entry.paper && !files.length) {
+    const history = await db
+      .select()
+      .from(updates)
+      .where(eq(updates.reference, body.data.reference));
+    if (!hasEvidence(history, body.data.entry)) return json(null, 400);
+  }
+  const find = () =>
+    db.select().from(updates).where(eq(updates.id, body.data.id)).get();
+  if (!files.length) {
+    const [written] = await db
+      .insert(updates)
+      .values(body.data)
+      .onConflictDoNothing()
+      .returning();
+    return written ? json(written, 201) : json(null, 409);
+  }
+  if (!env.BUCKET) return json(null, 503);
+  if (await find()) return json(null, 409);
+  const stored = await storeFiles(env.BUCKET, files).catch(() => null);
+  if (!stored) return json(null, 503);
+  try {
+    const [written] = await db
+      .insert(updates)
+      .values({ ...body.data, entry: { ...body.data.entry, files: stored } })
+      .onConflictDoNothing()
+      .returning();
+    if (written) return json(written, 201);
+    await removeFiles(env.BUCKET, stored);
+    return json(null, 409);
+  } catch {
+    // The row may exist even when the response was lost. Keep its files then.
+    const saved = await find().catch(() => null);
+    if (saved?.entry.files?.[0]?.path === stored[0].path)
+      return json(saved, 201);
+    if (saved !== null) await removeFiles(env.BUCKET, stored);
+    return json(null, 503);
+  }
 }

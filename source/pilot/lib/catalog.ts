@@ -68,7 +68,30 @@ export function catalog(inbox: Inquiry[], history: Update[], query = "") {
     }
     for (const u of logs) {
       const e = u.entry,
-        p = e.price;
+        p = e.price,
+        o = e.offer;
+      if (e.stage === "Paper" || e.stage === "Shared") continue;
+      if (o) {
+        add({
+          reference,
+          supplier: e.supplier,
+          date: u.created,
+          kind: o.written ? "Quoted" : "Unconfirmed offer",
+          item: o.item,
+          id: u.id,
+          logged: u.created,
+          detail: e.note,
+          terms: ["VAT: " + o.vat, o.delivery, o.payment]
+            .filter(Boolean)
+            .join(" · "),
+          tags: [],
+          currency: o.currency,
+          quantity: o.quantity,
+          unit: o.unit,
+          perUnit: o.unitPrice,
+        });
+        continue;
+      }
       const verified =
         e.stage === "For review" && e.verified && Number(e.total) > 0;
       // Never infer an item price from a bundle, a changed request, or an ad.

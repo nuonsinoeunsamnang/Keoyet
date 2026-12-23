@@ -100,3 +100,55 @@ export const examples: Update[] = [
     },
   },
 ];
+// Papers and per-item offers for the practice shortlist.
+const year = new Date(Date.now() + 7 * 3600000).getUTCFullYear();
+const record = (id: string, supplier: string, entry: object): Update => ({
+  id,
+  reference: "EXAMPLE",
+  created: "2026-12-19T05:10:00Z",
+  entry: {
+    supplier,
+    total: "",
+    verified: false,
+    next: "",
+    note: "Fictional record",
+    ...entry,
+  } as Update["entry"],
+});
+const files = [{ name: "practice-certificate.pdf", bytes: 1, path: "" }];
+for (const [supplier, unitPrice, delivery] of [
+  ["Supplier C", 134, "3 days, included"],
+  ["Supplier D", 136, "Next day, included"],
+] as const)
+  examples.push(
+    record(supplier + "-registration", supplier, {
+      stage: "Paper",
+      paper: { kind: "Registration", status: "Received" },
+      files,
+    }),
+    record(supplier + "-patent", supplier, {
+      stage: "Paper",
+      paper: { kind: "Patent tax", status: "Received", year },
+      files,
+    }),
+    record(supplier + "-vat", supplier, {
+      stage: "Paper",
+      paper: { kind: "VAT", status: "Received" },
+      files,
+    }),
+    record(supplier + "-offer", supplier, {
+      stage: "Offer",
+      offer: {
+        line: 1,
+        item: "Water dispensers",
+        quantity: 40,
+        unit: "units",
+        unitPrice,
+        currency: "USD",
+        vat: "Included",
+        delivery,
+        payment: "Pay on delivery",
+        written: true,
+      },
+    }),
+  );

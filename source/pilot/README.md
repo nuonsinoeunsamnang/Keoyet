@@ -23,6 +23,18 @@ For the hosted pilot, wait for the main workflow to pass and verify its Pages ma
 
 For rollback use a revert PR and the same checks. Keep migrations forward-only. Moving off the current gateway requires a replacement verified identity provider, independent storage and a verified data transfer before switching traffic. Never expose the test router or trust identity headers on a direct public endpoint.
 
+## Supplier papers, offers and the buyer shortlist
+
+The Shortlist tab turns replies into the buyer's document. Papers and offers are entries in `pilot_updates`, like every other supplier event, so they need no migration. `lib/shortlist.ts` holds all the rules and has no storage or framework code.
+
+- A supplier counts toward the three only with business registration, a current patent tax certificate, a known VAT status and a written offer that covers quantity, VAT, delivery and payment. Any other supplier shows its gaps.
+- `Received` and `Checked` need a saved file for the same supplier, paper and year. `Checked` also records the date and method, and the buyer sees both.
+- Last year's patent tax certificate counts until 31 March, the end of the renewal period, and is marked as due. Confirm this reading with a pilot buyer.
+- An offer belongs to one line of the item list. Correcting the list or logging the supplier as Declined removes it.
+- The buyer document shows written offers from registered suppliers, with their contact. It never includes notes, file names or source links. The browser prints it to PDF, which keeps Khmer text correct without a PDF library.
+
+Files are sent to `POST /api/pilot` as a form with the entry JSON in `update` and up to three `file` parts. The server checks their type, stores them privately and adds them to the entry. Research jobs cannot read them.
+
 ## Supplier voice messages
 
 The default Create MP3 action runs in a browser worker. It requires no key. On first use it downloads the selected public voice (about 115 MB for Khmer or 64 MB for English) and verifies the model before use. Only the model is cached when storage allows. The worker processes text locally and releases the recording when the draft changes or the panel closes. The optional Azure action is separate and only appears when configured. Confirm outreach manually after sending.

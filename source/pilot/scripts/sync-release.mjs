@@ -24,6 +24,7 @@ const files = git(
   "lib",
   "operations",
   "scripts/pilot.test.mjs",
+  "scripts/shortlist.test.mjs",
   "scripts/pilot-integration.mjs",
 ).split("\n");
 for (const path of files) {

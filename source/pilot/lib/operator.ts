@@ -8,7 +8,9 @@ export function access(req: Request, owner?: string) {
   if (
     req.method !== "GET" &&
     (req.headers.get("origin") !== new URL(req.url).origin ||
-      req.headers.get("content-type") !== "application/json")
+      !/^(?:application\/json$|multipart\/form-data;)/i.test(
+        req.headers.get("content-type") ?? "",
+      ))
   )
     return 403;
   return 200;
