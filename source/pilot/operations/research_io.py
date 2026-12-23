@@ -63,6 +63,8 @@ def pdf_candidates(path):
 
 def run(data):
     client = urllib.request.build_opener(FixedOrigin)
+    # Cloudflare refuses the default Python name.
+    client.addheaders = [("User-Agent", "keoyet-research")]
     action = data["action"]
     if action == "jobs":
         # Saved to a private file, because the keys must not reach the transcript.
