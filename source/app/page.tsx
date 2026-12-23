@@ -8,8 +8,7 @@ import { Intake } from "./intake";
 function Logo() {
   return (
     <a className="wordmark" href="#top" aria-label="Keoyet">
-      <img src="/favicon.svg" width="35" height="35" alt="" />
-      Keoyet
+      <img src="/logo.svg" width="121" height="40" alt="" />
     </a>
   );
 }
