@@ -10,8 +10,7 @@ import { byteLimit, validateFiles } from "@/lib/request";
 import { matchesType, removeFiles, storeFiles } from "@/lib/files";
 import { hasEvidence } from "@/lib/shortlist";
 
-const speech = env as Cloudflare.Env & Parameters<typeof speechReady>[0];
-export const dynamic = "force-dynamic";
+const speech = env;
 const json = (data: unknown, status = 200) =>
   Response.json(data, {
     status,
@@ -21,11 +20,7 @@ const json = (data: unknown, status = 200) =>
       "X-Content-Type-Options": "nosniff",
     },
   });
-const check = (req: Request) =>
-  access(
-    req,
-    (env as Cloudflare.Env & { PILOT_OWNER_EMAIL?: string }).PILOT_OWNER_EMAIL,
-  );
+const check = (req: Request) => access(req, env.PILOT_OWNER_EMAIL);
 export async function GET(req: Request) {
   const status = check(req);
   if (status !== 200) return json(null, status);

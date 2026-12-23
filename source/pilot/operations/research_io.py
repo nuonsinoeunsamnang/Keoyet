@@ -11,7 +11,8 @@ import urllib.error
 import urllib.request
 import uuid
 
-ORIGIN = "https://keoyet.nutmegperiwinkle10.chatgpt.site"
+ORIGIN = os.environ.get(
+    "KEOYET_ORIGIN", "https://keoyet.nutmegperiwinkle10.chatgpt.site")
 
 
 class FixedOrigin(urllib.request.HTTPRedirectHandler):
@@ -64,6 +65,18 @@ def pdf_candidates(path):
 def run(data):
     client = urllib.request.build_opener(FixedOrigin)
     action = data["action"]
+    if action == "jobs":
+        # Saved to a private file, because the keys must not reach the transcript.
+        request = urllib.request.Request(ORIGIN + "/api/research", headers={
+            "Authorization": "Bearer " + os.environ["KEOYET_RESEARCH_TOKEN"],
+        })
+        with client.open(request, timeout=40) as response:
+            queue = json.loads(response.read(20 * 1024 * 1024))
+        descriptor = os.open("jobs.json", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(descriptor, "w") as f:
+            json.dump(queue, f, ensure_ascii=False)
+        print("jobs.json", len(queue["jobs"]), "waiting")
+        return
     if action == "file":
         path = data["path"]
         if not re.fullmatch(r"/api/attachment/[a-f0-9]{64}", path):

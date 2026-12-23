@@ -708,3 +708,8 @@
 .kyops .voice details {
   margin-top: 10px;
 }
+.kyops .check input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}

@@ -24,3 +24,11 @@ Use a bare @username for Telegram or null. Each item needs at least one search t
 ## Running the helper
 
 Read this file and sibling research_io.py from the linked Site source or the approved Keoyet GitHub revision in source/pilot/operations. Use the GitHub fetch_file tool with the scheduled pinned ref when supplied. Write only the helper source in temporary scratch. Launch python3 research_io.py with exec_command tty true. After READY pass one line of JSON via write_stdin using tool memory without printing private fields, putting them in the command or saving credentials to disk. The file action takes {"action":"file","path":attachment.path,"reference":job.reference,"write_key":job.write_key}. The save action takes {"action":"save","reference":job.reference,"write_key":job.write_key,"report":report,"images":[{"file":"product-001.jpg","line":1,"label":"Fan F3"}]}. Use an empty images array when appropriate. The helper reads these files from its working directory. Never pass raw image data through the conversation. Never display raw connector responses with access keys. The helper has no read access to the inbox.
+
+## On the Cloudflare host
+
+Set `KEOYET_ORIGIN` to the released origin and `KEOYET_RESEARCH_TOKEN` to the value of the `RESEARCH_TOKEN` secret, both as environment secrets. These steps replace the Sites database tools above:
+
+1. The action `{"action":"jobs"}` writes `jobs.json` in the working directory: waiting requests with their one-use `write_key`, earlier items and leads, and supplier prices, offers and papers. It leaves out buyer names and contacts. A request description may still contain them, so the rules on private data apply.
+2. Use the `file` and `save` actions as before. A saved job disappears from the next `jobs` result, which confirms the write.
+3. Delete `jobs.json` when finished.

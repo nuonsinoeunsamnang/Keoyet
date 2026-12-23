@@ -173,7 +173,7 @@ export default function Desk({
             <p>Checking access…</p>
           ) : state === "denied" ? (
             <p>
-              This inbox is private. Sign out and use the ChatGPT account that
+              This inbox is private. Sign out and use the email address that
               owns Keoyet.
             </p>
           ) : state === "error" ? (
@@ -186,11 +186,11 @@ export default function Desk({
           ) : (
             <>
               <p>
-                Sign in with the ChatGPT account that owns Keoyet to review
+                Sign in with the email address that owns Keoyet to review
                 requests and supplier replies.
               </p>
               <a className="action" href={login} target="_top">
-                Sign in with ChatGPT
+                Sign in
               </a>
             </>
           )}

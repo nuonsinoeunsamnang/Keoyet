@@ -1,10 +1,23 @@
 import { buyerDraft } from "../lib/pilot.ts";
 import { draftInquiry } from "../lib/research.ts";
 import { buyerDocument, shortlist } from "../lib/shortlist.ts";
-import { Miniflare } from "miniflare";
+import { Miniflare, Response as MfResponse } from "miniflare";
+import { SignJWT, exportJWK, generateKeyPair } from "jose";
 import fs from "node:fs";
 import assert from "node:assert/strict";
 const owner = "test@example.test";
+const team = "https://team.cloudflareaccess.test";
+const { publicKey, privateKey } = await generateKeyPair("RS256");
+const jwk = { ...(await exportJWK(publicKey)), kid: "1", alg: "RS256" };
+const signIn = async (email, claims = {}, key = privateKey) =>
+  "CF_Authorization=" +
+  (await new SignJWT({ email })
+    .setProtectedHeader({ alg: "RS256", kid: "1" })
+    .setIssuer(claims.issuer ?? team)
+    .setAudience(claims.audience ?? "desk")
+    .setExpirationTime(claims.expires ?? "5m")
+    .sign(key));
+const researchToken = "r".repeat(40);
 const mf = new Miniflare({
   modules: [
     "index.js",
@@ -18,7 +31,16 @@ const mf = new Miniflare({
   compatibilityFlags: ["nodejs_compat"],
   d1Databases: ["DB"],
   r2Buckets: ["BUCKET"],
-  bindings: { PILOT_OWNER_EMAIL: owner },
+  bindings: {
+    PILOT_OWNER_EMAIL: owner,
+    TEAM_DOMAIN: team,
+    ACCESS_AUD: "desk",
+    RESEARCH_TOKEN: researchToken,
+  },
+  outboundService: (req) =>
+    req.url === team + "/cdn-cgi/access/certs"
+      ? MfResponse.json({ keys: [jwk] })
+      : new MfResponse(null, { status: 502 }),
 });
 try {
   const db = await mf.getD1Database("DB");
@@ -32,10 +54,7 @@ try {
       await db.prepare(sql.trim()).run();
   const origin = "https://example.test",
     url = origin + "/api/pilot",
-    headers = {
-      "oai-authenticated-user-id": "mock-local",
-      "oai-authenticated-user-email": owner,
-    };
+    headers = { cookie: await signIn(owner) };
   const check = async (url, options, status) => {
     const res = await mf.dispatchFetch(url, options);
     if (res.status !== status)
@@ -48,11 +67,22 @@ try {
     {
       headers: {
         ...headers,
-        "oai-authenticated-user-email": "other@example.test",
+        cookie: await signIn("other@example.test"),
       },
     },
     403,
   );
+  // Forged, expired and misdirected sign-ins are all anonymous.
+  const forger = (await generateKeyPair("RS256")).privateKey;
+  for (const bad of [
+    { cookie: await signIn(owner, {}, forger) },
+    { cookie: await signIn(owner, { audience: "another-app" }) },
+    { cookie: await signIn(owner, { issuer: "https://evil.test" }) },
+    { cookie: await signIn(owner, { expires: "-5m" }) },
+    { "x-keoyet-verified-email": owner },
+    { "oai-authenticated-user-id": "1", "oai-authenticated-user-email": owner },
+  ])
+    await check(url, { headers: bad }, 401);
   const speechPost = {
     method: "POST",
     headers: { origin, "Content-Type": "application/json" },
@@ -66,7 +96,7 @@ try {
       headers: {
         ...speechPost.headers,
         ...headers,
-        "oai-authenticated-user-email": "other@example.test",
+        cookie: await signIn("other@example.test"),
       },
     },
     403,
@@ -131,7 +161,7 @@ try {
     {
       headers: {
         ...headers,
-        "oai-authenticated-user-email": "wrong@example.test",
+        cookie: await signIn("wrong@example.test"),
       },
     },
     404,
@@ -186,6 +216,25 @@ try {
   assert.deepEqual(bytes, pdf);
   assert.equal(inbox[0].queued, 1);
   assert.ok(!JSON.stringify(inbox).includes(key));
+  // Research access sees the waiting job, never who the buyer is.
+  await check(endpoint, {}, 401);
+  await check(endpoint, { headers }, 401);
+  await check(endpoint, { headers: { authorization: "Bearer wrong" } }, 401);
+  const queue = await (
+    await check(
+      endpoint,
+      { headers: { authorization: "Bearer " + researchToken } },
+      200,
+    )
+  ).json();
+  assert.equal(queue.jobs[0].write_key, key);
+  assert.equal(queue.jobs[0].reference, reference);
+  assert.ok(!JSON.stringify(queue).includes(owner));
+  await check(
+    url,
+    { headers: { authorization: "Bearer " + researchToken } },
+    401,
+  );
   const report = {
     items: [
       {
@@ -309,7 +358,7 @@ try {
     {
       headers: {
         ...headers,
-        "oai-authenticated-user-email": "other@example.test",
+        cookie: await signIn("other@example.test"),
       },
     },
     403,
@@ -569,7 +618,7 @@ try {
     origin: "https://other.test",
   });
   await attach(paper("Registration"), [scan], 403, {
-    "oai-authenticated-user-email": "other@example.test",
+    cookie: await signIn("other@example.test"),
   });
   await saveEvent(
     { ...paper("VAT", { status: "None" }), files: [{ name: "x" }] },
@@ -589,7 +638,7 @@ try {
     {
       headers: {
         ...headers,
-        "oai-authenticated-user-email": "other@example.test",
+        cookie: await signIn("other@example.test"),
       },
     },
     404,

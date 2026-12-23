@@ -6,14 +6,7 @@ import { requests, researchJobs } from "@/db/schema";
 
 // A copied URL alone never grants access. A pending job can read only its own files.
 async function canRead(req: Request, key: string) {
-  if (
-    access(
-      req,
-      (env as Cloudflare.Env & { PILOT_OWNER_EMAIL?: string })
-        .PILOT_OWNER_EMAIL,
-    ) === 200
-  )
-    return true;
+  if (access(req, env.PILOT_OWNER_EMAIL) === 200) return true;
   const reference = req.headers.get("X-Research-Reference");
   const token = req.headers.get("X-Research-Key");
   if (

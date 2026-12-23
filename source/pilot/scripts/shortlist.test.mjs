@@ -277,8 +277,7 @@ test("file uploads need the owner and the same origin", () => {
         headers: {
           origin,
           "content-type": type,
-          "oai-authenticated-user-id": "1",
-          "oai-authenticated-user-email": "o@example.test",
+          "x-keoyet-verified-email": "o@example.test",
         },
       }),
       "o@example.test",

@@ -5,8 +5,7 @@ import { current, entry, question } from "../lib/pilot.ts";
 const owner = "owner@example.test",
   url = "https://example.test",
   headers = {
-    "oai-authenticated-user-id": "1",
-    "oai-authenticated-user-email": owner,
+    "x-keoyet-verified-email": owner,
   };
 test("owner access fails closed and rejects external writes", () => {
   assert.equal(access(new Request(url), owner), 401);
