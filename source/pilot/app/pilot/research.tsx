@@ -14,6 +14,7 @@ import {
   draftInquiry,
   firstInquiry,
   rankedLeads,
+  registrationText,
 } from "@/lib/research";
 
 import type { Research } from "@/lib/research";
@@ -477,6 +478,27 @@ export default function ResearchPanel({
                       save={onContact}
                     />
                   </div>
+                  {l.registration && (
+                    <p>
+                      {registrationText(l.registration)}
+                      {l.registration.url && (
+                        <>
+                          {" · "}
+                          <a
+                            href={l.registration.url}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            Register entry
+                          </a>
+                        </>
+                      )}
+                      <small>
+                        {l.registration.note && l.registration.note + " · "}
+                        Checked {l.registration.checkedOn}
+                      </small>
+                    </p>
+                  )}
                   {l.matches.map((m, i) => (
                     <div key={i} className="match">
                       <em>

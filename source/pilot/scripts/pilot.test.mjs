@@ -44,7 +44,7 @@ test("one latest offer per supplier, total and manual checks required", () => {
   );
 });
 
-import { report, draftInquiry } from "../lib/research.ts";
+import { report, draftInquiry, registrationText } from "../lib/research.ts";
 test("one inquiry covers two lines without buyer data or a supposed quote", () => {
   const item = {
     name: "Paper",
@@ -89,6 +89,67 @@ test("one inquiry covers two lines without buyer data or a supposed quote", () =
       leads: [{ ...lead, matches: [{ ...match, url: "javascript:alert(1)" }] }],
     }).success,
   );
+});
+
+test("a registration needs a company, and confirmed needs matching evidence", () => {
+  const company = {
+    number: "00012345",
+    name: "TEST CO., LTD.",
+    url: "https://register.example.test/entry",
+    checkedOn: "2026-12-24",
+  };
+  const valid = (registration) =>
+    report.safeParse({
+      items: [
+        {
+          name: "Pens",
+          quantity: 1,
+          unit: "box",
+          specs: "Blue",
+          evidence: "Page 1",
+          terms: ["pens"],
+        },
+      ],
+      leads: [
+        {
+          supplier: "Test shop",
+          telegram: null,
+          email: null,
+          registration,
+          matches: [
+            {
+              line: 1,
+              url: "https://shop.example.test/",
+              listing: "Pens",
+              check: "In stock?",
+            },
+          ],
+        },
+      ],
+      questions: [],
+    }).success;
+  const confirmed = { ...company, status: "confirmed", basis: ["phone"] };
+  const likely = { ...company, status: "likely", basis: [] };
+  const missing = {
+    status: "not found",
+    basis: [],
+    checkedOn: company.checkedOn,
+  };
+  for (const ok of [undefined, confirmed, likely, missing])
+    assert.ok(valid(ok));
+  for (const bad of [
+    { ...confirmed, basis: [] },
+    { ...confirmed, number: undefined },
+    { ...likely, basis: ["phone"] },
+    { ...missing, number: company.number },
+  ])
+    assert.ok(!valid(bad));
+  assert.equal(
+    registrationText(confirmed),
+    "Registered: TEST CO., LTD. (00012345). Same phone",
+  );
+  assert.match(registrationText(likely), /^Possibly .*confirm$/);
+  assert.match(registrationText(missing), /certificate/);
 });
 
 test("bilingual inquiries keep quantity, model and seller question separate from internal notes", () => {

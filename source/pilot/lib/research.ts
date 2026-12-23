@@ -39,9 +39,38 @@ const link = z
       return false;
     }
   });
+// What ties a shop to a company on the Ministry of Commerce register.
+const registration = z
+  .object({
+    status: z.enum(["confirmed", "likely", "not found"]),
+    number: z
+      .string()
+      .regex(/^\d{6,12}$/)
+      .optional(),
+    name: required.max(200).optional(),
+    url: link.optional(),
+    basis: z
+      .array(z.enum(["phone", "email", "address", "number", "legal name"]))
+      .max(5),
+    note: required.max(300).optional(),
+    checkedOn: z.string().date(),
+  })
+  .strict()
+  .superRefine((r, ctx) => {
+    const found = r.status !== "not found";
+    if (
+      [r.number, r.name, r.url].some((v) => !!v !== found) ||
+      (r.status === "confirmed") !== r.basis.length > 0
+    )
+      ctx.addIssue({
+        code: "custom",
+        message: "Confirmed needs a company and matching evidence",
+      });
+  });
 const lead = z
   .object({
     supplier: required.max(120),
+    registration: registration.optional(),
     telegram: z
       .string()
       .regex(/^@[a-zA-Z0-9_]{4,32}$/)
@@ -158,6 +187,16 @@ export function rankedLeads(leads: Research["leads"], line: number) {
     .filter((l) => Number.isFinite(rank(l)))
     .sort((a, b) => rank(a) - rank(b));
 }
+export function registrationText(
+  r: NonNullable<Research["leads"][number]["registration"]>,
+) {
+  if (r.status === "not found")
+    return "Not found on the register. Ask for the certificate";
+  const company = r.name + " (" + r.number + ")";
+  return r.status === "confirmed"
+    ? "Registered: " + company + ". Same " + r.basis.join(", ")
+    : "Possibly " + company + ". Ask the supplier to confirm";
+}
 export function summary(i: Research["items"][number]) {
   return [i.quantity ?? "Quantity unknown", i.unit, "·", i.name].join(" ");
 }
@@ -180,7 +219,7 @@ export function firstInquiry(
       "",
       "មុនពេលផ្ញើលក្ខណៈលម្អិត សូមជួយបញ្ជាក់៖",
       "1. តើអ្នកមានទំនិញទាំងនេះទេ?",
-      "2. តើអាជីវកម្មរបស់អ្នកបានចុះបញ្ជី និងមានប៉ាតង់ឆ្នាំនេះទេ? បើមាន សូមផ្ញើរូបថតមក។",
+      "2. តើអាជីវកម្មរបស់អ្នកបានចុះបញ្ជី និងមានប៉ាតង់ឆ្នាំនេះទេ? បើមាន សូមផ្ញើលេខចុះបញ្ជី និងរូបថតវិញ្ញាបនបត្រ ដែលឃើញ QR កូដច្បាស់។",
       "3. តើអ្នកបានចុះបញ្ជីអាករលើតម្លៃបន្ថែម (VAT) ទេ?",
       "4. តើអ្នកអាចទទួលការទូទាត់ក្រោយពេលដឹកជញ្ជូនបានទេ? បើបាន ប៉ុន្មានថ្ងៃ?",
       "សូមអរគុណ!",
@@ -191,7 +230,7 @@ export function firstInquiry(
     "",
     "Before we send the details, could you confirm:",
     "1. Do you carry these items?",
-    "2. Is your business registered, with this year's patent tax certificate? If so, please send photos.",
+    "2. Is your business registered, with this year's patent tax certificate? If so, please send the registration number and photos of the certificates with the QR codes visible.",
     "3. Are you registered for VAT?",
     "4. Can you accept payment after delivery, and within how many days?",
     "Thank you!",
