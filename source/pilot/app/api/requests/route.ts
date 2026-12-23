@@ -9,6 +9,12 @@ import {
   validContact,
   validateFiles,
 } from "@/lib/request";
+import {
+  matchesType,
+  removeFiles,
+  storeFiles,
+  type StoredFile,
+} from "@/lib/files";
 
 const input = z.object({
   submissionId: z.string().uuid(),
@@ -34,33 +40,6 @@ const fail = (error: string, status = 400) =>
   Response.json({ error }, { status });
 const ok = (reference: string) =>
   Response.json({ reference }, { headers: { "Cache-Control": "no-store" } });
-function token() {
-  return (crypto.randomUUID() + crypto.randomUUID()).replaceAll("-", "");
-}
-async function matches(f: File) {
-  const b = new Uint8Array(await f.slice(0, 16).arrayBuffer());
-  const starts = (...v: number[]) => v.every((x, i) => b[i] === x);
-  const s = new TextDecoder().decode(b);
-  const ext = f.name.split(".").pop()?.toLowerCase();
-  switch (ext) {
-    case "pdf":
-      return s.startsWith("%PDF-");
-    case "xlsx":
-    case "docx":
-      return starts(80, 75, 3, 4);
-    case "jpg":
-    case "jpeg":
-      return starts(255, 216, 255);
-    case "png":
-      return starts(137, 80, 78, 71, 13, 10, 26, 10);
-    case "webp":
-      return s.startsWith("RIFF") && s.slice(8, 12) === "WEBP";
-    case "csv":
-      return !b.includes(0);
-    default:
-      return false;
-  }
-}
 export async function POST(request: Request) {
   const origin = request.headers.get("origin");
   const fromPages =
@@ -97,7 +76,7 @@ async function acceptRequest(request: Request) {
   const problem = validateFiles(files);
   if (problem) return fail(problem);
   if (!spec.description && !files.length) return fail("description");
-  if (!(await Promise.all(files.map(matches))).every(Boolean))
+  if (!(await Promise.all(files.map(matchesType))).every(Boolean))
     return fail("badFile");
   if (!env.DB || (files.length && !env.BUCKET)) return fail("unavailable", 503);
   const db = getDb();
@@ -111,19 +90,11 @@ async function acceptRequest(request: Request) {
   if (previous) return ok(previous.reference);
   const reference =
     "KY-" + crypto.randomUUID().replaceAll("-", "").slice(0, 10).toUpperCase();
-  const uploaded: { name: string; bytes: number; path: string }[] = [];
+  let uploaded: StoredFile[] = [];
   try {
-    for (const f of files) {
-      const name = f.name.replace(/[\u0000-\u001f/\\]/g, "_");
-      const key = token();
-      await env.BUCKET!.put("inquiries/" + key, await f.arrayBuffer(), {
-        httpMetadata: { contentType: "application/octet-stream" },
-        customMetadata: { filename: encodeURIComponent(name) },
-      });
-      // These private retrieval paths exist only in the owner's database. They
-      // are never returned in the receipt or derived from a public reference.
-      uploaded.push({ name, bytes: f.size, path: "/api/attachment/" + key });
-    }
+    // These private retrieval paths exist only in the owner's database. They
+    // are never returned in the receipt or derived from a public reference.
+    if (files.length) uploaded = await storeFiles(env.BUCKET!, files);
     const write = db
       .insert(requests)
       .values({ ...spec, reference, files: uploaded });
@@ -139,12 +110,7 @@ async function acceptRequest(request: Request) {
   } catch {
     const saved = await lookup().catch(() => undefined);
     if (saved?.reference === reference) return ok(reference);
-    if (uploaded.length)
-      await env
-        .BUCKET!.delete(
-          uploaded.map((u) => "inquiries/" + u.path.split("/").pop()),
-        )
-        .catch(() => {});
+    if (uploaded.length) await removeFiles(env.BUCKET!, uploaded);
     return saved ? ok(saved.reference) : fail("unavailable", 503);
   }
 }

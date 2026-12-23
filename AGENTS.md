@@ -14,5 +14,5 @@ Keep the pilot small enough for one founder to run. Start with a specific buyer 
 - Reuse the existing request reference across intake, supplier research, follow-ups and quote review. Keep shared rules in small functions and test them once. Give each feature one place to write its records.
 - Use the existing service and database first. Keep the public form independent of slow research. Separate a worker or queue only when measured latency, retries or volume justify it.
 - A research result should identify its request, supplier, evidence and next question. Deduplicate repeated results. Keep proposed actions separate from actual supplier replies. Require human approval before contacting suppliers or making a commitment.
-- Keep private reads and writes behind server-side authorization. Verify denied access as well as the normal flow. Use the existing integration test in the hosted checkout for API changes.
-- Keep the hosted feature and `source/pilot` in sync. GitHub Pages deploys the public site and inbox shortcut. Changes to the authenticated service need a separate release. Document both versions when a change spans them.
+- Keep private reads and writes behind server-side authorization. Verify denied access as well as the normal flow. Use the existing integration test for API changes.
+- GitHub Pages serves the public site. `source/pilot` is the whole back end, and a push to main releases it to Cloudflare after the checks pass. See `source/pilot/README.md`.

@@ -1,9 +1,23 @@
 import { buyerDraft } from "../lib/pilot.ts";
 import { draftInquiry } from "../lib/research.ts";
-import { Miniflare } from "miniflare";
+import { buyerDocument, shortlist } from "../lib/shortlist.ts";
+import { Miniflare, Response as MfResponse } from "miniflare";
+import { SignJWT, exportJWK, generateKeyPair } from "jose";
 import fs from "node:fs";
 import assert from "node:assert/strict";
 const owner = "test@example.test";
+const team = "https://team.cloudflareaccess.test";
+const { publicKey, privateKey } = await generateKeyPair("RS256");
+const jwk = { ...(await exportJWK(publicKey)), kid: "1", alg: "RS256" };
+const signIn = async (email, claims = {}, key = privateKey) =>
+  "CF_Authorization=" +
+  (await new SignJWT({ email })
+    .setProtectedHeader({ alg: "RS256", kid: "1" })
+    .setIssuer(claims.issuer ?? team)
+    .setAudience(claims.audience ?? "desk")
+    .setExpirationTime(claims.expires ?? "5m")
+    .sign(key));
+const researchToken = "r".repeat(40);
 const mf = new Miniflare({
   modules: [
     "index.js",
@@ -17,7 +31,16 @@ const mf = new Miniflare({
   compatibilityFlags: ["nodejs_compat"],
   d1Databases: ["DB"],
   r2Buckets: ["BUCKET"],
-  bindings: { PILOT_OWNER_EMAIL: owner },
+  bindings: {
+    PILOT_OWNER_EMAIL: owner,
+    TEAM_DOMAIN: team,
+    ACCESS_AUD: "desk",
+    RESEARCH_TOKEN: researchToken,
+  },
+  outboundService: (req) =>
+    req.url === team + "/cdn-cgi/access/certs"
+      ? MfResponse.json({ keys: [jwk] })
+      : new MfResponse(null, { status: 502 }),
 });
 try {
   const db = await mf.getD1Database("DB");
@@ -31,10 +54,7 @@ try {
       await db.prepare(sql.trim()).run();
   const origin = "https://example.test",
     url = origin + "/api/pilot",
-    headers = {
-      "oai-authenticated-user-id": "mock-local",
-      "oai-authenticated-user-email": owner,
-    };
+    headers = { cookie: await signIn(owner) };
   const check = async (url, options, status) => {
     const res = await mf.dispatchFetch(url, options);
     if (res.status !== status)
@@ -47,11 +67,22 @@ try {
     {
       headers: {
         ...headers,
-        "oai-authenticated-user-email": "other@example.test",
+        cookie: await signIn("other@example.test"),
       },
     },
     403,
   );
+  // Forged, expired and misdirected sign-ins are all anonymous.
+  const forger = (await generateKeyPair("RS256")).privateKey;
+  for (const bad of [
+    { cookie: await signIn(owner, {}, forger) },
+    { cookie: await signIn(owner, { audience: "another-app" }) },
+    { cookie: await signIn(owner, { issuer: "https://evil.test" }) },
+    { cookie: await signIn(owner, { expires: "-5m" }) },
+    { "x-keoyet-verified-email": owner },
+    { "oai-authenticated-user-id": "1", "oai-authenticated-user-email": owner },
+  ])
+    await check(url, { headers: bad }, 401);
   const speechPost = {
     method: "POST",
     headers: { origin, "Content-Type": "application/json" },
@@ -65,7 +96,7 @@ try {
       headers: {
         ...speechPost.headers,
         ...headers,
-        "oai-authenticated-user-email": "other@example.test",
+        cookie: await signIn("other@example.test"),
       },
     },
     403,
@@ -130,7 +161,7 @@ try {
     {
       headers: {
         ...headers,
-        "oai-authenticated-user-email": "wrong@example.test",
+        cookie: await signIn("wrong@example.test"),
       },
     },
     404,
@@ -185,6 +216,25 @@ try {
   assert.deepEqual(bytes, pdf);
   assert.equal(inbox[0].queued, 1);
   assert.ok(!JSON.stringify(inbox).includes(key));
+  // Research access sees the waiting job, never who the buyer is.
+  await check(endpoint, {}, 401);
+  await check(endpoint, { headers }, 401);
+  await check(endpoint, { headers: { authorization: "Bearer wrong" } }, 401);
+  const queue = await (
+    await check(
+      endpoint,
+      { headers: { authorization: "Bearer " + researchToken } },
+      200,
+    )
+  ).json();
+  assert.equal(queue.jobs[0].write_key, key);
+  assert.equal(queue.jobs[0].reference, reference);
+  assert.ok(!JSON.stringify(queue).includes(owner));
+  await check(
+    url,
+    { headers: { authorization: "Bearer " + researchToken } },
+    401,
+  );
   const report = {
     items: [
       {
@@ -308,7 +358,7 @@ try {
     {
       headers: {
         ...headers,
-        "oai-authenticated-user-email": "other@example.test",
+        cookie: await signIn("other@example.test"),
       },
     },
     403,
@@ -525,6 +575,120 @@ try {
   console.log(
     "PASS: image-only upgrade preserves offers and leads, refuses stale writes and repeats",
   );
+  // Papers and offers, with the supplier's own files, through to the shortlist.
+  const attach = async (entry, files, status, extra = {}, id) => {
+    const form = new FormData();
+    form.set(
+      "update",
+      JSON.stringify({ reference, id: id ?? crypto.randomUUID(), entry }),
+    );
+    for (const [name, bytes] of files)
+      form.append("file", new Blob([bytes]), name);
+    const encoded = new Response(form);
+    return check(
+      url,
+      {
+        method: "POST",
+        headers: {
+          ...headers,
+          origin,
+          "Content-Type": encoded.headers.get("content-type"),
+          ...extra,
+        },
+        body: await encoded.arrayBuffer(),
+      },
+      status,
+    );
+  };
+  const bucket = await mf.getR2Bucket("BUCKET");
+  const count = async () => (await bucket.list()).objects.length;
+  const base = { supplier: "Shop", total: "", verified: false, next: "" };
+  const year = new Date(Date.now() + 7 * 3600000).getUTCFullYear();
+  const paper = (kind, extra = {}) => ({
+    ...base,
+    stage: "Paper",
+    note: "private note",
+    paper: { kind, status: "Received", ...extra },
+  });
+  const scan = ["certificate.pdf", Buffer.from("%PDF-1.5 certificate")];
+  const before = await count();
+  await saveEvent(paper("Registration"), 400);
+  await attach(paper("Registration"), [["fake.pdf", "not a pdf"]], 400);
+  await attach(paper("Registration"), [scan], 403, {
+    origin: "https://other.test",
+  });
+  await attach(paper("Registration"), [scan], 403, {
+    cookie: await signIn("other@example.test"),
+  });
+  await saveEvent(
+    { ...paper("VAT", { status: "None" }), files: [{ name: "x" }] },
+    400,
+  );
+  assert.equal(await count(), before);
+  const id = crypto.randomUUID();
+  const kept = await (
+    await attach(paper("Registration"), [scan], 201, {}, id)
+  ).json();
+  await attach(paper("Registration"), [scan], 409, {}, id);
+  assert.equal(await count(), before + 1);
+  const proof = origin + kept.entry.files[0].path;
+  await check(proof, {}, 404);
+  await check(
+    proof,
+    {
+      headers: {
+        ...headers,
+        cookie: await signIn("other@example.test"),
+      },
+    },
+    404,
+  );
+  assert.deepEqual(
+    Buffer.from(await (await check(proof, { headers }, 200)).arrayBuffer()),
+    scan[1],
+  );
+  await saveEvent(
+    paper("Registration", {
+      status: "Checked",
+      checkedOn: year + "-01-01",
+      method: "Registry",
+    }),
+  );
+  await attach(paper("Patent tax", { year }), [scan], 201);
+  await saveEvent(paper("Patent tax", { year: year + 1 }), 400);
+  await saveEvent(paper("VAT", { status: "None" }));
+  await attach(
+    {
+      ...base,
+      stage: "Offer",
+      note: "private note",
+      offer: {
+        line: 1,
+        item: "Sample",
+        quantity: 5,
+        unit: "sets",
+        unitPrice: 25,
+        currency: "USD",
+        vat: "Not charged",
+        delivery: "3 days",
+        payment: "30 days",
+        written: true,
+      },
+    },
+    [["reply.png", Buffer.from(picture.data.split(",")[1], "base64")]],
+    201,
+  );
+  const filled = await fetchData();
+  const [line] = shortlist(filled.inbox[0], filled.history);
+  assert.equal(line.ready, 1);
+  const document = buyerDocument(filled.inbox[0], filled.history, "en");
+  assert.match(document, /Registration checked/);
+  assert.doesNotMatch(document, /private note|certificate\.pdf|attachment/);
+  // Papers and offers leave the older full-order email untouched.
+  assert.equal(buyerDraft(filled.inbox[0], filled.history), draft);
+  console.log(
+    "PASS: private supplier papers, evidence rule, per-item offer and buyer shortlist",
+  );
   const patch = {
     method: "PATCH",
     headers: { ...headers, origin, "Content-Type": "application/json" },
@@ -544,6 +708,7 @@ try {
   await check(imageUrl, { headers }, 404);
   const changed = await fetchData();
   assert.equal(buyerDraft(changed.inbox[0], changed.history), "");
+  assert.equal(shortlist(changed.inbox[0], changed.history)[0].rows.length, 0);
   assert.equal((await fetchData()).inbox[0].research.items[0].khmer, undefined);
   console.log(
     "PASS: legacy upgrade once, private image download, corrections clear stale translations and pictures",

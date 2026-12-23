@@ -65,7 +65,7 @@
 .kyops h3 span,
 .kyops p,
 .kyops small,
-.kyops .toolbar button {
+.kyops .toolbar button:not(.action) {
   color: var(--sub);
 }
 .kyops small {
@@ -624,7 +624,32 @@
 .kyops .outreach .choose-lang {
   display: inline-flex;
   gap: 4px;
+}
+.kyops .outreach .choose-lang:last-child {
   margin-left: auto;
+}
+.kyops .shortlist .line button {
+  margin: 0;
+}
+.kyops .shortlist em[data-ok="true"] {
+  color: #0c6755;
+  background: #e4f8ef;
+}
+.kyops .shortlist em[data-ok="false"] {
+  color: #85500a;
+  background: #fff5da;
+}
+.kyops .shortlist .row {
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+.kyops .shortlist iframe {
+  width: 100%;
+  height: 460px;
+  margin-top: 12px;
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 8px;
 }
 .kyops .choose-lang button {
   padding: 6px 10px;
@@ -682,4 +707,9 @@
 }
 .kyops .voice details {
   margin-top: 10px;
+}
+.kyops .check input {
+  flex: none;
+  width: 20px;
+  height: 20px;
 }

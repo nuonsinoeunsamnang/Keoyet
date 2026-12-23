@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { StoredFile } from "./files";
 export const stages = [
   "Lead",
   "Waiting for reply",
@@ -8,10 +9,56 @@ export const stages = [
   "Declined",
   "Price record",
 ] as const;
+export const paperKinds = [
+  "Registration",
+  "Patent tax",
+  "VAT",
+  "Sample invoice",
+] as const;
+export const paperStatuses = [
+  "Received",
+  "Checked",
+  "None",
+  "Problem",
+] as const;
+const paper = z
+  .object({
+    kind: z.enum(paperKinds),
+    status: z.enum(paperStatuses),
+    year: z.number().int().min(2020).max(2100).optional(),
+    checkedOn: z.string().date().optional(),
+    method: z.string().trim().min(1).max(120).optional(),
+  })
+  .strict()
+  .refine((p) => (p.status === "Checked") === !!(p.checkedOn && p.method))
+  .refine(
+    (p) =>
+      (p.kind === "Patent tax" &&
+        ["Received", "Checked"].includes(p.status)) === !!p.year,
+  );
+// One supplier's price for one line of the buyer's list.
+const offer = z
+  .object({
+    line: z.number().int().positive().max(100),
+    item: z.string().trim().min(1).max(180),
+    quantity: z.number().positive().finite(),
+    unit: z.string().trim().min(1).max(50),
+    unitPrice: z.number().positive().finite(),
+    currency: z.enum(["USD", "KHR"]),
+    vat: z.enum(["Included", "Not included", "Not charged", "Unknown"]),
+    delivery: z.string().trim().max(240),
+    payment: z.string().trim().max(240),
+    validUntil: z.string().date().optional(),
+    // The operator holds the price in writing: a message, file or photo.
+    written: z.boolean(),
+  })
+  .strict();
+// Records kept beside the conversation. None of them is a supplier's reply status.
+const records = ["Outreach", "Contact", "Paper", "Offer", "Shared"] as const;
 export const entry = z
   .object({
     supplier: z.string().trim().min(1).max(120),
-    stage: z.union([z.enum(stages), z.enum(["Outreach", "Contact"])]),
+    stage: z.union([z.enum(stages), z.enum(records)]),
     contact: z
       .object({
         email: z
@@ -72,6 +119,8 @@ export const entry = z
       )
       .optional(),
     terms: z.string().trim().max(500).optional(),
+    paper: paper.optional(),
+    offer: offer.optional(),
   })
   .strict()
   .refine((e) =>
@@ -85,10 +134,18 @@ export const entry = z
       ? !!e.price && !e.total && !e.verified
       : !e.price,
   )
+  .refine((e) => (e.stage === "Paper") === !!e.paper)
+  .refine((e) => (e.stage === "Offer") === !!e.offer)
+  .refine(
+    (e) =>
+      !["Paper", "Offer", "Shared"].includes(e.stage) ||
+      (!e.total && !e.verified),
+  )
   .refine(
     (e) => e.stage !== "For review" || (e.verified && Number(e.total) > 0),
   );
-export type Entry = z.infer<typeof entry>;
+// Only the server adds files, after storing them. The input schema rejects them.
+export type Entry = z.infer<typeof entry> & { files?: StoredFile[] };
 export type Update = {
   id: string;
   reference: string;
@@ -128,16 +185,17 @@ export function matchesQuote(quote: Entry, paid: Entry) {
     ] as const
   ).every((key) => (a[key] ?? "") === (b[key] ?? ""));
 }
+export const supplierKey = (s: string) =>
+  s.normalize("NFKC").toLowerCase().trim().replace(/\s+/gu, " ");
 export function current(updates: Update[]) {
   const seen = new Set<string>();
   return updates.filter(({ entry: e }) => {
     if (
       e.stage === "Price record" ||
-      e.stage === "Outreach" ||
-      e.stage === "Contact"
+      (records as readonly string[]).includes(e.stage)
     )
       return false;
-    const key = e.supplier.toLowerCase().replace(/\s+/g, " ");
+    const key = supplierKey(e.supplier);
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
@@ -162,6 +220,12 @@ export function question(e: Entry) {
       return "Have you had a chance to check the request and confirm availability?";
     case "For review":
       return "Check the written offer against the original request before sharing it.";
+    case "Paper":
+      return "Check the certificate before relying on it.";
+    case "Offer":
+      return "Confirm the offer in writing.";
+    case "Shared":
+      return "Ask the buyer which suppliers entered their process.";
     case "Declined":
       return "Find another supplier for the uncovered items.";
   }

@@ -23,6 +23,9 @@ import {
 } from "@/lib/pilot";
 import Catalog from "./catalog";
 import ResearchPanel from "./research";
+import ShortlistPanel, { FileLinks } from "./shortlist";
+import { shortlist, target } from "@/lib/shortlist";
+import { accepts, validateFiles } from "@/lib/request";
 import { sample, examples } from "./sample";
 
 type Data = { inbox: Inquiry[]; history: Update[]; voiceReady?: boolean };
@@ -170,7 +173,7 @@ export default function Desk({
             <p>Checking access…</p>
           ) : state === "denied" ? (
             <p>
-              This inbox is private. Sign out and use the ChatGPT account that
+              This inbox is private. Sign out and use the email address that
               owns Keoyet.
             </p>
           ) : state === "error" ? (
@@ -183,11 +186,11 @@ export default function Desk({
           ) : (
             <>
               <p>
-                Sign in with the ChatGPT account that owns Keoyet to review
+                Sign in with the email address that owns Keoyet to review
                 requests and supplier replies.
               </p>
               <a className="action" href={login} target="_top">
-                Sign in with ChatGPT
+                Sign in
               </a>
             </>
           )}
@@ -323,6 +326,7 @@ function Case({
     ["Items", r.research?.items.length],
     ["Suppliers", r.research?.leads.length],
     ["Replies", offers.length],
+    ["Shortlist", shortlist(r, items).filter((i) => i.ready >= target).length],
     ["Buyer email", ready.length],
   ] as const;
   const [sourceQuote, linkQuote] = useState<Update>();
@@ -330,16 +334,34 @@ function Case({
     linkQuote(source);
     notify("");
     show("Replies");
-    edit({ ...e, note: "", verified: false, terms: "" });
+    edit({ ...e, files: undefined, note: "", verified: false, terms: "" });
   }
-  async function persist(entry: Entry) {
+  async function persist(entry: Entry, files: File[] = []) {
     const item = { id: crypto.randomUUID(), reference: r.reference, entry };
-    if (demo) update({ ...item, created: new Date().toISOString() });
+    if (demo)
+      update({
+        ...item,
+        entry: files.length
+          ? {
+              ...entry,
+              files: files.map((f) => ({
+                name: f.name,
+                bytes: f.size,
+                path: "",
+              })),
+            }
+          : entry,
+        created: new Date().toISOString(),
+      });
     else {
+      const form = new FormData();
+      form.set("update", JSON.stringify(item));
+      for (const f of files) form.append("file", f);
       const res = await fetch("/api/pilot", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(item),
+        // The browser sets the multipart boundary itself.
+        headers: files.length ? {} : { "Content-Type": "application/json" },
+        body: files.length ? form : JSON.stringify(item),
       });
       if (!res.ok) throw Error();
       update(await res.json());
@@ -381,6 +403,13 @@ function Case({
         notify("Add specifications and delivery area to compare this price.");
         return;
       }
+      const files = fields
+        .getAll("file")
+        .filter((f): f is File => f instanceof File && f.size > 0);
+      if (validateFiles(files)) {
+        notify("Attach up to 3 PDF, Office or photo files, 10 MB in total.");
+        return;
+      }
       const record = {
         ...draft,
         price,
@@ -390,7 +419,7 @@ function Case({
       };
       if (sourceQuote && price && matchesQuote(sourceQuote.entry, record))
         price.quoteId = sourceQuote.id;
-      await persist(record);
+      await persist(record, files);
       edit(null);
       notify(
         price
@@ -490,6 +519,13 @@ function Case({
           editing={!!draft}
         />
       </div>
+      {view === "Shortlist" && (
+        <ShortlistPanel
+          request={r}
+          history={items}
+          save={(entry, files) => persist({ ...blank, ...entry }, files)}
+        />
+      )}
       <div hidden={view !== "Buyer email"} className="buyer">
         <h3>Quote comparison</h3>
         {!preview ? (
@@ -640,6 +676,10 @@ function Case({
                 delivery, taxes and payment terms.
               </label>
             )}
+            <label>
+              Original reply, quotation or photo
+              <input type="file" name="file" multiple accept={accepts} />
+            </label>
             {draft.stage !== "Price record" && (
               <label>
                 Next step or draft question
@@ -682,6 +722,7 @@ function Case({
                   <b>{usd(e.total)}</b>
                 </div>
                 <div className="brief">{e.note}</div>
+                <FileLinks files={e.files} />
                 <p>
                   <strong>Next</strong> · {question(e)}
                 </p>
@@ -727,6 +768,7 @@ function Case({
                       : usd(e.total)}
                   </small>
                   <div>{e.note}</div>
+                  <FileLinks files={e.files} />
                   {e.contact && (
                     <small>
                       {[e.contact.email, e.contact.telegram]

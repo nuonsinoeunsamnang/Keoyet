@@ -1,0 +1,352 @@
+import {
+  current,
+  paperKinds,
+  supplierKey,
+  type Entry,
+  type Inquiry,
+  type Update,
+} from "./pilot.ts";
+
+export type Kind = (typeof paperKinds)[number];
+type Paper = NonNullable<Entry["paper"]>;
+type Text = { en: string; km: string };
+export const target = 3;
+
+const newest = (updates: Update[]) =>
+  [...updates].sort((a, b) => b.created.localeCompare(a.created));
+const samePaper = (a: Entry, b: Entry) =>
+  supplierKey(a.supplier) === supplierKey(b.supplier) &&
+  a.paper?.kind === b.paper?.kind &&
+  a.paper?.year === b.paper?.year;
+
+// "Received" and "Checked" need a saved file for the same certificate and year.
+export function hasEvidence(history: Update[], e: Entry) {
+  if (e.paper?.status !== "Received" && e.paper?.status !== "Checked")
+    return true;
+  return history.some((u) => samePaper(u.entry, e) && !!u.entry.files?.length);
+}
+
+export function papers(updates: Update[], supplier: string) {
+  const mine = newest(updates).filter(
+    (u) =>
+      u.entry.paper && supplierKey(u.entry.supplier) === supplierKey(supplier),
+  );
+  return paperKinds.map((kind) => {
+    const latest = mine.find((u) => u.entry.paper!.kind === kind);
+    return {
+      kind,
+      paper: latest?.entry.paper,
+      files: latest
+        ? (mine.find(
+            (u) => samePaper(u.entry, latest.entry) && u.entry.files?.length,
+          )?.entry.files ?? [])
+        : [],
+    };
+  });
+}
+
+const kindKm: Record<Kind, string> = {
+  Registration: "ការចុះបញ្ជី",
+  "Patent tax": "ប៉ាតង់",
+  VAT: "អាករ VAT",
+  "Sample invoice": "វិក្កយបត្រគំរូ",
+};
+// Phnom Penh calendar date.
+export const today = (now = Date.now()) =>
+  new Date(now + 7 * 3600000).toISOString().slice(0, 10);
+
+// Patent tax is renewed from 1 January to 31 March, so last year's certificate
+// stands until then and is labelled as due.
+export function paperStatus(kind: Kind, p: Paper | undefined, day: string) {
+  const km = kindKm[kind];
+  const text = (en: string, k: string): Text => ({
+    en: kind + " " + en,
+    km: km + " " + k,
+  });
+  if (!p) return { ok: false, label: text("missing", "មិនទាន់មាន") };
+  if (p.status === "Problem")
+    return { ok: false, label: text("has a problem", "មានបញ្ហា") };
+  if (p.status === "None")
+    return {
+      ok: kind === "VAT",
+      label:
+        kind === "VAT"
+          ? { en: "Not VAT registered", km: "មិនបានចុះបញ្ជី VAT" }
+          : text("not available", "មិនមាន"),
+    };
+  const year = Number(day.slice(0, 4));
+  const due =
+    kind === "Patent tax" && p.year === year - 1 && day.slice(5) <= "03-31";
+  if (kind === "Patent tax" && p.year !== year && !due)
+    return {
+      ok: false,
+      label: text(
+        p.year + " is not current",
+        p.year + " មិនមែនឆ្នាំបច្ចុប្បន្ន",
+      ),
+    };
+  const named = p.year ? " " + p.year : "";
+  const state =
+    p.status === "Checked"
+      ? {
+          en: "checked " + p.checkedOn + " (" + p.method + ")",
+          km: "បានពិនិត្យ " + p.checkedOn + " (" + p.method + ")",
+        }
+      : { en: "received", km: "បានទទួល" };
+  return {
+    ok: true,
+    label: {
+      en:
+        kind +
+        named +
+        " " +
+        state.en +
+        (due ? ", renewal due by 31 March" : ""),
+      km: km + named + " " + state.km + (due ? " ត្រូវបន្តត្រឹម 31 មីនា" : ""),
+    },
+  };
+}
+
+export function shortlist(r: Inquiry, updates: Update[], now = Date.now()) {
+  const day = today(now);
+  const mine = newest(updates.filter((u) => u.reference === r.reference));
+  const items = r.research?.items ?? [];
+  const replies = current(mine);
+  return items.map((item, index) => {
+    const seen = new Set<string>();
+    const rows = mine.flatMap((u) => {
+      const o = u.entry.offer;
+      const key = supplierKey(u.entry.supplier);
+      if (!o || o.line !== index + 1 || seen.has(key)) return [];
+      seen.add(key);
+      // Never carry a price over to a corrected list or past a refusal.
+      const reply = replies.find((x) => supplierKey(x.entry.supplier) === key);
+      if (
+        r.queued ||
+        o.item !== item.name ||
+        (r.checkedAt && Date.parse(u.created) < Date.parse(r.checkedAt)) ||
+        (reply?.entry.stage === "Declined" && reply.created > u.created)
+      )
+        return [];
+      const held = papers(mine, u.entry.supplier).map((p) => ({
+        ...p,
+        ...paperStatus(p.kind, p.paper, day),
+      }));
+      const required = held.filter((p) => p.kind !== "Sample invoice");
+      const gaps: Text[] = required.filter((p) => !p.ok).map((p) => p.label);
+      const gap = (missing: boolean, en: string, km: string) =>
+        missing && gaps.push({ en, km });
+      gap(
+        !o.written,
+        "Price not in writing",
+        "តម្លៃមិនទាន់មានជាលាយលក្ខណ៍អក្សរ",
+      );
+      gap(
+        !!item.quantity && o.quantity < item.quantity,
+        "Only " + o.quantity + " of " + item.quantity,
+        "មានតែ " + o.quantity + " ក្នុង " + item.quantity,
+      );
+      gap(o.vat === "Unknown", "VAT on price unknown", "មិនទាន់ដឹងអំពី VAT");
+      gap(!o.delivery, "Delivery unknown", "មិនទាន់ដឹងអំពីការដឹកជញ្ជូន");
+      gap(!o.payment, "Payment terms unknown", "មិនទាន់ដឹងលក្ខខណ្ឌទូទាត់");
+      gap(
+        !!o.validUntil && o.validUntil < day,
+        "Quote expired",
+        "សម្រង់តម្លៃផុតកំណត់",
+      );
+      return [
+        {
+          supplier: u.entry.supplier,
+          offer: o,
+          papers: held,
+          gaps,
+          ready: !gaps.length,
+          // The buyer sees written offers from registered suppliers only.
+          share:
+            o.written &&
+            held.every(
+              (p) =>
+                p.ok || (p.kind !== "Registration" && p.kind !== "Patent tax"),
+            ),
+        },
+      ];
+    });
+    rows.sort(
+      (a, b) =>
+        a.gaps.length - b.gaps.length ||
+        // No exchange rate is assumed: dollar prices first, then riel.
+        b.offer.currency.localeCompare(a.offer.currency) ||
+        a.offer.unitPrice - b.offer.unitPrice,
+    );
+    return { item, rows, ready: rows.filter((x) => x.ready).length };
+  });
+}
+
+const escape = (s: unknown) =>
+  String(s).replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ]!,
+  );
+export const money = (n: number, currency: string) =>
+  currency +
+  " " +
+  n.toLocaleString("en-US", {
+    minimumFractionDigits: currency === "USD" ? 2 : 0,
+    maximumFractionDigits: currency === "USD" ? 4 : 0,
+  });
+
+function contactOf(r: Inquiry, updates: Update[], supplier: string) {
+  const key = supplierKey(supplier);
+  const c =
+    newest(updates).find(
+      (u) =>
+        u.reference === r.reference &&
+        u.entry.contact &&
+        supplierKey(u.entry.supplier) === key,
+    )?.entry.contact ??
+    r.research?.leads.find((l) => supplierKey(l.supplier) === key);
+  return [c?.email, c?.telegram].filter(Boolean).join(" · ");
+}
+
+// A script-free page the operator previews and prints. It carries only fields
+// meant for the buyer, never notes, source links or file paths.
+export function buyerDocument(
+  r: Inquiry,
+  updates: Update[],
+  lang: "en" | "km",
+  now = Date.now(),
+) {
+  const t = (en: string, km: string) => (lang === "km" ? km : en);
+  const cell = (s: string) => "<td>" + s + "</td>";
+  const vat = {
+    Included: t("VAT included", "រួមបញ្ចូល VAT"),
+    "Not included": t("VAT not included", "មិនរួមបញ្ចូល VAT"),
+    "Not charged": t("No VAT charged", "មិនគិត VAT"),
+    Unknown: "",
+  };
+  const heads = [
+    t("Supplier", "អ្នកផ្គត់ផ្គង់"),
+    t("Price", "តម្លៃ"),
+    t("Delivery and payment", "ការដឹកជញ្ជូន និងការទូទាត់"),
+    t("Papers", "ឯកសារ"),
+    t("Still open", "នៅមិនទាន់ច្បាស់"),
+  ];
+  const sections = shortlist(r, updates, now).map(({ item, rows }, n) => {
+    const shown = rows.filter((x) => x.share);
+    const km = lang === "km" ? item.khmer : undefined;
+    const body = shown
+      .map(({ supplier, offer: o, papers: held, gaps }) => {
+        const contact = contactOf(r, updates, supplier);
+        return (
+          "<tr>" +
+          cell(
+            "<b>" +
+              escape(supplier) +
+              "</b>" +
+              (contact ? "<br>" + escape(contact) : ""),
+          ) +
+          cell(
+            "<b>" +
+              escape(money(o.unitPrice, o.currency)) +
+              "</b> / " +
+              escape(km?.unit ?? o.unit) +
+              "<br>" +
+              escape(o.quantity) +
+              " = " +
+              escape(money(o.unitPrice * o.quantity, o.currency)) +
+              (vat[o.vat] ? "<br>" + vat[o.vat] : "") +
+              (o.validUntil
+                ? "<br>" + t("Valid until ", "មានសុពលភាពដល់ ") + o.validUntil
+                : ""),
+          ) +
+          cell(
+            [o.delivery, o.payment].filter(Boolean).map(escape).join("<br>"),
+          ) +
+          cell(
+            held
+              .filter((p) => p.ok)
+              .map((p) => escape(p.label[lang]))
+              .join("<br>"),
+          ) +
+          cell(gaps.map((g) => escape(g[lang])).join("<br>") || "–") +
+          "</tr>"
+        );
+      })
+      .join("");
+    return (
+      "<section><h2>" +
+      (n + 1) +
+      ". " +
+      escape(km?.name ?? item.name) +
+      "</h2><p>" +
+      escape(
+        [
+          item.quantity ?? "?",
+          km?.unit ?? item.unit,
+          "·",
+          km?.specs ?? item.specs,
+        ].join(" "),
+      ) +
+      "</p>" +
+      (body
+        ? "<table><thead><tr>" +
+          heads.map((h) => "<th>" + h + "</th>").join("") +
+          "</tr></thead><tbody>" +
+          body +
+          "</tbody></table>"
+        : "") +
+      (shown.length < target
+        ? "<p class=short>" +
+          t(
+            shown.length +
+              " of " +
+              target +
+              " registered suppliers found so far.",
+            "រកបានអ្នកផ្គត់ផ្គង់ដែលបានចុះបញ្ជី " +
+              shown.length +
+              " ក្នុង " +
+              target +
+              "។",
+          ) +
+          "</p>"
+        : "") +
+      "</section>"
+    );
+  });
+  const heading = t("Supplier shortlist", "បញ្ជីអ្នកផ្គត់ផ្គង់");
+  return (
+    '<!doctype html><html lang="' +
+    lang +
+    '"><head><meta charset="utf-8"><title>' +
+    escape("Keoyet " + r.reference + " " + today(now)) +
+    "</title><style>@font-face{font-family:Khmer;src:url(/fonts/khmer.woff2);unicode-range:U+1780-17FF,U+19E0-19FF}" +
+    "@page{size:A4 landscape;margin:12mm}*{box-sizing:border-box}" +
+    "body{font:13px/1.5 Khmer,system-ui,sans-serif;color:#0a1832;margin:24px}" +
+    "h1{font-size:22px;margin:0}h2{font-size:16px;margin:22px 0 2px}p{margin:4px 0 8px}" +
+    "table{width:100%;border-collapse:collapse;table-layout:fixed}" +
+    "th,td{border:1px solid #c9d3e2;padding:7px 9px;text-align:left;vertical-align:top;overflow-wrap:anywhere}" +
+    "th{background:#edf4ff}tr{break-inside:avoid}h2,h2+p{break-after:avoid}.short{font-weight:600}" +
+    "footer{margin-top:22px;color:#4c5a70}@media print{body{margin:0}}</style></head><body>" +
+    (r.reference === "EXAMPLE"
+      ? "<p><b>SAMPLE ONLY · Fictional suppliers</b></p>"
+      : "") +
+    "<h1>" +
+    heading +
+    "</h1><p>" +
+    [r.organization || r.name, r.reference, r.delivery, today(now)]
+      .filter(Boolean)
+      .map(escape)
+      .join(" · ") +
+    "</p>" +
+    sections.join("") +
+    "<footer>" +
+    t(
+      "Prices are the suppliers' own written offers. “Received” means the supplier sent the paper; “checked” gives the date and method. Please confirm terms before ordering. No order has been placed. Prepared by Keoyet.",
+      "តម្លៃទាំងនេះជាសម្រង់ជាលាយលក្ខណ៍អក្សររបស់អ្នកផ្គត់ផ្គង់។ «បានទទួល» មានន័យថាអ្នកផ្គត់ផ្គង់បានផ្ញើឯកសារ ហើយ «បានពិនិត្យ» បង្ហាញកាលបរិច្ឆេទ និងវិធីពិនិត្យ។ សូមបញ្ជាក់លក្ខខណ្ឌមុនពេលបញ្ជាទិញ។ មិនទាន់មានការបញ្ជាទិញទេ។ រៀបចំដោយ Keoyet។",
+    ) +
+    "</footer></body></html>"
+  );
+}

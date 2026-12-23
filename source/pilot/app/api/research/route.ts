@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { requests, researchJobs as jobs } from "@/db/schema";
+import { requests, researchJobs as jobs, updates } from "@/db/schema";
 import { report, photo } from "@/lib/research";
 import { env } from "cloudflare:workers";
 import { access } from "@/lib/operator";
@@ -9,8 +9,81 @@ import { access } from "@/lib/operator";
 const ref = z.string().regex(/^KY-[A-F0-9]{10}$/);
 const response = (status: number) =>
   new Response(null, { status, headers: { "Cache-Control": "no-store" } });
-// This route never returns records or keys. The scheduled writer reads the
-// per-request key via the owner's private Sites database connection.
+const digest = async (s: string) =>
+  new Uint8Array(
+    await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)),
+  );
+async function isResearcher(req: Request) {
+  const secret = env.RESEARCH_TOKEN;
+  const sent = req.headers.get("authorization")?.match(/^Bearer (\S+)$/)?.[1];
+  if (!secret || secret.length < 32 || !sent) return false;
+  const [a, b] = await Promise.all([digest(secret), digest(sent)]);
+  return a.every((byte, i) => byte === b[i]);
+}
+
+// Waiting jobs, plus what earlier searches learned about suppliers. Buyer names,
+// contacts and organizations stay out: research does not need them.
+export async function GET(req: Request) {
+  if (!(await isResearcher(req))) return response(401);
+  const db = getDb();
+  const [waiting, past, history] = await db.batch([
+    db
+      .select({
+        reference: jobs.reference,
+        write_key: jobs.writeKey,
+        completed: jobs.completed,
+        report: jobs.report,
+        description: requests.description,
+        delivery: requests.delivery,
+        neededBy: requests.neededBy,
+        locale: requests.locale,
+        files: requests.files,
+      })
+      .from(jobs)
+      .innerJoin(requests, eq(requests.reference, jobs.reference))
+      .where(isNotNull(jobs.writeKey))
+      .orderBy(requests.receivedAt),
+    db
+      .select({
+        completed: jobs.completed,
+        items: sql<string>`json_extract(${jobs.report}, '$.items')`,
+        leads: sql<string>`json_extract(${jobs.report}, '$.leads')`,
+      })
+      .from(jobs)
+      .where(and(isNotNull(jobs.completed), isNull(jobs.writeKey)))
+      .orderBy(desc(jobs.completed))
+      .limit(50),
+    db
+      .select({ created: updates.created, entry: updates.entry })
+      .from(updates)
+      .where(
+        sql`json_extract(${updates.entry}, '$.stage') in ('Price record', 'Offer', 'Paper', 'Declined')`,
+      )
+      .orderBy(desc(updates.created))
+      .limit(500),
+  ]);
+  return Response.json(
+    {
+      jobs: waiting,
+      past: past.map((p) => ({
+        completed: p.completed,
+        items: JSON.parse(p.items ?? "[]"),
+        leads: JSON.parse(p.leads ?? "[]"),
+      })),
+      suppliers: history.map(({ created, entry: e }) => ({
+        created,
+        supplier: e.supplier,
+        stage: e.stage,
+        price: e.price,
+        offer: e.offer,
+        paper: e.paper,
+      })),
+    },
+    { headers: { "Cache-Control": "no-store" } },
+  );
+}
+// Posting never returns records or keys. The scheduled writer
+// gets the one-use key for each request from GET above.
 export async function POST(req: Request) {
   if (req.headers.get("content-type") !== "application/json")
     return response(415);
@@ -124,10 +197,7 @@ export async function POST(req: Request) {
 // The owner can correct line items without retyping a buyer's request.
 // Invalidate old matches when specifications change.
 export async function PATCH(req: Request) {
-  const status = access(
-    req,
-    (env as Cloudflare.Env & { PILOT_OWNER_EMAIL?: string }).PILOT_OWNER_EMAIL,
-  );
+  const status = access(req, env.PILOT_OWNER_EMAIL);
   if (status !== 200) return response(status);
   const body = z
     .object({

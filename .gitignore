@@ -22,3 +22,6 @@ vendor/bundle/
 node_modules
 /source/pilot/dist/
 /keoyet-revision.txt
+/source/pilot/wrangler.generated.json
+/source/pilot/.secrets.generated.json
+.wrangler/
