@@ -40,9 +40,9 @@ To roll back, revert the pull request. Migrations only go forward. Never edit an
 
 The free plan allows 10 ms of processor time per request. The inbox reads every request's research, including photos, so watch that limit as requests grow. If it is reached, load photos separately before paying for a larger plan.
 
-### Moving from ChatGPT Sites
+To check the live intake, run the "Verify and deploy" workflow by hand. It sends one request marked TEST ONLY, which never starts supplier research.
 
-keoyet.com still sends requests to the earlier host. After a test request passes here, change the service address in `source/export.cjs`, `pilot/index.html` and `.github/pages.test.mjs` in one pull request. Reverting it switches back.
+The service address appears in `source/export.cjs`, `pilot/index.html`, `.github/pages.test.mjs`, `scripts/smoke.mjs` and `operations/research_io.py`.
 
 ## Supplier papers, offers and the buyer shortlist
 

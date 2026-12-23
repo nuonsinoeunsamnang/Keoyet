@@ -12,7 +12,7 @@ import urllib.request
 import uuid
 
 ORIGIN = os.environ.get(
-    "KEOYET_ORIGIN", "https://keoyet.nutmegperiwinkle10.chatgpt.site")
+    "KEOYET_ORIGIN", "https://keoyet.nuonsinoeunsamnang.workers.dev")
 
 
 class FixedOrigin(urllib.request.HTTPRedirectHandler):

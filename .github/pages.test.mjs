@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 const read = path => readFileSync(path, "utf8");
-const service = "https://keoyet.nutmegperiwinkle10.chatgpt.site";
+const service = "https://keoyet.nuonsinoeunsamnang.workers.dev";
 
 test("the public form targets the hosted request API", () => {
   assert.equal(read("CNAME").trim(), "keoyet.com");
