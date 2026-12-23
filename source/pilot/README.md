@@ -32,7 +32,7 @@ A push to main runs the checks and then `scripts/deploy.mjs`. The script creates
 |---|---|
 | `CLOUDFLARE_API_TOKEN` | Releases. Limit it to one account with Edit on Workers Scripts, D1, Workers R2 Storage, Access: Apps and Policies, and Access: Organizations, Identity Providers, and Groups, plus Read on Account Settings |
 | `PILOT_OWNER_EMAIL` | The one address that can sign in |
-| `RESEARCH_TOKEN` | Optional. At least 32 random characters |
+| `RESEARCH_TOKEN` | Optional. At least 32 random characters. Save the same value in the Claude environment as a network secret for the service address |
 
 Changing the owner means changing both `PILOT_OWNER_EMAIL` and the "Keoyet owner" policy in Cloudflare Access.
 
