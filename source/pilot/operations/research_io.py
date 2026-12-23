@@ -11,8 +11,7 @@ import urllib.error
 import urllib.request
 import uuid
 
-ORIGIN = os.environ.get(
-    "KEOYET_ORIGIN", "https://keoyet.nutmegperiwinkle10.chatgpt.site")
+ORIGIN = "https://keoyet.nuonsinoeunsamnang.workers.dev"
 
 
 class FixedOrigin(urllib.request.HTTPRedirectHandler):
@@ -64,13 +63,13 @@ def pdf_candidates(path):
 
 def run(data):
     client = urllib.request.build_opener(FixedOrigin)
+    # Cloudflare refuses the default Python name.
+    client.addheaders = [("User-Agent", "keoyet-research")]
     action = data["action"]
     if action == "jobs":
         # Saved to a private file, because the keys must not reach the transcript.
-        request = urllib.request.Request(ORIGIN + "/api/research", headers={
-            "Authorization": "Bearer " + os.environ["KEOYET_RESEARCH_TOKEN"],
-        })
-        with client.open(request, timeout=40) as response:
+        # The Claude environment adds the research token to this request.
+        with client.open(ORIGIN + "/api/research", timeout=40) as response:
             queue = json.loads(response.read(20 * 1024 * 1024))
         descriptor = os.open("jobs.json", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         with os.fdopen(descriptor, "w") as f:
