@@ -208,8 +208,23 @@ export function registrationText(
   );
 }
 export function summary(i: Research["items"][number]) {
-  return [i.quantity ?? "Quantity unknown", i.unit, "·", i.name].join(" ");
+  return (
+    i.name +
+    ": " +
+    (i.quantity === null
+      ? "quantity unknown"
+      : i.quantity + " " + plainUnit(i.unit))
+  );
 }
+// "units (EA)" is a form's code. A shop reads "units".
+export const plainUnit = (unit: string) =>
+  unit
+    .replace(/\s*\((?:EA|PCS?|UNITS?)\.?\)\s*$/i, "")
+    .replace(/^(?:EA|ឯកតា)$/i, (x) => (/^ea$/i.test(x) ? "units" : "គ្រឿង"));
+// Sold in pairs, but the request counts units: 436 gloves may be 218 pairs.
+export const soldInPairs = (i: Pick<Item, "name" | "unit">) =>
+  /\b(?:gloves?|boots?|shoes?|sandals?|socks?)\b/i.test(i.name) &&
+  !/pair/i.test(i.unit);
 const askPapers = {
   en: "Is your business registered, with this year's patent tax certificate? If so, please send the registration number and photos of the certificates with the QR codes visible.",
   km: "តើអាជីវកម្មរបស់អ្នកបានចុះបញ្ជី និងមានប៉ាតង់ឆ្នាំនេះទេ? បើមាន សូមផ្ញើលេខចុះបញ្ជី និងរូបថតវិញ្ញាបនបត្រ ដែលឃើញ QR កូដច្បាស់។",
@@ -233,7 +248,10 @@ export function goods(
   const sentences = (specs: string) => specs.split(/(?<=[.។])\s*(?=\D)/);
   items.forEach((item, n) => {
     const text = language === "km" && item.khmer ? item.khmer : item;
-    const { unit, specs } = text;
+    const unit = plainUnit(text.unit);
+    // A description that only repeats the name says nothing.
+    const bare = (s: string) => s.toLowerCase().replace(/[\p{P}\s]/gu, "");
+    const specs = bare(text.specs) === bare(text.name) ? "" : text.specs;
     const { quantity } = item;
     const place = split(item.name)?.[2];
     const parts = split(text.name);
@@ -322,6 +340,7 @@ export function draftInquiry(
     places = brief?.delivery,
     papers = false,
     replyBy,
+    pictures = false,
   }: {
     brief?: Entry["brief"];
     // Every delivery place named in the request, to combine split lines.
@@ -329,6 +348,8 @@ export function draftInquiry(
     // Ask for the certificates in the same message.
     papers?: boolean;
     replyBy?: Date;
+    // The owner sends pictures with this message.
+    pictures?: boolean;
   } = {},
 ) {
   const km = language === "km";
@@ -345,7 +366,10 @@ export function draftInquiry(
           " " +
           g.unit +
           (g.places ? say(" in total", "") : "")),
-    g.specs,
+    ...(g.specs ? [g.specs] : []),
+    ...(g.items.some(soldInPairs)
+      ? [say("Please give the price per pair.", "សូមផ្តល់តម្លៃក្នុងមួយគូ។")]
+      : []),
     ...(brief?.items.some(
       (x) =>
         x.artwork === "Have it" && g.items.some(({ name }) => name === x.item),
@@ -416,6 +440,11 @@ export function draftInquiry(
       `សួស្តី ${lead.supplier}! យើងមកពី Keoyet។ យើងកំពុងប្រមូលសម្រង់តម្លៃសម្រាប់អ្នកទិញ។ សូមជួយផ្តល់តម្លៃសម្រាប់៖`,
     ),
     lines.join("\n"),
+    pictures &&
+      say(
+        "The pictures show the shape. Color and pattern can differ unless stated above.",
+        "រូបភាពបង្ហាញតែរាងប៉ុណ្ណោះ។ ពណ៌ និងលំនាំអាចខុសគ្នាបាន លើកលែងតែមានបញ្ជាក់ខាងលើ។",
+      ),
     terms.join("\n"),
     [
       say(

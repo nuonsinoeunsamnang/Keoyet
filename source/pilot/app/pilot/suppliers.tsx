@@ -259,7 +259,7 @@ export default function SuppliersPanel({
 }
 
 function status(s: DeskSupplier) {
-  if (!s.talk || s.state === "Declined") return "";
+  if (!s.talk || s.state === "Declined" || s.state === "Closed") return "";
   const days = Math.floor((Date.now() - s.talk.since) / 86400000);
   const when =
     (s.talk.answered ? "Replied " : "Asked ") +
@@ -289,11 +289,12 @@ function Supplier({
   onSent: (how: Sent) => Promise<void>;
   notify: (message: string) => void;
 }) {
+  const closed = s.state === "Closed";
   const waiting = s.state === "Waiting";
   const [view, show] = useState<"message" | "reply" | "">(
     waiting
       ? "reply"
-      : s.state === "Complete" || s.state === "Declined"
+      : closed || s.state === "Complete" || s.state === "Declined"
         ? ""
         : "message",
   );
@@ -331,6 +332,27 @@ function Supplier({
       lock(false);
     }
   }
+  async function mark(shut: boolean) {
+    lock(true);
+    try {
+      await save([
+        {
+          supplier: s.supplier,
+          stage: "Closed",
+          closed: shut,
+          note: shut ? "Marked closed." : "Marked open again.",
+        },
+      ]);
+      notify(
+        shut
+          ? s.supplier + " is off your lists. To undo, open it under Closed."
+          : s.supplier + " is back on your lists.",
+      );
+    } catch {
+      notify(unsaved);
+      lock(false);
+    }
+  }
   return (
     <>
       <h3>
@@ -344,13 +366,34 @@ function Supplier({
       {s.lines.length > 0 && (
         <p>{s.lines.map((n) => summary(items[n - 1])).join(", ")}</p>
       )}
-      {s.talk && s.state !== "Declined" && s.talk.missing.length > 0 && (
-        <p className="missing">
-          <b>Still missing:</b>{" "}
-          {s.talk.missing.map((g) => g.en.replace(/ missing$/, "")).join(" · ")}
-        </p>
-      )}
-      <div className="modes" role="group" aria-label="Next step">
+      {s.talk &&
+        !closed &&
+        s.state !== "Declined" &&
+        s.talk.missing.length > 0 && (
+          <p className="missing">
+            <b>Still missing:</b>{" "}
+            {s.talk.missing
+              .map((g) => g.en.replace(/ missing$/, ""))
+              .join(" · ")}
+          </p>
+        )}
+      <div className="line">
+        {closed && <b>Closed, so it is off every list.</b>}
+        <button
+          type="button"
+          style={{ margin: 0 }}
+          disabled={busy}
+          onClick={() => mark(!closed)}
+        >
+          {closed ? "Open again" : "Mark as closed"}
+        </button>
+      </div>
+      <div
+        className="modes"
+        role="group"
+        aria-label="Next step"
+        hidden={closed}
+      >
         <button
           aria-pressed={view === "message"}
           onClick={() => show("message")}
@@ -490,6 +533,7 @@ const labels: Partial<Record<Entry["stage"], string>> = {
   Declined: "Cannot supply",
   Offer: "Price",
   Match: "Items",
+  Closed: "Trading",
   Reuse: "Papers reused",
 };
 
@@ -718,7 +762,9 @@ function Reply({
     const files = readFiles(fields);
     const note = text("note") || (files.length ? "Sent files." : "");
     if (validateFiles(files))
-      return notify("Attach up to 20 files, 25 MB in all. Empty files and programs are refused.");
+      return notify(
+        "Attach up to 20 files, 25 MB in all. Empty files and programs are refused.",
+      );
     if (!note) return notify("Paste their reply or attach what they sent.");
     if (note.length > 3000)
       return notify("Keep the reply under 3,000 characters.");
@@ -1140,7 +1186,9 @@ function PaperForm({
     const text = (name: string) => String(fields.get(name) ?? "").trim();
     const files = readFiles(fields);
     if (validateFiles(files))
-      return notify("Attach up to 20 files, 25 MB in all. Empty files and programs are refused.");
+      return notify(
+        "Attach up to 20 files, 25 MB in all. Empty files and programs are refused.",
+      );
     const kind = text("kind") as (typeof paperKinds)[number];
     const status = text("status") as (typeof paperStatuses)[number];
     const entry: Draft = {

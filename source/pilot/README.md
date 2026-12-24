@@ -47,6 +47,8 @@ A request moves through three steps, and each supplier has one place.
 
 The price request (`draftInquiry` in `lib/research.ts`) gives the goods and total quantity, then numbered questions, a reply date two days out and a call for the best price first. Items named `Goods, Place` with the same unit and specifications become one product with a quantity for each place, when the place is in the request's delivery. The supplier gives one unit price and a delivery cost for each place.
 
+"Mark as closed" takes a business that stopped trading off the list in every request, and out of the buyer document. It saves a `Closed` entry for the supplier name, and "Open again" saves another. It is separate from registration, because the register keeps companies that have shut. Research is told to skip closed names and shops the map shows as closed.
+
 Most small shops publish only a phone number. "Call" dials it, and "Telegram" opens the username or, without one, the chat for that number. The link works only if the shop uses Telegram on that number and lets people find it, so call when it fails. Office lines get "Call" only.
 
 "Add their reply" saves the words, files, prices and papers in one `POST /api/pilot`. The extra entries go in `also`, and all are saved or none. The desk no longer writes `Price record` or `For review` entries, but old ones stay valid and show in the history and in All suppliers.

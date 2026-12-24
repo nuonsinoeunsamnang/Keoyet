@@ -384,6 +384,21 @@ test("one list holds every supplier, with the next message for each", () => {
   }
 });
 
+test("a closed supplier leaves every request until it is opened again", () => {
+  const r = request("KY-1");
+  const shut = (d, closed) =>
+    log("KY-2", "SHOP ", d, { stage: "Closed", closed });
+  const state = (h) =>
+    deskSuppliers(r, h, new Map(), now).find((s) => s.key === "shop")?.state;
+  const priced = [offer("KY-1", "Shop", 2)];
+  assert.equal(state([...priced, shut(3, true)]), "Closed");
+  assert.equal(shortlist(r, [...priced, shut(3, true)], now)[0].rows.length, 0);
+  // The latest word wins, in any order.
+  const reopened = [shut(4, false), ...priced, shut(3, true)];
+  assert.notEqual(state(reopened), "Closed");
+  assert.equal(shortlist(r, reopened, now)[0].rows.length, 1);
+});
+
 test("an item list is strict and is never a supplier reply", () => {
   const ok = { ...base, supplier: "Shop", stage: "Match", items: ["Bottle"] };
   assert.ok(entry.safeParse(ok).success);

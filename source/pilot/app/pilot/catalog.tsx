@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { supplierKey, type Inquiry, type Update } from "@/lib/pilot";
+import { closure, supplierKey, type Inquiry, type Update } from "@/lib/pilot";
 import { memoryText, type Known } from "@/lib/followup";
 import { benchmarks, catalog } from "@/lib/catalog";
 import { ContactButtons } from "./contact";
@@ -139,7 +139,10 @@ export default function Catalog({
         return (
           <details key={name}>
             <summary>
-              <b>{name}</b>
+              <b>
+                {name}
+                {closure(history, name) && " · Closed"}
+              </b>
               <span>
                 {rows.length} {rows.length === 1 ? "record" : "records"}
               </span>
