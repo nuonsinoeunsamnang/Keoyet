@@ -8,7 +8,7 @@ import { entry, matchesQuote } from "@/lib/pilot";
 import { access } from "@/lib/operator";
 import { byteLimit, validateFiles } from "@/lib/request";
 import {
-  matchesType,
+  isProgram,
   removeFiles,
   storeFiles,
   type StoredFile,
@@ -112,7 +112,7 @@ async function read(req: Request) {
       .filter((f): f is File => typeof f !== "string");
     if (
       validateFiles(files) ||
-      !(await Promise.all(files.map(matchesType))).every(Boolean)
+      (await Promise.all(files.map(isProgram))).some(Boolean)
     )
       return null;
     return { payload: JSON.parse(String(form.get("update"))), files };

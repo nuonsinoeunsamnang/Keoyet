@@ -8,7 +8,7 @@ import {
   LoaderCircle,
   ClipboardList,
 } from "lucide-react";
-import { validContact, validateFiles, accepts, localDate } from "../pilot/lib/request";
+import { validContact, validateFiles, fileLimit, localDate } from "../pilot/lib/request";
 import { type L, content } from "./site";
 
 type Props = {
@@ -23,6 +23,7 @@ export function Intake({ l, km, selectLanguage, category, finish, setLocked }: P
   const [stage, setStage] = useState(1);
   const [files, setFiles] = useState<File[]>([]);
   const [err, setErr] = useState("");
+  const [refused, setRefused] = useState("");
   const [sending, setSending] = useState(false);
   const [drag, setDrag] = useState(false);
   const [receipt, setReceipt] = useState("");
@@ -37,14 +38,21 @@ export function Intake({ l, km, selectLanguage, category, finish, setLocked }: P
       "Describe what you need or attach your list.",
       "សូមពិពណ៌នាតម្រូវការ ឬភ្ជាប់បញ្ជីទំនិញ។",
     ),
-    tooMany: l("Choose up to three files.", "ជ្រើសឯកសារបានដល់ ៣។"),
-    tooLarge: l(
-      "Please keep the total size under 10 MB.",
-      "ទំហំឯកសារសរុបមិនត្រូវលើស 10 MB។",
+    tooMany: l(
+      "Attach up to 20 files. For more, send one ZIP.",
+      "ភ្ជាប់ឯកសារបានដល់ ២០។ បើលើសនេះ សូមផ្ញើជា ZIP មួយ។",
     ),
-    badFile: l(
-      "Choose a valid PDF, DOCX, XLSX, CSV, JPG, PNG, or WebP file.",
-      "សូមជ្រើសឯកសារ PDF, DOCX, XLSX, CSV, JPG, PNG ឬ WebP។",
+    tooLarge: l(
+      "Please keep the total size under 25 MB.",
+      "ទំហំឯកសារសរុបមិនត្រូវលើស 25 MB។",
+    ),
+    empty: l(
+      "This file is empty. Save it again, then attach it.",
+      "ឯកសារនេះទទេ។ សូមរក្សាទុកម្ដងទៀត រួចភ្ជាប់វា។",
+    ),
+    program: l(
+      "We can’t open programs. Attach documents, photos or a ZIP.",
+      "យើងមិនអាចបើកកម្មវិធីបានទេ។ សូមភ្ជាប់ឯកសារ រូបភាព ឬ ZIP។",
     ),
     contact: l(
       "Enter a phone number, email, or Telegram handle starting with @.",
@@ -62,6 +70,8 @@ export function Intake({ l, km, selectLanguage, category, finish, setLocked }: P
   };
   function add(list: FileList | null) {
     if (!list) return;
+    setErr("");
+    setRefused("");
     const added = [...files];
     for (const file of Array.from(list))
       if (
@@ -71,11 +81,15 @@ export function Intake({ l, km, selectLanguage, category, finish, setLocked }: P
             f.size === file.size &&
             f.lastModified === file.lastModified,
         )
-      )
-        added.push(file);
-    const issue = validateFiles(added);
-    setErr(issue);
-    if (!issue) setFiles(added);
+      ) {
+        // Keep every good file and name the one that could not be added.
+        const issue = validateFiles([...added, file]);
+        if (issue) {
+          setErr(issue);
+          setRefused(file.name);
+        } else added.push(file);
+      }
+    setFiles(added);
     if (input.current) input.current.value = "";
   }
   useEffect(() => {
@@ -87,6 +101,7 @@ export function Intake({ l, km, selectLanguage, category, finish, setLocked }: P
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy.current) return;
+    setRefused("");
     if (stage === 1) {
       if (!brief.trim() && !files.length) {
         setErr("description");
@@ -118,12 +133,12 @@ export function Intake({ l, km, selectLanguage, category, finish, setLocked }: P
       const r = await fetch("/api/requests", {
         method: "POST",
         body: data,
-        signal: AbortSignal.timeout(60000),
+        signal: AbortSignal.timeout(180000),
       });
       const info = (await r.json()) as { reference?: string; error?: string };
       if (!r.ok || !info.reference) {
         if (
-          ["badFile", "tooLarge", "tooMany", "description"].includes(
+          ["empty", "program", "tooLarge", "tooMany", "description"].includes(
             info.error || "",
           )
         )
@@ -167,8 +182,8 @@ export function Intake({ l, km, selectLanguage, category, finish, setLocked }: P
   return (
     <form
       onSubmit={submit}
-      onChange={() => {
-        if (err && err !== "badFile") setErr("");
+      onChange={(e) => {
+        if ((e.target as HTMLElement).id !== "files") setErr("");
       }}
     >
       <div className="dialog-kicker">
@@ -200,7 +215,7 @@ export function Intake({ l, km, selectLanguage, category, finish, setLocked }: P
           value={brief}
           onChange={(e) => setBrief(e.target.value)}
           rows={4}
-          maxLength={4800}
+          maxLength={19800}
           placeholder={
             kit?.[2] ||
             l(
@@ -211,13 +226,13 @@ export function Intake({ l, km, selectLanguage, category, finish, setLocked }: P
         />
         <input
           type="file"
-          accept={accepts}
+          id="files"
           ref={input}
           multiple
           hidden
           onChange={(e) => add(e.target.files)}
         />
-        {files.length < 3 && (
+        {files.length < fileLimit && (
           <button
             type="button"
             className={"dropzone" + (drag ? " dragging" : "")}
@@ -237,8 +252,8 @@ export function Intake({ l, km, selectLanguage, category, finish, setLocked }: P
             </strong>
             <span>
               {l(
-                "PDF, Word, Excel, CSV, or images · 10 MB total",
-                "PDF, Word, Excel, CSV ឬរូបភាព · សរុប 10 MB",
+                "Any document, photo or ZIP · 25 MB total",
+                "ឯកសារ រូបភាព ឬ ZIP គ្រប់ប្រភេទ · សរុប 25 MB",
               )}
             </span>
           </button>
@@ -346,6 +361,7 @@ export function Intake({ l, km, selectLanguage, category, finish, setLocked }: P
       </div>
       {err && (
         <p role="alert" className="error">
+          {refused && refused + ": "}
           {messages[err] || messages.unavailable}
         </p>
       )}

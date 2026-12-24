@@ -60,6 +60,14 @@ try {
   await fits(site, "site");
   await site.locator(".hero .primary").click();
   await site.locator("#brief").fill("12 office chairs");
+  // One refused file never costs the buyer the good ones.
+  const file = (name) => ({ name, mimeType: "", buffer: Buffer.from("x") });
+  await site
+    .locator("#files")
+    .setInputFiles(["TOR.DOC", "setup.exe", "RFQ carts.docx", "photos.zip"].map(file));
+  await site.getByText("setup.exe: We can’t open programs.").waitFor();
+  assert.equal(await site.locator(".uploaded").count(), 3);
+  await shot(site, "0-files");
   await site.getByRole("button", { name: "Continue" }).click();
   await site.getByLabel("Name", { exact: true }).fill("Journey buyer");
   await site.getByLabel("Phone, email, or Telegram").fill("@journey_buyer");

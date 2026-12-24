@@ -10,6 +10,7 @@ import termios
 import urllib.error
 import urllib.request
 import uuid
+import zipfile
 
 ORIGIN = "https://keoyet.nuonsinoeunsamnang.workers.dev"
 # Shared mail services, where only the full address identifies a shop.
@@ -47,6 +48,74 @@ def clean_photo(path, budget):
         if 0 < len(result.stdout) <= budget:
             return result.stdout
     raise ValueError()
+
+
+def unpack(path):
+    """Return a ZIP's files under plain names, or None for anything else, Office files included."""
+    if not zipfile.is_zipfile(path):
+        return None
+    with zipfile.ZipFile(path) as archive:
+        inside = [i for i in archive.infolist()
+                  if not i.is_dir() and not i.filename.startswith("__MACOSX/")]
+        if any(i.filename in ("[Content_Types].xml", "mimetype") for i in inside):
+            return None
+        if len(inside) > 60 or sum(i.file_size for i in inside) > 200 * 1024 * 1024:
+            raise ValueError("ZIP too large to open at once")
+        found = []
+        for i in inside:
+            suffix = re.sub(r"[^a-z0-9.]", "", os.path.splitext(i.filename)[1].lower())
+            name = "file-" + uuid.uuid4().hex[:8] + suffix
+            with open(name, "wb") as f:
+                f.write(archive.read(i))
+            found.append((name, os.path.basename(i.filename)))
+        return found
+
+
+def convert(path, kind):
+    """Convert an Office file with no network, so it cannot call out."""
+    with tempfile.TemporaryDirectory() as profile:
+        subprocess.run(["unshare", "-rn", "soffice", "-env:UserInstallation=file://" + profile,
+                        "--headless", "--convert-to", kind, path],
+                       capture_output=True, timeout=120, check=True)
+    result = os.path.splitext(path)[0] + "." + kind
+    if not os.path.isfile(result):
+        raise ValueError("Not a readable document")
+    return result
+
+
+def readable(path, name, depth=0):
+    """Turn any buyer file into page pictures to read, plus its text as a cross-check."""
+    try:
+        inside = unpack(path)
+        if inside is not None:
+            if depth > 2:
+                raise ValueError("ZIP nested too deep")
+            return [r for p, n in inside for r in readable(p, n, depth + 1)]
+        row = {"name": name, "file": path}
+        with open(path, "rb") as f:
+            head = f.read(16)
+        office = head.startswith((b"PK", b"\xd0\xcf\x11\xe0", b"{\\rtf"))
+        if office and path.endswith((".xls", ".ods")):
+            row["cells"] = convert(path, "xlsx")
+        pdf = path if head.startswith(b"%PDF-") else convert(path, "pdf") if office else None
+        if pdf:
+            stem = "page-" + uuid.uuid4().hex[:8]
+            # The long side is fixed, so a poster costs no more than a letter.
+            subprocess.run(["pdftoppm", "-png", "-scale-to", "1600", "-l", "80", pdf, stem],
+                           capture_output=True, timeout=300, check=True)
+            info = subprocess.run(["pdfinfo", pdf], capture_output=True, timeout=20).stdout
+            row["pageCount"] = int(re.search(rb"Pages:\s+(\d+)", info)[1])
+            row["pages"] = sorted(p for p in os.listdir() if p.startswith(stem))
+            row["text"] = stem + ".txt"
+            subprocess.run(["pdftotext", "-layout", pdf, row["text"]], timeout=60, check=True)
+            try:
+                row["photos"] = pdf_candidates(pdf)
+            except Exception:
+                row["photos"] = "Inspect the pages. Automatic photo extraction incomplete."
+        return [row]
+    except Exception as e:
+        return [{"name": name, "file": path,
+                 "problem": str(e) if type(e) is ValueError else type(e).__name__}]
 
 
 def pdf_candidates(path):
@@ -200,17 +269,14 @@ def run(data):
             "X-Research-Key": str(uuid.UUID(data["write_key"])),
         })
         with client.open(request, timeout=40) as response:
-            content = response.read(10485761)
-            if not 0 < len(content) <= 10485760:
+            content = response.read(26214401)
+            if not 0 < len(content) <= 26214400:
                 raise ValueError()
-        with tempfile.NamedTemporaryFile(dir=".", delete=False) as f:
+        name = data.get("name", "")
+        suffix = re.sub(r"[^a-z0-9.]", "", os.path.splitext(name)[1].lower())
+        with tempfile.NamedTemporaryFile(dir=".", suffix=suffix, delete=False) as f:
             f.write(content)
-            print(os.path.basename(f.name))
-        if content.startswith(b"%PDF-"):
-            try:
-                print(json.dumps({"review": pdf_candidates(f.name)}))
-            except Exception:
-                print("Inspect the PDF manually. Automatic extraction incomplete.")
+        print(json.dumps(readable(os.path.basename(f.name), name), ensure_ascii=False))
         return
     if action == "registrations":
         # Add register checks to finished research. The environment adds the token.

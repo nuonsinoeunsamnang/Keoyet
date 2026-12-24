@@ -61,7 +61,7 @@ Papers and offers are entries in `pilot_updates`, like every other supplier even
 - An offer belongs to one line of the item list. Correcting the list or saving that the supplier cannot supply removes it.
 - The buyer document shows written offers from registered suppliers, with their contact. It never includes notes, file names or source links. The browser prints it to PDF, which keeps Khmer text correct without a PDF library.
 
-Files are sent to `POST /api/pilot` as a form with the entry JSON in `update` and up to three `file` parts. The server checks their type, stores them privately and adds them to the entry. Research jobs cannot read them.
+Files are sent to `POST /api/pilot` as a form with the entry JSON in `update` and up to 20 `file` parts, 25 MB in all. The server refuses only empty files and programs, stores them privately and adds them to the entry. Research jobs cannot read them.
 
 ## Quote-ready check, supplier memory and follow-up
 

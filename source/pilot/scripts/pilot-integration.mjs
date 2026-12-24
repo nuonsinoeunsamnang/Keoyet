@@ -88,6 +88,9 @@ try {
     ? fs.readFileSync(process.env.SYNTHETIC_PDF)
     : Buffer.from("%PDF-1.5 test");
   body.set("attachment", new Blob([pdf]), "sample.pdf");
+  // A real tender: many files, old Word, a ZIP and types nobody planned for.
+  for (const name of ["TOR.DOC", "all.zip", "old.xls", "photo.heic", "voice.m4a", "ទំនិញ".repeat(60) + ".docx"])
+    body.append("attachment", new Blob(["any content"]), name);
   const form = new Response(body);
   const { reference } = await (
     await check(
@@ -108,6 +111,8 @@ try {
   const { inbox } = await fetchData();
   assert.equal(inbox[0].reference, reference);
   assert.equal(inbox[0].files[0].name, "sample.pdf");
+  assert.equal(inbox[0].files.length, 7);
+  assert.match(inbox[0].files[6].name, /ទំនិញ\.docx$/);
   const original = origin + inbox[0].files[0].path;
   await check(original, {}, 404);
   await check(
@@ -565,7 +570,7 @@ try {
   const scan = ["certificate.pdf", Buffer.from("%PDF-1.5 certificate")];
   const before = await count();
   await saveEvent(paper("Registration"), 400);
-  await attach(paper("Registration"), [["fake.pdf", "not a pdf"]], 400);
+  await attach(paper("Registration"), [["quote.pdf", "MZ program"]], 400);
   await attach(paper("Registration"), [scan], 403, {
     origin: "https://other.test",
   });
