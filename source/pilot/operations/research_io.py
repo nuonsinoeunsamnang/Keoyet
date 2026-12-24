@@ -234,7 +234,11 @@ def search(client, data):
     place = found.get("place_results")
     rows = next((found[k] for k in ("visual_matches", "images_results", "local_results",
                                     "organic_results") if found.get(k)), [place] if place else [])
-    keep = ("title", "source", "link", "date", "snippet", "original", "phone", "address", "website")
+    # A shop that has shut, not one that is closed for the night.
+    for r in rows:
+        if "ly closed" in str(r.get("open_state", "")).lower():
+            r["closed"] = r["open_state"]
+    keep = ("title", "closed", "source", "link", "date", "snippet", "original", "phone", "address", "website")
     print(json.dumps([{k: r[k] for k in keep if r.get(k)} for r in rows[:20]], ensure_ascii=False))
 
 

@@ -89,7 +89,14 @@ try {
     : Buffer.from("%PDF-1.5 test");
   body.set("attachment", new Blob([pdf]), "sample.pdf");
   // A real tender: many files, old Word, a ZIP and types nobody planned for.
-  for (const name of ["TOR.DOC", "all.zip", "old.xls", "photo.heic", "voice.m4a", "ទំនិញ".repeat(60) + ".docx"])
+  for (const name of [
+    "TOR.DOC",
+    "all.zip",
+    "old.xls",
+    "photo.heic",
+    "voice.m4a",
+    "ទំនិញ".repeat(60) + ".docx",
+  ])
     body.append("attachment", new Blob(["any content"]), name);
   const form = new Response(body);
   const { reference } = await (
@@ -416,6 +423,15 @@ try {
   };
   await saveEvent({ ...correction, note: "" }, 400);
   await saveEvent(correction);
+  const shut = {
+    ...correction,
+    note: "Marked closed.",
+    stage: "Closed",
+    registration: undefined,
+  };
+  await saveEvent(shut, 400);
+  await saveEvent({ ...shut, closed: true });
+  await saveEvent({ ...shut, closed: false });
   const answers = {
     supplier: "Buyer",
     stage: "Brief",

@@ -73,9 +73,15 @@ export function catalog(inbox: Inquiry[], history: Update[], query = "") {
         p = e.price,
         o = e.offer;
       if (
-        ["Registration", "Paper", "Shared", "Brief", "Reuse", "Match"].includes(
-          e.stage,
-        )
+        [
+          "Registration",
+          "Paper",
+          "Shared",
+          "Brief",
+          "Reuse",
+          "Match",
+          "Closed",
+        ].includes(e.stage)
       )
         continue;
       if (o) {

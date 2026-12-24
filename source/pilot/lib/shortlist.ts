@@ -1,4 +1,5 @@
 import {
+  closure,
   current,
   paperKinds,
   supplierKey,
@@ -6,6 +7,7 @@ import {
   type Inquiry,
   type Update,
 } from "./pilot.ts";
+import { plainUnit, soldInPairs } from "./research.ts";
 
 export type Kind = (typeof paperKinds)[number];
 type Paper = NonNullable<Entry["paper"]>;
@@ -166,6 +168,7 @@ export function shortlist(r: Inquiry, updates: Update[], now = Date.now()) {
       const key = supplierKey(u.entry.supplier);
       if (!o || o.line !== index + 1 || seen.has(key)) return [];
       seen.add(key);
+      if (closure(updates, key)) return [];
       // Never carry a price over to a corrected list or past a refusal.
       const reply = replies.find((x) => supplierKey(x.entry.supplier) === key);
       if (
@@ -351,10 +354,16 @@ export function buyerDocument(
       escape(
         [
           item.quantity ?? "?",
-          km?.unit ?? item.unit,
+          plainUnit(km?.unit ?? item.unit),
           "·",
           km?.specs ?? item.specs,
-        ].join(" "),
+        ].join(" ") +
+          (soldInPairs(item)
+            ? t(
+                " · Assumed: price and quantity are per pair",
+                " · សន្មត៖ តម្លៃ និងចំនួនគិតជាគូ",
+              )
+            : ""),
       ) +
       "</p>" +
       (body

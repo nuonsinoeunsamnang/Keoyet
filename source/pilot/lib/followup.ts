@@ -1,4 +1,5 @@
 import {
+  closure,
   correctionFor,
   supplierKey,
   type Entry,
@@ -526,6 +527,7 @@ export const deskGroups = [
   { title: "Waiting for a reply", states: ["Waiting"] },
   { title: "Complete", states: ["Complete"] },
   { title: "Cannot supply", states: ["Declined"] },
+  { title: "Closed", states: ["Closed"] },
 ];
 
 export function deskSuppliers(
@@ -536,7 +538,8 @@ export function deskSuppliers(
 ) {
   const leads = leadsFor(r, updates);
   for (const { lead } of savedLeads(r, known, updates))
-    leads.set(supplierKey(lead.supplier), lead);
+    if (!closure(updates, lead.supplier))
+      leads.set(supplierKey(lead.supplier), lead);
   const talks = new Map(
     followUps(r, updates, now, leads).map((f) => [supplierKey(f.supplier), f]),
   );
@@ -555,7 +558,9 @@ export function deskSuppliers(
         (correction?.entry ?? lead).registration?.status ??
         ("unchecked" as const),
       talk,
-      state: talk?.state ?? ("Not asked" as const),
+      state: closure(updates, key)
+        ? ("Closed" as const)
+        : (talk?.state ?? ("Not asked" as const)),
     };
   });
   type Row = (typeof rows)[number];
@@ -626,6 +631,7 @@ export function messageText(
     brief: readiness(r, updates).brief,
     places,
     papers: paperGaps(held, s.supplier, today(now)).length > 0,
+    pictures: !!r.research?.photos?.some((p) => s.lines.includes(p.line)),
     // The reminder is due the same day.
     replyBy: new Date(now + followUpDays * day),
   });

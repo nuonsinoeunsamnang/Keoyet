@@ -43,7 +43,12 @@ test("one latest offer per supplier, total and manual checks required", () => {
   );
 });
 
-import { report, draftInquiry, registrationText } from "../lib/research.ts";
+import {
+  draftInquiry,
+  registrationText,
+  report,
+  summary,
+} from "../lib/research.ts";
 test("one inquiry covers two lines without buyer data or a supposed quote", () => {
   const item = {
     name: "Paper",
@@ -391,6 +396,35 @@ test("compose preserves edits, Khmer Unicode and a single intended recipient", (
   const long = compose("Telegram", contact, "ក".repeat(4100));
   assert.ok(long.copyFirst);
   assert.equal(long.url, "https://t.me/test_shop");
+});
+test("a price request reads the way a shop talks", () => {
+  const item = {
+    name: "Heavy duty gloves",
+    quantity: 436,
+    unit: "units (EA)",
+    specs: "Heavy duty gloves.",
+    khmer: { name: "ស្រោមដៃធុនធ្ងន់", unit: "ឯកតា (EA)", specs: "ស្រោមដៃធុនធ្ងន់។" },
+    evidence: "p. 1",
+    terms: ["gloves"],
+  };
+  const lead = {
+    supplier: "A",
+    telegram: null,
+    email: null,
+    matches: [
+      { line: 1, url: "https://example.org/", listing: "x", check: "" },
+    ],
+  };
+  assert.equal(summary(item), "Heavy duty gloves: 436 units");
+  assert.match(
+    draftInquiry(lead, [item], "en", { pictures: true }),
+    /gloves: 436 units\nPlease give the price per pair\.\n\nThe pictures show the shape/,
+  );
+  assert.match(draftInquiry(lead, [item], "km"), /436 គ្រឿង\nសូមផ្តល់តម្លៃក្នុងមួយគូ។/);
+  assert.doesNotMatch(
+    draftInquiry(lead, [{ ...item, unit: "pairs" }], "en"),
+    /per pair/,
+  );
 });
 test("a phone number alone is enough to call or open Telegram", () => {
   for (const typed of [

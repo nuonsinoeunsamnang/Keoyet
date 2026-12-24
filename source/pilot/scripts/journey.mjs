@@ -64,7 +64,9 @@ try {
   const file = (name) => ({ name, mimeType: "", buffer: Buffer.from("x") });
   await site
     .locator("#files")
-    .setInputFiles(["TOR.DOC", "setup.exe", "RFQ carts.docx", "photos.zip"].map(file));
+    .setInputFiles(
+      ["TOR.DOC", "setup.exe", "RFQ carts.docx", "photos.zip"].map(file),
+    );
   await site.getByText("setup.exe: We can’t open programs.").waitFor();
   assert.equal(await site.locator(".uploaded").count(), 3);
   await shot(site, "0-files");
@@ -115,6 +117,17 @@ try {
   await shot(desk, "2-reply");
   await desk.getByRole("button", { name: "Save reply" }).click();
   await desk.getByText("Reply saved.").waitFor();
+
+  // A closed shop leaves the list, and comes back.
+  const shut = desk.locator(".names button", { hasText: "Supplier F" });
+  await shut.click();
+  await desk.getByRole("button", { name: "Mark as closed" }).click();
+  await desk.getByText("Supplier F is off your lists.").waitFor();
+  await desk.getByRole("heading", { name: "Closed · 1" }).waitFor();
+  await shut.click();
+  await shot(desk, "4-closed");
+  await desk.getByRole("button", { name: "Open again" }).click();
+  await desk.getByText("Supplier F is back on your lists.").waitFor();
 
   // A fresh load proves it was stored, not only shown.
   await desk.reload();
