@@ -183,6 +183,19 @@
   font-weight: 560;
   width: fit-content;
 }
+.kyops .registration.confirmed {
+  background: #dcf5e6;
+  color: #11603a;
+}
+.kyops .registration.likely {
+  background: #fff6e1;
+  color: #72490f;
+}
+.kyops .registration.not,
+.kyops .registration.unchecked {
+  background: #eceff4;
+  color: #4a5568;
+}
 .kyops em[data-state="Payment conflict"] {
   color: #a32d21;
   background: #fff0ec;

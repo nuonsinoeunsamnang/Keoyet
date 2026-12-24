@@ -40,7 +40,7 @@ const link = z
     }
   });
 // What ties a shop to a company on the Ministry of Commerce register.
-const registration = z
+export const registration = z
   .object({
     status: z.enum(["confirmed", "likely", "not found"]),
     number: z
@@ -49,9 +49,7 @@ const registration = z
       .optional(),
     name: required.max(200).optional(),
     url: link.optional(),
-    basis: z
-      .array(z.enum(["phone", "email", "address", "number", "legal name"]))
-      .max(5),
+    basis: z.array(z.enum(["phone", "email", "address", "number"])).max(4),
     note: required.max(300).optional(),
     checkedOn: z.string().date(),
   })
@@ -187,15 +185,23 @@ export function rankedLeads(leads: Research["leads"], line: number) {
     .filter((l) => Number.isFinite(rank(l)))
     .sort((a, b) => rank(a) - rank(b));
 }
+export const registrationBadge = {
+  confirmed: "✓ Registered",
+  likely: "Likely registered",
+  "not found": "Not found on register",
+  unchecked: "Registration not checked",
+};
 export function registrationText(
   r: NonNullable<Research["leads"][number]["registration"]>,
 ) {
   if (r.status === "not found")
-    return "Not found on the register. Ask for the certificate";
-  const company = r.name + " (" + r.number + ")";
-  return r.status === "confirmed"
-    ? "Registered: " + company + ". Same " + r.basis.join(", ")
-    : "Possibly " + company + ". Ask the supplier to confirm";
+    return "It may still be registered. Ask for the certificate";
+  return (
+    r.name +
+    (r.status === "confirmed"
+      ? " · Same " + r.basis.join(", ")
+      : " · Similar name only. Ask the supplier to confirm")
+  );
 }
 export function summary(i: Research["items"][number]) {
   return [i.quantity ?? "Quantity unknown", i.unit, "·", i.name].join(" ");

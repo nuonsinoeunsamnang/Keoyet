@@ -12,6 +12,8 @@ import urllib.request
 import uuid
 
 ORIGIN = "https://keoyet.nuonsinoeunsamnang.workers.dev"
+# Shared mail services, where only the full address identifies a shop.
+FREE_MAIL = {"gmail.com", "yahoo.com", "hotmail.com", "outlook.com", "icloud.com", "live.com", "online.com.kh"}
 REGISTER = "https://newapi-businessregistration.moc.gov.kh/front/public/search/"
 
 
@@ -79,6 +81,7 @@ def register(client, data):
         raise ValueError()
     shop_phones = phones(" / ".join(data.get("phones", [])))
     shop_emails = {e.strip().lower() for e in data.get("emails", [])}
+    shop_emails |= {e.split("@")[-1] for e in shop_emails} - FREE_MAIL
 
     def read(path, body=None):
         request = urllib.request.Request(
@@ -117,7 +120,7 @@ def register(client, data):
                           for k in ("village", "district", "province"))],
             "url": "https://businessregistration.moc.gov.kh/en/view-instance/" + key,
             "same": [k for k, hit in (("phone", held & shop_phones),
-                                      ("email", email in shop_emails)) if hit]})
+                                      ("email", {email, email.split("@")[-1]} & (shop_emails - {""}))) if hit]})
     print(json.dumps({"totals": totals, "opened": len(companies),
                       "companies": companies}, ensure_ascii=False))
 
@@ -162,6 +165,15 @@ def run(data):
                 print(json.dumps({"review": pdf_candidates(f.name)}))
             except Exception:
                 print("Inspect the PDF manually. Automatic extraction incomplete.")
+        return
+    if action == "registrations":
+        # Add register checks to finished research. The environment adds the token.
+        payload = json.dumps({k: data[k] for k in ("reference", "completed", "registrations")},
+                             ensure_ascii=False).encode()
+        request = urllib.request.Request(ORIGIN + "/api/research", data=payload,
+                                         headers={"Content-Type": "application/json"})
+        with client.open(request, timeout=40) as response:
+            print("HTTP", response.status)
         return
     if action not in ("save", "photos"):
         raise ValueError()

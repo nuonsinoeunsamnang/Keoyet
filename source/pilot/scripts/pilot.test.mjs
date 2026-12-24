@@ -146,9 +146,9 @@ test("a registration needs a company, and confirmed needs matching evidence", ()
     assert.ok(!valid(bad));
   assert.equal(
     registrationText(confirmed),
-    "Registered: TEST CO., LTD. (00012345). Same phone",
+    "TEST CO., LTD. · Same phone",
   );
-  assert.match(registrationText(likely), /^Possibly .*confirm$/);
+  assert.match(registrationText(likely), /^TEST CO.*confirm$/);
   assert.match(registrationText(missing), /certificate/);
 });
 

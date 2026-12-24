@@ -14,6 +14,7 @@ import {
   draftInquiry,
   firstInquiry,
   rankedLeads,
+  registrationBadge,
   registrationText,
 } from "@/lib/research";
 
@@ -471,7 +472,21 @@ export default function ResearchPanel({
               return (
                 <article key={l.supplier}>
                   <div className="bar">
-                    <b>{l.supplier}</b>
+                    <div className="line">
+                      <b>{l.supplier}</b>
+                      <em
+                        className={
+                          "registration " +
+                          (l.registration?.status ?? "unchecked")
+                        }
+                      >
+                        {
+                          registrationBadge[
+                            l.registration?.status ?? "unchecked"
+                          ]
+                        }
+                      </em>
+                    </div>
                     <EditContact
                       lead={l}
                       source={saved?.entry.note}
@@ -489,7 +504,7 @@ export default function ResearchPanel({
                             target="_blank"
                             rel="noreferrer"
                           >
-                            Register entry
+                            Register entry {l.registration.number}
                           </a>
                         </>
                       )}
