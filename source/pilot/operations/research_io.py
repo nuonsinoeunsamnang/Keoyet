@@ -14,6 +14,7 @@ import uuid
 ORIGIN = "https://keoyet.nuonsinoeunsamnang.workers.dev"
 # Shared mail services, where only the full address identifies a shop.
 FREE_MAIL = {"gmail.com", "yahoo.com", "hotmail.com", "outlook.com", "icloud.com", "live.com", "online.com.kh"}
+GOOGLE = "https://mcp.serpapi.com/mcp"
 REGISTER = "https://newapi-businessregistration.moc.gov.kh/front/public/search/"
 
 
@@ -125,6 +126,49 @@ def register(client, data):
                       "companies": companies}, ensure_ascii=False))
 
 
+def search(client, data):
+    """Search Google in Cambodia through SerpApi. One search uses one of 250 free a month.
+
+    "words" finds pages, "pictures" finds product photos on shop pages, "shops" finds
+    map listings, and "similar" finds listings that look like a public listing's photo.
+    """
+    kind, words = data["kind"], data.get("words", "").strip()
+    if kind == "similar":
+        # Only a photo already public on the web. Buyer files are never sent.
+        photo = data["photo"]
+        if not photo.startswith("https://") or photo.startswith(ORIGIN):
+            raise ValueError()
+        params = {"engine": "google_lens", "type": "visual_matches", "country": "kh", "url": photo}
+        if words:
+            params["q"] = words
+    else:
+        if not words:
+            raise ValueError()
+        params = {"words": {"engine": "google", "gl": "kh"},
+                  "pictures": {"engine": "google_images", "gl": "kh"},
+                  "shops": {"engine": "google_maps", "type": "search",
+                            "ll": data.get("near", "@11.5564,104.9282,12z")}}[kind] | {"q": words}
+    # The Claude environment adds the SerpApi key to this request.
+    request = urllib.request.Request(GOOGLE, data=json.dumps({
+        "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+        "params": {"name": "search", "arguments": {"params": params, "mode": "compact"}},
+    }).encode(), headers={"Content-Type": "application/json",
+                          "Accept": "application/json, text/event-stream"})
+    with client.open(request, timeout=90) as response:
+        result = json.loads(response.read(8 * 1024 * 1024))["result"]
+    if result.get("isError"):
+        raise ValueError()
+    found = json.loads(result["content"][0]["text"])
+    # A "words" search nests its map box, so pages are read instead.
+    if params["engine"] == "google":
+        found.pop("local_results", None)
+    place = found.get("place_results")
+    rows = next((found[k] for k in ("visual_matches", "images_results", "local_results",
+                                    "organic_results") if found.get(k)), [place] if place else [])
+    keep = ("title", "source", "link", "date", "snippet", "original", "phone", "address", "website")
+    print(json.dumps([{k: r[k] for k in keep if r.get(k)} for r in rows[:20]], ensure_ascii=False))
+
+
 def run(data):
     client = urllib.request.build_opener(FixedOrigin)
     # Cloudflare refuses the default Python name.
@@ -132,6 +176,8 @@ def run(data):
     action = data["action"]
     if action == "register":
         return register(client, data)
+    if action == "search":
+        return search(client, data)
     if action == "jobs":
         # Saved to a private file, because the keys must not reach the transcript.
         # The Claude environment adds the research token to this request.
