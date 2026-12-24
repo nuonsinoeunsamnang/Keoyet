@@ -11,6 +11,7 @@ export type RecordLine = {
   url?: string;
   email?: string;
   telegram?: string;
+  phone?: string;
   amount?: string;
   unit?: string;
   quantity?: number;
@@ -53,6 +54,7 @@ export function catalog(inbox: Inquiry[], history: Update[], query = "") {
           kind: match.basis === "shop" ? "Shop lead" : "Public listing",
           email: contact.email ?? undefined,
           telegram: contact.telegram ?? undefined,
+          phone: contact.phone ?? undefined,
           date: request.checkedAt ?? request.receivedAt,
           item: item.name,
           url: match.url,
@@ -118,6 +120,7 @@ export function catalog(inbox: Inquiry[], history: Update[], query = "") {
           ? {
               email: e.contact.email ?? undefined,
               telegram: e.contact.telegram ?? undefined,
+              phone: e.contact.phone ?? undefined,
             }
           : {}),
         date: p?.date ?? u.created,
@@ -156,6 +159,7 @@ export function catalog(inbox: Inquiry[], history: Update[], query = "") {
             row.market,
             row.email,
             row.telegram,
+            row.phone,
             ...row.tags,
           ].join(" "),
         );

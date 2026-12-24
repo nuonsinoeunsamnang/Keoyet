@@ -368,7 +368,7 @@ test("supplier name lookup does not match isolated letters in other fields", () 
   );
 });
 
-import { compose } from "../lib/outreach.ts";
+import { compose, phoneNumber } from "../lib/outreach.ts";
 import { benchmarks } from "../lib/catalog.ts";
 import { synthesize } from "../lib/voice.ts";
 
@@ -391,6 +391,33 @@ test("compose preserves edits, Khmer Unicode and a single intended recipient", (
   const long = compose("Telegram", contact, "ក".repeat(4100));
   assert.ok(long.copyFirst);
   assert.equal(long.url, "https://t.me/test_shop");
+});
+test("a phone number alone is enough to call or open Telegram", () => {
+  for (const typed of [
+    "012 345 678",
+    "+855 12-345-678",
+    "85512345678",
+    "0085512345678",
+  ])
+    assert.equal(phoneNumber(typed), "+85512345678");
+  for (const typed of ["", "12", "+66 81 234 5678", "012 345 678 ext 9"])
+    assert.equal(phoneNumber(typed), null);
+  const phone = phoneNumber("012 345 678");
+  assert.equal(compose("Phone", { phone }).url, "tel:+85512345678");
+  assert.equal(
+    compose("Telegram", { phone }, "សួស្តី").url,
+    "https://t.me/+85512345678?text=" + encodeURIComponent("សួស្តី"),
+  );
+  // A username is surer than a number, and an office line has no Telegram.
+  assert.match(
+    compose("Telegram", { phone, telegram: "@shop_one" }).url,
+    /shop_one$/,
+  );
+  assert.equal(
+    compose("Telegram", { phone: phoneNumber("023 214 178") }),
+    null,
+  );
+  assert.equal(compose("Phone", { phone: "+855;x" }), null);
 });
 test("outbound confirmations never supersede a supplier offer", () => {
   const outbound = {

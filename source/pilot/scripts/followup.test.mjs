@@ -350,8 +350,8 @@ test("one list holds every supplier, with the next message for each", () => {
   // The owner's own item list outranks research.
   assert.deepEqual(find("Shop", [match("Shop", [])]).lines, []);
 
-  // Only ask whether they fit until the buyer has answered.
-  assert.equal(nextMessage(r, [], find("Shop", [])), "check");
+  // Ask for the price first time, even before the buyer has answered.
+  assert.equal(nextMessage(r, [], find("Shop", [])), "quote");
   const ready = [brief("KY-1", 1)];
   const shop = find("Shop", ready);
   assert.equal(nextMessage(r, ready, shop), "quote");

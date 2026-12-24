@@ -87,6 +87,9 @@ try {
   assert.match(await draft.inputValue(), /Water dispensers[^]*40 units/);
   await fits(desk, "desk");
   await shot(desk, "1-message");
+  // Supplier E has a phone number only: call it, or open its Telegram chat.
+  await desk.getByRole("button", { name: "Call" }).waitFor();
+  await desk.getByRole("button", { name: "Telegram" }).waitFor();
   await desk.getByRole("button", { name: "Copy" }).click();
   await desk.getByRole("button", { name: "I sent it" }).click();
   await desk.getByText("Logged for Supplier E.").waitFor();
@@ -118,7 +121,9 @@ try {
     await desk.getByText(name).filter({ visible: true }).first().waitFor();
   await shot(desk, "3-buyer");
   assert.deepEqual(problems, []);
-  console.log("PASS: buyer sends a request; owner asks, saves the reply, compares");
+  console.log(
+    "PASS: buyer sends a request; owner asks, saves the reply, compares",
+  );
 } finally {
   await browser.close();
   await close();

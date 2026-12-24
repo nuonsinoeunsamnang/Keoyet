@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Entry } from "./pilot";
+import { phonePattern } from "./outreach.ts";
 
 const required = z.string().trim().min(1);
 const item = z
@@ -75,6 +76,7 @@ const lead = z
       .regex(/^@[a-zA-Z0-9_]{4,32}$/)
       .nullable(),
     email: z.string().email().max(160).nullable(),
+    phone: z.string().regex(phonePattern).nullable().optional(),
     matches: z
       .array(
         z
@@ -152,6 +154,7 @@ export const report = z
         l.supplier.toLowerCase().replace(/[\p{P}\s]/gu, ""),
         l.telegram?.toLowerCase(),
         l.email?.toLowerCase(),
+        l.phone,
       ].filter(Boolean) as string[];
       for (const key of keys) {
         if (identities.has(key))
@@ -415,7 +418,10 @@ export function draftInquiry(
     lines.join("\n"),
     terms.join("\n"),
     [
-      say("Please reply with:", "សូមឆ្លើយតបចំណុចទាំងនេះ៖"),
+      say(
+        "Please reply by text, photo or voice message with:",
+        "សូមឆ្លើយតបជាសារ រូបភាព ឬសារជាសំឡេង អំពីចំណុចទាំងនេះ៖",
+      ),
       ...asks.map((a, n) => n + 1 + ". " + a),
     ].join("\n"),
     [
@@ -429,8 +435,8 @@ export function draftInquiry(
           "បើអ្នកទិញយកទំនិញទាំងអស់ពីអ្នក តើអាចចុះតម្លៃបានទេ?",
         ),
       say(
-        "If a similar size or material costs less, please tell us.",
-        "បើមានទំហំ ឬសម្ភារៈស្រដៀងគ្នាដែលថោកជាង សូមប្រាប់យើងផង។",
+        "If you do not have exactly this, or something similar costs less, please quote that too and tell us the difference.",
+        "បើមិនមានដូចនេះពិតប្រាកដ ឬមានរបស់ស្រដៀងគ្នាដែលថោកជាង សូមផ្តល់តម្លៃរបស់នោះផង ហើយប្រាប់យើងពីអ្វីដែលខុសគ្នា។",
       ),
     ]
       .filter(Boolean)

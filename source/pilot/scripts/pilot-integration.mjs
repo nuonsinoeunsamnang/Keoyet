@@ -391,6 +391,14 @@ try {
     { ...contact, contact: { email: "bad", telegram: null } },
     400,
   );
+  await saveEvent(
+    { ...contact, contact: { ...contact.contact, phone: "012 345 678" } },
+    400,
+  );
+  await saveEvent({
+    ...contact,
+    contact: { ...contact.contact, phone: "+85512345678" },
+  });
   await saveEvent(contact);
   const correction = {
     supplier: "Shop",

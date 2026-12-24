@@ -250,7 +250,7 @@ export type Known = {
   replied: number;
   // Median days to the first reply, when both dates were logged.
   days: number | null;
-  contact: { email: string | null; telegram: string | null };
+  contact: Pick<Lead, "email" | "telegram" | "phone">;
   items: { reference: string; keys: string[] }[];
   terms: string;
   papers: number;
@@ -299,9 +299,14 @@ export function supplierMemory(
       if (
         !k.contact.email &&
         !k.contact.telegram &&
-        (lead.email || lead.telegram)
+        !k.contact.phone &&
+        (lead.email || lead.telegram || lead.phone)
       )
-        k.contact = { email: lead.email, telegram: lead.telegram };
+        k.contact = {
+          email: lead.email,
+          telegram: lead.telegram,
+          phone: lead.phone,
+        };
       const lines = new Set(lead.matches.map((m) => m.line));
       for (const u of logs) {
         const o = u.entry.offer;
@@ -378,8 +383,12 @@ export function savedLeads(
       const lead: Lead = {
         ...logged,
         supplier: k.supplier,
-        ...(logged?.email || logged?.telegram
-          ? { email: logged.email, telegram: logged.telegram }
+        ...(logged?.email || logged?.telegram || logged?.phone
+          ? {
+              email: logged.email,
+              telegram: logged.telegram,
+              phone: logged.phone,
+            }
           : k.contact),
         matches: lines.map(blankMatch),
       };
@@ -590,8 +599,9 @@ export function nextMessage(
         u.entry.sent?.message === "quote",
     );
   if (priced) return "follow";
-  if (readiness(r, updates).ready) return "quote";
-  return s.talk ? "follow" : "check";
+  // Ask for the price first time. Waiting for the buyer's answers costs days,
+  // and suppliers can quote the closest thing they have.
+  return !s.talk || readiness(r, updates).ready ? "quote" : "follow";
 }
 
 export function messageText(
