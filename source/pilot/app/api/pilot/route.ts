@@ -7,7 +7,12 @@ import { speechReady, synthesize } from "@/lib/voice";
 import { entry, matchesQuote } from "@/lib/pilot";
 import { access } from "@/lib/operator";
 import { byteLimit, validateFiles } from "@/lib/request";
-import { matchesType, removeFiles, storeFiles } from "@/lib/files";
+import {
+  matchesType,
+  removeFiles,
+  storeFiles,
+  type StoredFile,
+} from "@/lib/files";
 import { hasEvidence } from "@/lib/shortlist";
 
 const speech = env;
@@ -85,11 +90,13 @@ export async function GET(req: Request) {
   }
   return json({ inbox, history, voiceReady: speechReady(speech) });
 }
+const update = { id: z.string().uuid(), entry };
 const input = z
   .object({
     reference: z.string().regex(/^KY-[A-F0-9]{10}$/),
-    id: z.string().uuid(),
-    entry,
+    ...update,
+    // Prices and papers from the same reply. All are saved, or none.
+    also: z.array(z.object(update).strict()).max(20).default([]),
   })
   .strict();
 // An update is JSON, or a form with the same JSON plus the supplier's files.
@@ -145,37 +152,52 @@ export async function POST(req: Request) {
     if (!quote || !matchesQuote(quote.entry, body.data.entry))
       return json(null, 400);
   }
+  const { reference, also, ...main } = body.data;
+  const all = [main, ...also];
+  if (also.some((u) => u.entry.price)) return json(null, 400);
   // A certificate counts only when its file is on record.
-  if (body.data.entry.paper && !files.length) {
+  if (all.some((u) => u.entry.paper) && !files.length) {
     const history = await db
       .select()
       .from(updates)
       .where(eq(updates.reference, body.data.reference));
-    if (!hasEvidence(history, body.data.entry)) return json(null, 400);
+    if (!all.every((u) => hasEvidence(history, u.entry)))
+      return json(null, 400);
   }
   const find = () =>
     db.select().from(updates).where(eq(updates.id, body.data.id)).get();
-  if (!files.length) {
-    const [written] = await db
+  // One statement, so a reply is never half saved. Files belong to the reply
+  // and to each certificate in it.
+  const write = async (stored?: StoredFile[]) => {
+    const rows = await db
       .insert(updates)
-      .values(body.data)
-      .onConflictDoNothing()
+      .values(
+        all.map((u) => ({
+          reference,
+          id: u.id,
+          entry:
+            stored && (u === main || u.entry.paper)
+              ? { ...u.entry, files: stored }
+              : u.entry,
+        })),
+      )
       .returning();
-    return written ? json(written, 201) : json(null, 409);
-  }
-  if (!env.BUCKET) return json(null, 503);
+    const saved = rows.find((x) => x.id === main.id)!;
+    return also.length
+      ? { ...saved, also: rows.filter((x) => x !== saved) }
+      : saved;
+  };
   if (await find()) return json(null, 409);
+  if (!files.length)
+    return write().then(
+      (saved) => json(saved, 201),
+      async () => json(null, (await find()) ? 409 : 503),
+    );
+  if (!env.BUCKET) return json(null, 503);
   const stored = await storeFiles(env.BUCKET, files).catch(() => null);
   if (!stored) return json(null, 503);
   try {
-    const [written] = await db
-      .insert(updates)
-      .values({ ...body.data, entry: { ...body.data.entry, files: stored } })
-      .onConflictDoNothing()
-      .returning();
-    if (written) return json(written, 201);
-    await removeFiles(env.BUCKET, stored);
-    return json(null, 409);
+    return json(await write(stored), 201);
   } catch {
     // The row may exist even when the response was lost. Keep its files then.
     const saved = await find().catch(() => null);

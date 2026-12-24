@@ -9,9 +9,7 @@
 .kyops header div,
 .kyops .toolbar,
 .kyops .bar,
-.kyops .buttons,
 .kyops .line,
-.kyops .find,
 .kyops .check {
   display: flex;
   align-items: center;
@@ -100,7 +98,6 @@
   text-decoration: none;
 }
 .kyops .gate,
-.kyops aside,
 .kyops section {
   background: white;
   border: 1px solid var(--border);
@@ -122,53 +119,6 @@
   border-radius: 18px;
   color: var(--blue);
   font-size: 1.5rem;
-}
-.kyops .panels {
-  display: grid;
-  grid-template-columns: minmax(255px, 30%) minmax(0, 1fr);
-  gap: 22px;
-  align-items: start;
-  margin-top: 24px;
-}
-.kyops aside {
-  overflow: hidden;
-}
-.kyops .find {
-  padding: 16px 20px;
-  color: var(--sub);
-}
-.kyops .find input {
-  width: 100%;
-  min-width: 0;
-  border: none;
-}
-.kyops .list {
-  max-height: 67vh;
-  overflow: auto;
-}
-.kyops .list button {
-  width: 100%;
-  display: grid;
-  justify-content: stretch;
-  gap: 5px;
-  padding: 18px 20px;
-  text-align: left;
-  border-top: 1px solid var(--border);
-  color: inherit;
-  text-decoration: none;
-  font-weight: 450;
-}
-.kyops .list button:is(:hover, [aria-pressed="true"]) {
-  background: #edf4ff;
-}
-.kyops .list button[aria-pressed="true"] {
-  box-shadow: inset 4px 0 var(--blue);
-}
-.kyops .list span {
-  color: var(--sub);
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 .kyops em {
   font-style: normal;
@@ -195,18 +145,6 @@
 .kyops .registration.unchecked {
   background: #eceff4;
   color: #4a5568;
-}
-.kyops em[data-state="Payment conflict"] {
-  color: #a32d21;
-  background: #fff0ec;
-}
-.kyops em[data-state="For review"] {
-  color: #0c6755;
-  background: #e4f8ef;
-}
-.kyops em[data-state="Needs details"] {
-  color: #85500a;
-  background: #fff5da;
 }
 .kyops section {
   padding: clamp(18px, 3vw, 32px);
@@ -256,9 +194,6 @@
   border-top: 1px solid var(--border);
   padding-top: 14px;
 }
-.kyops aside p {
-  padding: 18px;
-}
 .kyops form,
 .kyops .pair {
   display: grid;
@@ -285,30 +220,13 @@
   padding: 9px 11px;
   resize: vertical;
 }
-.kyops .select {
-  position: relative;
-}
-.kyops .select select {
-  appearance: none;
-  padding-right: 30px;
-}
-.kyops .select svg {
-  position: absolute;
-  right: 12px;
-  top: 13px;
-  pointer-events: none;
-}
 .kyops [role="status"]:not(:empty) {
   padding: 12px 0;
   font-weight: 560;
 }
 @media (max-width: 760px) {
-  .kyops .panels,
   .kyops .pair {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .kyops .list {
-    max-height: 185px;
   }
   .kyops header span {
     display: none;
@@ -368,18 +286,6 @@
   font-size: 0.9rem;
   color: var(--sub);
 }
-.kyops .sourcing select {
-  width: 100%;
-  max-width: 240px;
-  min-width: 0;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 7px 30px 7px 10px;
-  appearance: none;
-  background: white
-    url("data:image/svg+xml,%3Csvg width='14' height='8' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='m1 1 6 6 6-6' stroke='%23334666' fill='none'/%3E%3C/svg%3E")
-    no-repeat right 10px center;
-}
 .kyops .sourcing .match p {
   margin: 8px 0 14px;
 }
@@ -436,39 +342,6 @@
 .kyops [hidden] {
   display: none !important;
 }
-.kyops nav {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-  margin: 20px 0;
-  background: #f1f5fb;
-  padding: 5px;
-  border-radius: 12px;
-}
-.kyops nav button {
-  flex: 1 1 auto;
-  padding: 10px 8px;
-  color: #405371;
-  border-radius: 9px;
-  font-size: 0.925rem;
-}
-.kyops nav button[aria-pressed="true"] {
-  background: white;
-  color: var(--ink);
-  box-shadow: 0 1px 5px #182d4a24;
-}
-.kyops .buyer textarea {
-  width: 100%;
-  border: 1px solid var(--border);
-  padding: 16px;
-  border-radius: 10px;
-  resize: vertical;
-  margin: 12px 0;
-  font: inherit;
-}
-.kyops .buyer h3 {
-  margin-bottom: 10px;
-}
 .kyops .sourcing .bar,
 .kyops section > .bar {
   margin-top: 10px;
@@ -478,19 +351,6 @@
 .kyops .match em {
   margin: 4px 4px 4px 0;
 }
-.kyops .list button {
-  grid-template-columns: minmax(0, 1fr);
-}
-@media (max-width: 760px) {
-  .kyops nav {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-  }
-  .kyops .list {
-    max-height: 165px;
-  }
-}
-
 .kyops .item-row {
   display: flex;
   gap: 18px;
@@ -569,7 +429,6 @@
 .kyops .catalog article .line button {
   margin: 0;
 }
-
 .kyops .outreach {
   border-top: 1px solid var(--border);
   padding-top: 14px;
@@ -579,8 +438,7 @@
   border: 0;
   padding-top: 0;
 }
-.kyops .outreach button,
-.kyops .supplier-actions button {
+.kyops .outreach button {
   margin: 0;
 }
 .kyops .outreach .line {
@@ -620,17 +478,6 @@
   margin: 12px 0;
   width: 100%;
 }
-.kyops .supplier-actions {
-  margin-top: 14px;
-  border-top: 1px solid var(--border);
-  padding-top: 14px;
-}
-.kyops .supplier-actions .channel {
-  margin-left: auto;
-}
-.kyops .supplier-actions small {
-  flex-basis: 100%;
-}
 .kyops .catalog .channel {
   margin: 10px 0 0;
 }
@@ -643,18 +490,6 @@
 }
 .kyops .shortlist .line button {
   margin: 0;
-}
-.kyops .shortlist em[data-ok="true"] {
-  color: #0c6755;
-  background: #e4f8ef;
-}
-.kyops .shortlist em[data-ok="false"] {
-  color: #85500a;
-  background: #fff5da;
-}
-.kyops .shortlist .row {
-  padding: 10px 0;
-  border-top: 1px solid var(--border);
 }
 .kyops .shortlist iframe {
   width: 100%;
@@ -697,7 +532,6 @@
 .kyops .comparisons summary b {
   min-width: min(100%, 170px);
 }
-
 .kyops .voice progress {
   display: block;
   margin-top: 12px;
@@ -764,12 +598,264 @@
   margin: 10px 0;
   width: fit-content;
 }
-.kyops em[data-follow="Follow up now"],
-.kyops em[data-follow="Your turn"] {
-  background: #fff1d6;
-  color: #7a4b00;
+
+/* Three steps: request, suppliers, buyer. */
+.kyops .toolbar > select,
+.kyops .names select,
+.kyops .choices select {
+  min-width: 0;
+  max-width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #c9d3e2;
+  border-radius: 10px;
+  background: white;
+  color: var(--text);
+  font: inherit;
+  font-weight: 560;
 }
-.kyops em[data-follow="Complete"] {
-  background: #e2f6ea;
-  color: #0c6236;
+.kyops .toolbar {
+  margin-bottom: 18px;
+  justify-content: flex-start;
+}
+.kyops .toolbar > :nth-child(2) {
+  margin-left: auto;
+}
+.kyops nav {
+  display: grid;
+  align-items: stretch;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-bottom: 26px;
+  border-bottom: 1px solid var(--border);
+}
+.kyops nav button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 2px;
+  padding: 4px 12px 14px;
+  text-align: left;
+  color: var(--sub);
+  border-bottom: 3px solid transparent;
+}
+.kyops nav button:hover {
+  text-decoration: none;
+  color: var(--ink);
+}
+.kyops nav button[aria-pressed="true"] {
+  color: var(--text);
+  border-color: var(--blue);
+}
+.kyops nav b {
+  font-size: 1.05rem;
+}
+.kyops .suppliers {
+  display: grid;
+  grid-template-columns: minmax(220px, 32%) minmax(0, 1fr);
+  gap: 32px;
+  align-items: start;
+}
+.kyops .names select {
+  width: 100%;
+}
+.kyops h4 {
+  margin: 20px 0 6px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--sub);
+}
+.kyops .names button {
+  display: block;
+  width: 100%;
+  padding: 9px 12px;
+  text-align: left;
+  color: inherit;
+  border-radius: 9px;
+}
+.kyops .names button:hover {
+  background: #f1f5fb;
+  text-decoration: none;
+}
+.kyops .names button[aria-pressed="true"] {
+  background: #e6efff;
+}
+.kyops .names small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 400;
+}
+.kyops .names .add {
+  display: flex;
+  justify-content: flex-start;
+  margin-top: 14px;
+  color: var(--ink);
+}
+.kyops .back {
+  display: none;
+}
+.kyops .supplier > p {
+  margin-top: 6px;
+}
+.kyops .supplier > details > button {
+  margin-right: 18px;
+}
+@media (min-width: 761px) {
+  .kyops .supplier {
+    position: sticky;
+    top: 16px;
+  }
+}
+.kyops .supplier p.missing {
+  margin: 14px 0;
+  padding: 10px 14px;
+  border-radius: 9px;
+  background: #fff6e1;
+  color: #72490f;
+}
+.kyops .modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin: 18px 0;
+  padding: 4px;
+  border-radius: 11px;
+  background: #eef3fa;
+}
+.kyops .modes button {
+  padding: 9px;
+  border-radius: 8px;
+  color: var(--sub);
+}
+.kyops .modes button[aria-pressed="true"] {
+  background: white;
+  color: var(--ink);
+  box-shadow: 0 1px 4px #182d4a24;
+}
+.kyops .choices {
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.kyops .supplier .outreach {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.kyops .outreach textarea {
+  display: block;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid #c9d3e2;
+  border-radius: 10px;
+  resize: vertical;
+}
+.kyops [lang="km"] {
+  letter-spacing: normal;
+  line-height: 1.85;
+}
+.kyops .supplier form {
+  margin: 0;
+}
+.kyops .supplier form.reply {
+  padding: 0;
+  border: 0;
+}
+.kyops .supplier fieldset {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 14px 0 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+.kyops .supplier legend {
+  float: left;
+  width: 100%;
+  font-weight: 600;
+}
+.kyops .price {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) 1fr 1fr;
+  gap: 12px;
+  align-items: end;
+}
+.kyops .price span {
+  align-self: center;
+}
+.kyops .have {
+  margin: 20px 0;
+}
+.kyops .have > .line {
+  margin-top: 10px;
+}
+.kyops em[data-ok="true"] {
+  color: #0c6755;
+  background: #e4f8ef;
+}
+.kyops em[data-ok="false"] {
+  color: #85500a;
+  background: #fff5da;
+}
+.kyops .supplier > details {
+  border-bottom: 0;
+  padding: 0;
+  margin-top: 8px;
+}
+.kyops .supplier > details[open] > :not(summary) {
+  margin-top: 14px;
+}
+.kyops .scroll {
+  overflow-x: auto;
+  margin-top: 14px;
+}
+.kyops table {
+  width: 100%;
+  min-width: 620px;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+.kyops :is(th, td) {
+  padding: 10px 12px 10px 0;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border);
+}
+.kyops thead th {
+  font-size: 0.85rem;
+  color: var(--sub);
+}
+.kyops tbody th {
+  padding-top: 20px;
+}
+.kyops .sent {
+  margin-top: 18px;
+}
+@media (max-width: 760px) {
+  .kyops section {
+    padding: 16px;
+  }
+  .kyops nav button {
+    padding: 0 4px 10px;
+  }
+  .kyops nav b {
+    font-size: 0.95rem;
+  }
+  .kyops .suppliers {
+    display: block;
+  }
+  .kyops .suppliers:not(.opened) .supplier,
+  .kyops .suppliers.opened .names {
+    display: none;
+  }
+  .kyops .back {
+    display: inline-flex;
+    margin-bottom: 14px;
+  }
+  .kyops .price {
+    grid-template-columns: 1fr 1fr;
+  }
+  .kyops .price span {
+    grid-column: 1 / -1;
+  }
 }

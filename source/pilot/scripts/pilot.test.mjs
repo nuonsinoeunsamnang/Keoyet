@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { access } from "../lib/operator.ts";
-import { correctionFor, current, entry, question } from "../lib/pilot.ts";
+import { correctionFor, current, entry } from "../lib/pilot.ts";
 const owner = "owner@example.test",
   url = "https://example.test",
   headers = {
@@ -33,7 +33,6 @@ test("one latest offer per supplier, total and manual checks required", () => {
     verified: false,
   };
   assert.ok(entry.safeParse(e).success);
-  assert.match(question(e), /payment/);
   const next = { ...e, stage: "For review" };
   assert.ok(!entry.safeParse(next).success);
   assert.ok(!entry.safeParse({ ...next, verified: true, total: "" }).success);
@@ -192,7 +191,6 @@ test("bilingual inquiries keep quantity, model and seller question separate from
 });
 
 import { rankedLeads } from "../lib/research.ts";
-import { buyerDraft } from "../lib/pilot.ts";
 test("shop-type leads remain distinct and rank below direct evidence for each line", () => {
   const shop = {
     supplier: "installer",
@@ -204,34 +202,6 @@ test("shop-type leads remain distinct and rank below direct evidence for each li
   const model = { supplier: "dealer", matches: [{ line: 1, basis: "model" }] };
   assert.deepEqual(rankedLeads([shop, model], 1), [model, shop]);
   assert.deepEqual(rankedLeads([shop, model], 2), [shop]);
-});
-test("buyer email excludes stale, withdrawn and other buyers' offers", () => {
-  const r = { reference: "r", name: "Test", checkedAt: "2026-12-20T01:00:00Z" };
-  const good = {
-    reference: "r",
-    created: "2026-12-20T02:00:00Z",
-    entry: {
-      supplier: "Shop",
-      stage: "For review",
-      verified: true,
-      total: "500",
-      note: "PRIVATE",
-    },
-  };
-  assert.equal(buyerDraft(r, [{ ...good, reference: "other" }]), "");
-  assert.equal(
-    buyerDraft(r, [{ ...good, created: "2026-12-19T00:00:00Z" }]),
-    "",
-  );
-  assert.equal(
-    buyerDraft(r, [
-      { ...good, entry: { ...good.entry, stage: "Declined" } },
-      good,
-    ]),
-    "",
-  );
-  assert.match(buyerDraft(r, [good]), /500\.00/);
-  assert.doesNotMatch(buyerDraft(r, [good]), /PRIVATE/);
 });
 import { catalog } from "../lib/catalog.ts";
 test("supplier history keeps quantities, currencies, listing sources and verified offers separate", () => {
@@ -314,7 +284,6 @@ test("supplier history keeps quantities, currencies, listing sources and verifie
     }).success,
   );
   const history = [paid, q];
-  assert.equal(buyerDraft(r, history), buyerDraft(r, [q]));
   for (const term of ["paper shop", "paper"]) {
     const groups = catalog([r], history, term);
     assert.equal(groups.length, 1);

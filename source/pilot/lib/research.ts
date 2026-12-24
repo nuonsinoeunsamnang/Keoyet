@@ -207,6 +207,10 @@ export function registrationText(
 export function summary(i: Research["items"][number]) {
   return [i.quantity ?? "Quantity unknown", i.unit, "·", i.name].join(" ");
 }
+const askPapers = {
+  en: "Is your business registered, with this year's patent tax certificate? If so, please send the registration number and photos of the certificates with the QR codes visible.",
+  km: "តើអាជីវកម្មរបស់អ្នកបានចុះបញ្ជី និងមានប៉ាតង់ឆ្នាំនេះទេ? បើមាន សូមផ្ញើលេខចុះបញ្ជី និងរូបថតវិញ្ញាបនបត្រ ដែលឃើញ QR កូដច្បាស់។",
+};
 // Ask about registration and payment before specifications, so neither side
 // prices an order the buyer cannot place.
 export function firstInquiry(
@@ -226,7 +230,7 @@ export function firstInquiry(
       "",
       "មុនពេលផ្ញើលក្ខណៈលម្អិត សូមជួយបញ្ជាក់៖",
       "1. តើអ្នកមានទំនិញទាំងនេះទេ?",
-      "2. តើអាជីវកម្មរបស់អ្នកបានចុះបញ្ជី និងមានប៉ាតង់ឆ្នាំនេះទេ? បើមាន សូមផ្ញើលេខចុះបញ្ជី និងរូបថតវិញ្ញាបនបត្រ ដែលឃើញ QR កូដច្បាស់។",
+      "2. " + askPapers.km,
       "3. តើអ្នកបានចុះបញ្ជីអាករលើតម្លៃបន្ថែម (VAT) ទេ?",
       "4. តើអ្នកអាចទទួលការទូទាត់ក្រោយពេលដឹកជញ្ជូនបានទេ? បើបាន ប៉ុន្មានថ្ងៃ?",
       "សូមអរគុណ!",
@@ -237,7 +241,7 @@ export function firstInquiry(
     "",
     "Before we send the details, could you confirm:",
     "1. Do you carry these items?",
-    "2. Is your business registered, with this year's patent tax certificate? If so, please send the registration number and photos of the certificates with the QR codes visible.",
+    "2. " + askPapers.en,
     "3. Are you registered for VAT?",
     "4. Can you accept payment after delivery, and within how many days?",
     "Thank you!",
@@ -248,6 +252,8 @@ export function draftInquiry(
   items: Research["items"],
   language: "en" | "km" = "en",
   brief?: Entry["brief"],
+  // Ask for the certificates too, so one message can bring a complete quote.
+  papers = false,
 ) {
   const km = language === "km";
   const logo = (name: string) =>
@@ -287,6 +293,7 @@ export function draftInquiry(
       lead.matches.map((m) => (km && m.checkKm ? m.checkKm : m.check)),
     ),
   ].filter(Boolean);
+  if (papers) checks.push(askPapers[language]);
   if (km)
     return [
       "សួស្តី " + lead.supplier + " សូមជួយផ្តល់សម្រង់តម្លៃសម្រាប់ទំនិញខាងក្រោម៖",

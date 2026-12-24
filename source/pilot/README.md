@@ -44,16 +44,28 @@ To check the live intake, run the "Verify and deploy" workflow by hand. It sends
 
 The service address appears in `source/export.cjs`, `pilot/index.html`, `.github/pages.test.mjs`, `scripts/smoke.mjs` and `operations/research_io.py`.
 
-## Supplier papers, offers and the buyer shortlist
+## How the desk works
 
-The Shortlist tab turns replies into the buyer's document. Papers and offers are entries in `pilot_updates`, like every other supplier event, so they need no migration. `lib/shortlist.ts` holds all the rules and has no storage or framework code.
+A request moves through three steps, and each supplier has one place.
+
+1. **Request.** The items and what the buyer still has to answer.
+2. **Suppliers.** One list, grouped by who has to act next. Open a supplier to write to them or add their reply.
+3. **Buyer.** Prices side by side, then the document to send.
+
+`deskSuppliers` in `lib/followup.ts` builds the list from research, suppliers the owner added (`Match` entries hold their items) and suppliers from earlier requests. `nextMessage` picks the draft: ask if they fit while the buyer's answers are missing, then ask for the price and papers together, then ask only for what is missing.
+
+"Add their reply" saves the words, files, prices and papers in one `POST /api/pilot`. The extra entries go in `also`, and all are saved or none. The desk no longer writes `Price record` or `For review` entries, but old ones stay valid and show in the history and in All suppliers.
+
+## Supplier papers, offers and the buyer document
+
+Papers and offers are entries in `pilot_updates`, like every other supplier event, so they need no migration. `lib/shortlist.ts` holds all the rules and has no storage or framework code.
 
 - A supplier counts toward the three only with business registration, a current patent tax certificate, a known VAT status and a written offer that covers quantity, VAT, delivery and payment. Any other supplier shows its gaps.
 - `Received` and `Checked` need a saved file for the same supplier, paper and year. `Checked` also records the date and method, and the buyer sees both.
-- The registration badge under Suppliers comes from research. "Correct registration" saves the owner's own finding as a `pilot_updates` entry, with how they know. It outranks research for the same supplier name in every request, and new research never changes it. It does not replace a certificate on the shortlist.
+- The registration badge comes from research. "Correct registration" saves the owner's own finding as a `pilot_updates` entry, with how they know. It outranks research for the same supplier name in every request, and new research never changes it. It does not replace a certificate on the shortlist.
 - Before marking a certificate Checked, scan its QR code. A certificate of incorporation must open on exactly `verify.gov.kh`; those issued before August 2024 may have no code. Check patent tax and VAT certificates in the tax department's GDT Check & Track app. Compare the name and number shown there with the paper, and record the method.
 - Last year's patent tax certificate counts until 31 March, the end of the renewal period, and is marked as due. Confirm this reading with a pilot buyer.
-- An offer belongs to one line of the item list. Correcting the list or logging the supplier as Declined removes it.
+- An offer belongs to one line of the item list. Correcting the list or saving that the supplier cannot supply removes it.
 - The buyer document shows written offers from registered suppliers, with their contact. It never includes notes, file names or source links. The browser prints it to PDF, which keeps Khmer text correct without a PDF library.
 
 Files are sent to `POST /api/pilot` as a form with the entry JSON in `update` and up to three `file` parts. The server checks their type, stores them privately and adds them to the entry. Research jobs cannot read them.
@@ -62,10 +74,10 @@ Files are sent to `POST /api/pilot` as a form with the entry JSON in `update` an
 
 `lib/followup.ts` holds these rules. They read the same `pilot_updates` entries, so they need no migration.
 
-- **Quote-ready check (Items).** A request is ready when every item has a quantity, a clear picture and a logo answer, and the delivery place, date, payment terms, invoice recipient and open questions are settled. The answers are one `Brief` entry; the newest wins. An answer about an item lasts while the item keeps its name, and the open questions reopen after new research. Until the request is ready, the quote request to suppliers is held behind "Ask for a price anyway". The first message about registration is never held.
-- **Supplier memory (Suppliers and catalog).** Reply counts come from logged messages and replies, across every request except those marked TEST ONLY. An unanswered message counts against a supplier after two days. Earlier suppliers appear on a new request when an item name or search term is the same.
+- **Quote-ready check (Request).** A request is ready when every item has a quantity, a clear picture and a logo answer, and the delivery place, date, payment terms, invoice recipient and open questions are settled. The answers are one `Brief` entry; the newest wins. An answer about an item lasts while the item keeps its name, and the open questions reopen after new research. Until the request is ready, the default draft only asks whether the supplier fits. "Ask for a price" stays available with a warning that names the missing answers.
+- **Supplier memory.** Reply counts come from logged messages and replies, across every request except those marked TEST ONLY. An unanswered message counts against a supplier after two days. Earlier suppliers appear on a new request when an item name or search term is the same.
 - **Saved papers** count on a new request only after the owner confirms it is the same business and that it agrees. This saves a `Reuse` entry. Two shops can share a name, so never make this automatic.
-- **Follow-up.** Lists who was asked, what is missing and whose turn it is. It drafts the reminder in Khmer or English, and an email asking the supplier to confirm its price. Nothing is sent automatically.
+- **Follow-up.** Shows who was asked, what is missing and whose turn it is. It drafts the reminder in Khmer or English, and a message asking the supplier to confirm a price given by phone. Nothing is sent automatically.
 - **Buyer email.** Lists written offers item by item under the same rule as the buyer document.
 
 ## Supplier voice messages
