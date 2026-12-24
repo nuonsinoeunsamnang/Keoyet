@@ -1,7 +1,7 @@
 // Build the files that ship: dist/server is the Worker, dist/client its pages.
 // Tests run this same output.
 import { execFileSync } from "node:child_process";
-import { cpSync, rmSync } from "node:fs";
+import { cpSync, rmSync, writeFileSync } from "node:fs";
 import { build } from "esbuild";
 
 rmSync("dist", { recursive: true, force: true });
@@ -35,7 +35,12 @@ for (const [from, to] of [
   ["static", ""],
   ["app/pilot/pilot.css", "pilot.css"],
   ["../app/globals.css", "globals.css"],
-  ["../../favicon.svg", "favicon.svg"],
-  ["../../fonts", "fonts"],
+  ["../../site/favicon.svg", "favicon.svg"],
+  ["../../site/fonts", "fonts"],
 ])
   cpSync(from, "dist/client/" + to, { recursive: true });
+// The commit this copy was built from. The release checks it once live.
+writeFileSync(
+  "dist/client/version.txt",
+  execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }),
+);

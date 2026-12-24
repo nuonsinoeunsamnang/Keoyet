@@ -1,56 +1,11 @@
 import { draftInquiry } from "../lib/research.ts";
 import { buyerDocument, shortlist } from "../lib/shortlist.ts";
-import { Miniflare, Response as MfResponse } from "miniflare";
-import { SignJWT, exportJWK, generateKeyPair } from "jose";
+import { generateKeyPair } from "jose";
 import fs from "node:fs";
 import assert from "node:assert/strict";
-const owner = "test@example.test";
-const team = "https://team.cloudflareaccess.test";
-const { publicKey, privateKey } = await generateKeyPair("RS256");
-const jwk = { ...(await exportJWK(publicKey)), kid: "1", alg: "RS256" };
-const signIn = async (email, claims = {}, key = privateKey) =>
-  "CF_Authorization=" +
-  (await new SignJWT({ email })
-    .setProtectedHeader({ alg: "RS256", kid: "1" })
-    .setIssuer(claims.issuer ?? team)
-    .setAudience(claims.audience ?? "desk")
-    .setExpirationTime(claims.expires ?? "5m")
-    .sign(key));
-const researchToken = "r".repeat(40);
-const mf = new Miniflare({
-  modules: [
-    "index.js",
-    ...fs
-      .readdirSync("dist/server", { recursive: true })
-      .filter((f) => f.endsWith(".js") && f !== "index.js"),
-  ].map((f) => ({ type: "ESModule", path: "dist/server/" + f })),
-  modulesRoot: "dist/server",
-  modulesRules: [{ type: "ESModule", include: ["**/*.js"], fallthrough: true }],
-  compatibilityDate: "2026-05-15",
-  compatibilityFlags: ["nodejs_compat"],
-  d1Databases: ["DB"],
-  r2Buckets: ["BUCKET"],
-  bindings: {
-    PILOT_OWNER_EMAIL: owner,
-    TEAM_DOMAIN: team,
-    ACCESS_AUD: "desk",
-    RESEARCH_TOKEN: researchToken,
-  },
-  outboundService: (req) =>
-    req.url === team + "/cdn-cgi/access/certs"
-      ? MfResponse.json({ keys: [jwk] })
-      : new MfResponse(null, { status: 502 }),
-});
+import { owner, researchToken, startWorker } from "./local.mjs";
+const { mf, db, signIn } = await startWorker();
 try {
-  const db = await mf.getD1Database("DB");
-  for (const f of fs
-    .readdirSync("drizzle")
-    .filter((f) => f.endsWith(".sql"))
-    .sort())
-    for (const sql of fs
-      .readFileSync("drizzle/" + f, "utf8")
-      .split("--> statement-breakpoint"))
-      await db.prepare(sql.trim()).run();
   const origin = "https://example.test",
     url = origin + "/api/pilot",
     headers = { cookie: await signIn(owner) };

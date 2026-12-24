@@ -12,5 +12,5 @@
     "skipLibCheck": true,
     "paths": { "@/*": ["./*"] }
   },
-  "include": ["app", "db", "lib/*.ts", "worker.ts", "cloudflare-env.d.ts"]
+  "include": ["app", "../app", "db", "lib/*.ts", "worker.ts", "cloudflare-env.d.ts"]
 }

@@ -1,7 +1,7 @@
 // Create anything missing in the Cloudflare account, then release. Safe to rerun.
 // Needs CLOUDFLARE_API_TOKEN and PILOT_OWNER_EMAIL. RESEARCH_TOKEN is optional.
 import { execFileSync } from "node:child_process";
-import { rmSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 
 const name = "keoyet";
 const { CLOUDFLARE_API_TOKEN: token, PILOT_OWNER_EMAIL: owner } = process.env;
@@ -158,4 +158,14 @@ const login = await probe("/pilot");
 const to = login?.headers.get("location") ?? "";
 if (api401 !== 401 || !to.startsWith("https://" + team + "/"))
   throw Error(`Sign-in check failed: API ${api401}, desk ${login?.status}.`);
-console.log("Released https://" + domain);
+// The new version can take a few seconds to reach every location.
+const built = readFileSync("dist/client/version.txt", "utf8").trim();
+for (let i = 0; ; i++) {
+  const live = await fetch("https://" + host + "/version.txt?" + i)
+    .then((res) => res.text())
+    .catch(() => "");
+  if (live.trim() === built) break;
+  if (i === 10) throw Error(`Live version is not ${built}.`);
+  await new Promise((done) => setTimeout(done, 3000));
+}
+console.log(`Released ${built} at https://${domain}`);

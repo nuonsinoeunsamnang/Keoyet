@@ -1,3 +1,0 @@
-title: Keoyet
-url: https://keoyet.com
-exclude: [vendor, Gemfile, Gemfile.lock, README.md, AGENTS.md, source]

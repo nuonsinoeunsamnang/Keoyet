@@ -1,6 +1,6 @@
 import { Check, Clock3 } from "lucide-react";
 import type { L } from "./site";
-import { offers, total, name } from "@/lib/comparison";
+import { offers, total, name } from "../lib/comparison";
 
 const usd = (n: number) => "$" + n.toLocaleString("en-US");
 

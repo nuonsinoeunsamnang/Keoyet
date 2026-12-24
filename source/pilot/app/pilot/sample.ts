@@ -52,7 +52,7 @@ export const sample: Inquiry = {
       },
       ...["Supplier E", "Supplier F"].map((supplier, n) => ({
         supplier,
-        telegram: "@practice_only",
+        telegram: "@practice_only_" + (n + 2),
         email: null,
         matches: [
           {

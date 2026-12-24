@@ -1,0 +1,40 @@
+{
+  "name": "keoyet",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "npm run -s build && cd source/pilot && node scripts/dev.mjs",
+    "check": "bash .github/check.sh",
+    "typecheck": "tsc -p source/pilot",
+    "build": "node source/build.mjs && cd source/pilot && node scripts/build.mjs",
+    "test": "node --test source/pages.test.mjs source/pilot/scripts/*.test.mjs",
+    "test:api": "cd source/pilot && node scripts/pilot-integration.mjs",
+    "test:browser": "cd source/pilot && node scripts/journey.mjs",
+    "deploy": "cd source/pilot && node scripts/deploy.mjs"
+  },
+  "dependencies": {
+    "@breezystack/lamejs": "1.2.7",
+    "drizzle-orm": "0.45.2",
+    "jose": "6.3.1",
+    "lucide-react": "1.31.0",
+    "onnxruntime-web": "1.22.0",
+    "phonemizer": "1.2.1",
+    "react": "19.2.6",
+    "react-dom": "19.2.6",
+    "zod": "3.25.76"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "4.20260702.1",
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "esbuild": "0.28.0",
+    "miniflare": "4.20260515.0",
+    "playwright-core": "1.63.0",
+    "typescript": "5.9.3",
+    "wrangler": "4.177.0"
+  }
+}
