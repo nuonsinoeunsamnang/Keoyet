@@ -62,7 +62,7 @@ export async function GET(req: Request) {
       })
       .from(updates)
       .where(
-        sql`json_extract(${updates.entry}, '$.stage') in ('Price record', 'Offer', 'Paper', 'Declined', 'Closed', 'Fit')`,
+        sql`json_extract(${updates.entry}, '$.stage') in ('Price record', 'Offer', 'Paper', 'Declined', 'Closed', 'Fit', 'Registration')`,
       )
       .orderBy(desc(updates.created))
       .limit(500),
@@ -84,7 +84,13 @@ export async function GET(req: Request) {
         offer: e.offer,
         paper: e.paper,
         closed: e.closed,
-        ...(e.stage === "Fit" && { reference, fit: e.fit, items: e.items }),
+        registration: e.registration,
+        ...(e.stage === "Fit" && {
+          reference,
+          fit: e.fit,
+          reason: e.reason,
+          items: e.items,
+        }),
       })),
     },
     { headers: { "Cache-Control": "no-store" } },

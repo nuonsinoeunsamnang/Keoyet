@@ -8,6 +8,8 @@ import {
   type Entry,
   type Inquiry,
   type Update,
+  misfit,
+  misfitReasons,
 } from "@/lib/pilot";
 import { validateFiles } from "@/lib/request";
 import { registrationBadge, summary } from "@/lib/research";
@@ -87,7 +89,13 @@ export default function SuppliersPanel({
   // On a phone the list and the supplier take turns.
   const [opened, open] = useState(false);
   const [adding, add] = useState(false);
-  const [message, notify] = useState("");
+  const [message, say] = useState("");
+  // The supplier just ruled out, while the owner can still add why.
+  const [ruled, ask] = useState<Draft>();
+  const notify = (text: string, about?: Draft) => {
+    say(text);
+    ask(about);
+  };
   const items = r.research?.items ?? [];
   const all = deskSuppliers(r, history, known);
   const shown = all.filter((s) => !line || s.lines.includes(line));
@@ -224,6 +232,35 @@ export default function SuppliersPanel({
           Back to list
         </button>
         <div role="status">{message}</div>
+        {ruled && (
+          <div
+            className="line"
+            role="group"
+            aria-label="Why it does not fit"
+            style={{ marginBottom: 24 }}
+          >
+            <span>Why not {ruled.supplier}? (optional)</span>
+            {misfitReasons.map((reason) => (
+              <button
+                key={reason}
+                type="button"
+                style={{ margin: 0 }}
+                onClick={async () => {
+                  // One tap, one entry.
+                  ask(undefined);
+                  try {
+                    await save([{ ...ruled, reason }]);
+                    say("Saved: " + ruled.supplier + ", " + reason + ".");
+                  } catch {
+                    say(unsaved);
+                  }
+                }}
+              >
+                {reason}
+              </button>
+            ))}
+          </div>
+        )}
         {adding ? (
           <AddSupplier
             request={r}
@@ -298,9 +335,10 @@ function Supplier({
   onSent: (how: Sent) => Promise<void>;
   // Taken off the list, so the next supplier opens.
   onOff: () => void;
-  notify: (message: string) => void;
+  notify: (message: string, ruled?: Draft) => void;
 }) {
   const off = isOff(s);
+  const reason = misfit(history, r.reference, s.key)?.reason;
   const waiting = s.state === "Waiting";
   const [view, show] = useState<"message" | "reply" | "">(
     waiting
@@ -345,25 +383,23 @@ function Supplier({
   }
   const names = s.lines.map((n) => items[n - 1].name);
   async function mark(as: "Closed" | "Fit", away: boolean) {
+    const draft: Draft = {
+      supplier: s.supplier,
+      stage: as,
+      ...(as === "Closed"
+        ? {
+            closed: away,
+            note: away ? "Marked closed." : "Marked open again.",
+          }
+        : {
+            fit: !away,
+            items: names,
+            note: away ? "Not a great fit." : "Put back on the list.",
+          }),
+    };
     lock(true);
     try {
-      await save([
-        {
-          supplier: s.supplier,
-          ...(as === "Closed"
-            ? {
-                stage: as,
-                closed: away,
-                note: away ? "Marked closed." : "Marked open again.",
-              }
-            : {
-                stage: as,
-                fit: !away,
-                items: names,
-                note: away ? "Not a great fit." : "Put back on the list.",
-              }),
-        },
-      ]);
+      await save([draft]);
       notify(
         !away
           ? s.supplier + " is back on your list."
@@ -371,6 +407,7 @@ function Supplier({
             ? s.supplier + " is off your lists. To undo, open it under Closed."
             : s.supplier +
               " is off this request. To undo, open it under Not a great fit.",
+        as === "Fit" && away ? draft : undefined,
       );
       if (away) onOff();
     } catch {
@@ -407,7 +444,8 @@ function Supplier({
           <span>
             {s.state === "Closed"
               ? "Closed, so it is off every list."
-              : "Not a great fit, so it is off this request."}
+              : "Not a great fit, so it is off this request." +
+                (reason ? " Why: " + reason + "." : "")}
           </span>
         )}
         {(off

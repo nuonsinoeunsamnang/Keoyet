@@ -85,6 +85,12 @@ const brief = z
       .max(100),
   })
   .strict();
+// Why the owner ruled a supplier out. Research reads these before it suggests one.
+export const misfitReasons = [
+  "Wrong product",
+  "Too expensive",
+  "Too small",
+] as const;
 // Records kept beside the conversation. None of them is a supplier's reply status.
 const records = [
   "Outreach",
@@ -140,6 +146,7 @@ export const entry = z
     closed: z.boolean().optional(),
     // Whether this supplier suits the request. "items" says for what.
     fit: z.boolean().optional(),
+    reason: z.enum(misfitReasons).optional(),
     // The owner's list of what this supplier could sell, by item name.
     items: z.array(z.string().trim().min(1).max(180)).max(100).optional(),
     note: z.string().trim().min(1).max(3000),
@@ -201,6 +208,7 @@ export const entry = z
   .refine((e) => (e.stage === "Brief") === !!e.brief)
   .refine((e) => ["Match", "Fit"].includes(e.stage) === !!e.items)
   .refine((e) => (e.stage === "Fit") === (e.fit !== undefined))
+  .refine((e) => !e.reason || e.fit === false)
   .refine((e) => (e.stage === "Closed") === (e.closed !== undefined))
   .refine(
     (e) =>
@@ -284,17 +292,15 @@ function latest(updates: Update[], stage: Entry["stage"], supplier: string) {
 // Whether the owner says this business stopped trading, in any request.
 export const closure = (updates: Update[], supplier: string) =>
   !!latest(updates, "Closed", supplier)?.closed;
-// Whether the owner ruled it out for this request only.
-export const misfit = (
-  updates: Update[],
-  reference: string,
-  supplier: string,
-) =>
-  latest(
+// The owner's word that it does not suit this request, if so.
+export function misfit(updates: Update[], reference: string, supplier: string) {
+  const last = latest(
     updates.filter((u) => u.reference === reference),
     "Fit",
     supplier,
-  )?.fit === false;
+  );
+  return last?.fit === false ? last : undefined;
+}
 export function current(updates: Update[]) {
   const seen = new Set<string>();
   return updates.filter(({ entry: e }) => {

@@ -134,7 +134,10 @@ try {
   await desk.getByText("Supplier F is off this request.").waitFor();
   await desk.getByRole("heading", { name: "Not a great fit · 1" }).waitFor();
   await shot(desk, "5-next");
+  await desk.getByRole("button", { name: "Wrong product" }).click();
+  await desk.getByText("Saved: Supplier F, Wrong product.").waitFor();
   await shut.click();
+  await desk.getByText("Why: Wrong product.").waitFor();
   await shot(desk, "5-poor-fit");
   await desk.getByRole("button", { name: "Put back" }).click();
   await desk.getByText("Supplier F is back on your list.").waitFor();
