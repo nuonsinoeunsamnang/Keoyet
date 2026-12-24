@@ -170,12 +170,12 @@ def register(client, data):
             "marjor_share_nationality": "", "status": "", "business_objective": "",
             "main_business_activity": "", "date_type": "registered_date",
             "start_date": "", "date_operator": "EQ", "end_date": "", "province": "",
-            "page": 1, "limit": 12})
+            "page": 1, "limit": 30})
         totals[name] = result["pagination"]["total"]
         for company in result["companies"]:
             found[company["_id"]] = company
     companies = []
-    for key in list(found)[:12]:
+    for key in list(found)[:30]:
         c = read(key)
         contact = c.get("contact") or {}
         held = phones(" / ".join(str(contact.get(k) or "")
@@ -187,7 +187,7 @@ def register(client, data):
             "status": c["status"], "registered": (c.get("reg_date") or "")[:10],
             "address": [a.get("house_number"), a.get("street_number"),
                         *((a.get(k) or {}).get("name_en")
-                          for k in ("village", "district", "province"))],
+                          for k in ("village", "commune", "district", "province"))],
             "url": "https://businessregistration.moc.gov.kh/en/view-instance/" + key,
             "same": [k for k, hit in (("phone", held & shop_phones),
                                       ("email", {email, email.split("@")[-1]} & (shop_emails - {""}))) if hit]})
