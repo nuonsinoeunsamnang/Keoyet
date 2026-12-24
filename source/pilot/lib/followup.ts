@@ -1,0 +1,575 @@
+import {
+  correctionFor,
+  supplierKey,
+  type Entry,
+  type Inquiry,
+  type Update,
+} from "./pilot.ts";
+import {
+  money,
+  newest,
+  paperGaps,
+  paperHistory,
+  papers,
+  shortlist,
+  today,
+  type Gap,
+  type Text,
+} from "./shortlist.ts";
+import type { Research } from "./research.ts";
+
+type Language = "en" | "km";
+type Brief = NonNullable<Entry["brief"]>;
+export const followUpDays = 2;
+const day = 86400000;
+const greeting = (name: string, lang: Language) =>
+  (lang === "km" ? "សួស្តី " : "Hi ") + name + (lang === "km" ? "!" : ",");
+
+// 1. Is the request ready to price?
+
+export const latestBrief = (r: Inquiry, updates: Update[]) =>
+  newest(updates).find((u) => u.reference === r.reference && u.entry.brief);
+
+// The buyer's own answers until the owner saves a brief, then the brief alone.
+// Answers about an item last only while the item keeps its name.
+export function readiness(r: Inquiry, updates: Update[]) {
+  const saved = latestBrief(r, updates);
+  const items = r.research?.items ?? [];
+  const old = saved?.entry.brief;
+  const fresh =
+    !!saved &&
+    (!r.checkedAt || Date.parse(saved.created) >= Date.parse(r.checkedAt));
+  const brief: Brief = {
+    delivery: old?.delivery ?? r.delivery ?? "",
+    neededBy: old?.neededBy ?? r.neededBy ?? "",
+    payment: old?.payment ?? "",
+    invoice: old?.invoice ?? "",
+    clarified: !!old?.clarified && fresh,
+    items: items.map(
+      (item, n) =>
+        old?.items.find((x) => x.item === item.name) ?? {
+          item: item.name,
+          picture: r.research?.photos?.some((p) => p.line === n + 1)
+            ? "Clear"
+            : "Needed",
+          artwork: "Unknown",
+        },
+    ),
+  };
+  const gaps: { en: string; ask: Text; lines?: number[] }[] = [];
+  const perItem = (
+    missing: (n: number) => boolean,
+    en: string,
+    askEn: string,
+    askKm: string,
+  ) => {
+    const lines = items.flatMap((_, n) => (missing(n) ? [n + 1] : []));
+    if (!lines.length) return;
+    const names = (km: boolean) =>
+      lines
+        .map((n) => (km && items[n - 1].khmer?.name) || items[n - 1].name)
+        .join(", ");
+    gaps.push({
+      en: en + ": " + names(false),
+      lines,
+      ask: { en: askEn + names(false), km: askKm + names(true) },
+    });
+  };
+  perItem(
+    (n) => items[n].quantity === null,
+    "Quantity",
+    "How many do you need of: ",
+    "តើអ្នកត្រូវការចំនួនប៉ុន្មាន៖ ",
+  );
+  perItem(
+    (n) => brief.items[n].picture === "Needed",
+    "Clear picture",
+    "Please send a clear picture, or a link to a similar product, for: ",
+    "សូមផ្ញើរូបភាពច្បាស់ ឬតំណទៅទំនិញស្រដៀងគ្នា សម្រាប់៖ ",
+  );
+  perItem(
+    (n) => brief.items[n].artwork === "Unknown",
+    "Logo or printing",
+    "Do any of these need your logo or printing? If so, please send the artwork: ",
+    "តើទំនិញណាខ្លះត្រូវបោះពុម្ពឡូហ្គោ? បើមាន សូមផ្ញើឯកសាររចនា៖ ",
+  );
+  perItem(
+    (n) => brief.items[n].artwork === "Needed",
+    "Artwork file",
+    "Please send the logo artwork, and confirm suppliers may see it, for: ",
+    "សូមផ្ញើឯកសាររចនាឡូហ្គោ ហើយបញ្ជាក់ថាអ្នកផ្គត់ផ្គង់អាចមើលបាន សម្រាប់៖ ",
+  );
+  const field = (value: string, en: string, askEn: string, askKm: string) => {
+    if (!value) gaps.push({ en, ask: { en: askEn, km: askKm } });
+  };
+  field(
+    brief.delivery,
+    "Delivery place",
+    "Where should the goods be delivered?",
+    "តើត្រូវដឹកជញ្ជូនទៅកន្លែងណា?",
+  );
+  field(
+    brief.neededBy,
+    "Date needed",
+    "By what date do you need them?",
+    "តើអ្នកត្រូវការទំនិញត្រឹមថ្ងៃណា?",
+  );
+  field(
+    brief.payment,
+    "Payment terms",
+    "What are your payment terms? Can you pay a deposit?",
+    "តើលក្ខខណ្ឌទូទាត់របស់អ្នកយ៉ាងដូចម្តេច? តើអាចបង់ប្រាក់កក់បានទេ?",
+  );
+  field(
+    brief.invoice,
+    "Who gets the invoice",
+    "Will the supplier invoice your organization directly?",
+    "តើអ្នកផ្គត់ផ្គង់ត្រូវចេញវិក្កយបត្រជូនអង្គការរបស់អ្នកដោយផ្ទាល់ឬទេ?",
+  );
+  const open = r.research?.questions ?? [];
+  if (open.length && !brief.clarified) {
+    const text = open.join("\n   ");
+    gaps.push({
+      en: open.length + " open questions",
+      ask: { en: text, km: text },
+    });
+  }
+  return { brief, saved: !!saved, gaps, ready: !!items.length && !gaps.length };
+}
+
+export function buyerQuestions(r: Inquiry, updates: Update[], lang: Language) {
+  const { gaps } = readiness(r, updates);
+  if (!gaps.length) return "";
+  const km = lang === "km";
+  return [
+    greeting(r.name, lang),
+    km
+      ? "ដើម្បីឱ្យអ្នកផ្គត់ផ្គង់អាចផ្តល់តម្លៃបានត្រឹមត្រូវ សូមជួយបញ្ជាក់៖"
+      : "So suppliers can give you a full price the first time, please confirm:",
+    gaps.map((g, n) => n + 1 + ". " + g.ask[lang]).join("\n"),
+    km ? "សូមអរគុណ!\nKeoyet" : "Thank you!\nKeoyet",
+  ].join("\n\n");
+}
+
+// 2. What do we remember about a supplier?
+
+const replyStages = [
+  "Needs details",
+  "Payment conflict",
+  "For review",
+  "Declined",
+  "Offer",
+];
+const isReply = (e: Entry) =>
+  replyStages.includes(e.stage) ||
+  (e.stage === "Paper" && ["Received", "Checked"].includes(e.paper!.status));
+const isAsk = (e: Entry) =>
+  e.stage === "Outreach" || e.stage === "Waiting for reply";
+
+// One supplier's conversation in one request.
+function conversation(logs: Update[]) {
+  const times = (test: (e: Entry) => boolean) =>
+    logs.filter((u) => test(u.entry)).map((u) => Date.parse(u.created));
+  const asks = times(isAsk),
+    replies = times(isReply);
+  const first = asks.length ? Math.min(...asks) : null;
+  const answer = replies.filter((t) => first !== null && t >= first);
+  return {
+    lastAsk: asks.length ? Math.max(...asks) : null,
+    lastReply: replies.length ? Math.max(...replies) : null,
+    days:
+      first !== null && answer.length
+        ? (Math.min(...answer) - first) / day
+        : null,
+  };
+}
+
+export type Known = {
+  supplier: string;
+  asked: number;
+  replied: number;
+  // Median days to the first reply, when both dates were logged.
+  days: number | null;
+  contact: { email: string | null; telegram: string | null };
+  items: { reference: string; keys: string[] }[];
+  terms: string;
+  papers: number;
+};
+
+const itemKeys = (i: Research["items"][number]) =>
+  [i.name, i.khmer?.name ?? "", ...i.terms].map(supplierKey).filter(Boolean);
+
+export function supplierMemory(
+  inbox: Inquiry[],
+  history: Update[],
+  now = Date.now(),
+) {
+  const known = new Map<string, Known & { waits: number[] }>();
+  const sorted = newest(history);
+  for (const r of inbox) {
+    if (/^test only\b/im.test(r.description.trim())) continue;
+    const groups = new Map<string, Update[]>();
+    const names = new Map<string, string>();
+    for (const l of r.research?.leads ?? []) {
+      groups.set(supplierKey(l.supplier), []);
+      names.set(supplierKey(l.supplier), l.supplier);
+    }
+    for (const u of sorted) {
+      if (
+        u.reference !== r.reference ||
+        ["Shared", "Brief"].includes(u.entry.stage)
+      )
+        continue;
+      const key = supplierKey(u.entry.supplier);
+      groups.set(key, [...(groups.get(key) ?? []), u]);
+      if (!names.has(key)) names.set(key, u.entry.supplier);
+    }
+    for (const [key, logs] of groups) {
+      const k = known.get(key) ?? {
+        supplier: names.get(key)!,
+        asked: 0,
+        replied: 0,
+        days: null,
+        contact: { email: null, telegram: null },
+        items: [],
+        terms: "",
+        papers: 0,
+        waits: [],
+      };
+      known.set(key, k);
+      const talk = conversation(logs);
+      // An unanswered message counts only once a reply is overdue.
+      if (talk.lastReply !== null) {
+        k.asked++;
+        k.replied++;
+      } else if (
+        talk.lastAsk !== null &&
+        now - talk.lastAsk >= followUpDays * day
+      )
+        k.asked++;
+      if (talk.days !== null) k.waits.push(talk.days);
+      const lead = r.research?.leads.find(
+        (l) => supplierKey(l.supplier) === key,
+      );
+      const contact = logs.find((u) => u.entry.contact)?.entry.contact ?? lead;
+      if (
+        contact &&
+        !k.contact.email &&
+        !k.contact.telegram &&
+        (contact.email || contact.telegram)
+      )
+        k.contact = { email: contact.email, telegram: contact.telegram };
+      const lines = new Set(lead?.matches.map((m) => m.line));
+      for (const u of logs) {
+        const o = u.entry.offer;
+        if (!o) continue;
+        k.terms ||= [o.delivery, o.payment].filter(Boolean).join(" · ");
+        const item = r.research?.items[o.line - 1];
+        if (item?.name === o.item) lines.add(o.line);
+        else
+          k.items.push({
+            reference: r.reference,
+            keys: [supplierKey(o.item)],
+          });
+      }
+      for (const n of lines) {
+        const item = r.research?.items[n - 1];
+        if (item)
+          k.items.push({ reference: r.reference, keys: itemKeys(item) });
+      }
+    }
+  }
+  for (const [key, k] of known) {
+    const waits = k.waits.sort((a, b) => a - b);
+    const mid = Math.floor(waits.length / 2);
+    if (waits.length)
+      k.days =
+        waits.length % 2 ? waits[mid] : (waits[mid - 1] + waits[mid]) / 2;
+    k.papers = papers(sorted, key).filter((p) => p.files.length).length;
+  }
+  return known as Map<string, Known>;
+}
+
+export function memoryText(k?: Known) {
+  if (!k) return "";
+  const days =
+    k.days === null
+      ? ""
+      : k.days < 1
+        ? "usually within a day"
+        : "usually in " +
+          Math.round(k.days) +
+          (Math.round(k.days) === 1 ? " day" : " days");
+  return [
+    k.asked
+      ? "Replied to " +
+        k.replied +
+        " of " +
+        k.asked +
+        (k.asked === 1 ? " request" : " requests")
+      : "No reply history yet",
+    days,
+    k.papers && k.papers + (k.papers === 1 ? " paper" : " papers") + " on file",
+    k.terms && "Last terms: " + k.terms,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+// Suppliers from earlier requests for the same goods, best repliers first.
+// They come back as leads so the usual message drafts work for them.
+export function savedLeads(
+  r: Inquiry,
+  known: Map<string, Known>,
+  updates: Update[],
+) {
+  const here = new Set(
+    r.research?.leads.map((l) => supplierKey(l.supplier)) ?? [],
+  );
+  const wanted = r.research?.items.map(itemKeys) ?? [];
+  return [...known]
+    .flatMap(([key, k]) => {
+      if (here.has(key)) return [];
+      const past = k.items.filter((i) => i.reference !== r.reference);
+      const lines = wanted.flatMap((keys, n) =>
+        past.some((i) => i.keys.some((x) => keys.includes(x))) ? [n + 1] : [],
+      );
+      if (!lines.length) return [];
+      const lead: Research["leads"][number] = {
+        supplier: k.supplier,
+        ...k.contact,
+        ...newest(updates).find(
+          (u) =>
+            u.reference === r.reference &&
+            u.entry.contact &&
+            supplierKey(u.entry.supplier) === key,
+        )?.entry.contact,
+        matches: lines.map((line) => ({
+          line,
+          url: "",
+          listing: "",
+          check: "",
+        })),
+      };
+      return [{ lead, known: k, registered: correctionFor(updates, key) }];
+    })
+    .sort(
+      (a, b) =>
+        b.known.replied - a.known.replied ||
+        a.known.asked - b.known.asked ||
+        b.known.papers - a.known.papers,
+    );
+}
+
+// 3. Who owes us an answer, and what is missing?
+
+export const followUpStates = [
+  "Follow up now",
+  "Your turn",
+  "Waiting",
+  "Complete",
+  "Declined",
+] as const;
+
+export function followUps(r: Inquiry, updates: Update[], now = Date.now()) {
+  const mine = newest(updates.filter((u) => u.reference === r.reference));
+  const lines = shortlist(r, updates, now);
+  const groups = new Map<string, Update[]>();
+  for (const u of mine) {
+    if (["Shared", "Brief"].includes(u.entry.stage)) continue;
+    const key = supplierKey(u.entry.supplier);
+    groups.set(key, [...(groups.get(key) ?? []), u]);
+  }
+  return [...groups]
+    .flatMap(([key, logs]) => {
+      const talk = conversation(logs);
+      if (talk.lastAsk === null && talk.lastReply === null) return [];
+      const supplier = logs[0].entry.supplier;
+      const offers = lines.flatMap(({ item, rows }) =>
+        rows
+          .filter((x) => supplierKey(x.supplier) === key)
+          .map((x) => ({ ...x, item })),
+      );
+      const lead = r.research?.leads.find(
+        (l) => supplierKey(l.supplier) === key,
+      );
+      const wanted = [...new Set(lead?.matches.map((m) => m.line))].map(
+        (n) => lines[n - 1].item,
+      );
+      const names = (km: boolean) =>
+        wanted.map((i) => (km && i.khmer?.name) || i.name).join(", ");
+      const all: Gap[] = offers.length
+        ? offers.flatMap((o) => o.gaps)
+        : [
+            {
+              en: "Price",
+              km: "តម្លៃ",
+              ask: {
+                en:
+                  "Your unit price for the full quantity" +
+                  (wanted.length ? ": " + names(false) : ""),
+                km:
+                  "តម្លៃក្នុងមួយឯកតាសម្រាប់ចំនួនសរុប" +
+                  (wanted.length ? "៖ " + names(true) : ""),
+              },
+            },
+            ...paperGaps(
+              paperHistory(r.reference, updates, supplier),
+              supplier,
+              today(now),
+            ),
+          ];
+      const missing = [...new Map(all.map((g) => [g.en, g])).values()];
+      const latest = logs.find((u) => isAsk(u.entry) || isReply(u.entry))!;
+      const answered =
+        talk.lastReply !== null && talk.lastReply >= (talk.lastAsk ?? 0);
+      const state: (typeof followUpStates)[number] =
+        latest.entry.stage === "Declined"
+          ? "Declined"
+          : !missing.length
+            ? "Complete"
+            : answered
+              ? "Your turn"
+              : now - talk.lastAsk! >= followUpDays * day
+                ? "Follow up now"
+                : "Waiting";
+      return [
+        {
+          supplier,
+          state,
+          missing,
+          offers,
+          since: answered ? talk.lastReply! : talk.lastAsk!,
+          answered,
+          contact: {
+            email: null,
+            telegram: null,
+            ...(logs.find((u) => u.entry.contact)?.entry.contact ?? lead),
+          },
+        },
+      ];
+    })
+    .sort(
+      (a, b) =>
+        followUpStates.indexOf(a.state) - followUpStates.indexOf(b.state) ||
+        a.since - b.since,
+    );
+}
+export type FollowUp = ReturnType<typeof followUps>[number];
+
+export function followUpMessage(f: FollowUp, lang: Language) {
+  const km = lang === "km";
+  const asks = f.missing.flatMap((g) => (g.ask ? [g.ask[lang]] : []));
+  if (!asks.length) return "";
+  return [
+    greeting(f.supplier, lang),
+    f.answered
+      ? km
+        ? "សូមអរគុណសម្រាប់ចម្លើយរបស់អ្នក។ យើងនៅត្រូវការព័ត៌មានខាងក្រោម៖"
+        : "Thank you for your reply. We still need:"
+      : km
+        ? "យើងសូមសួរបន្តអំពីសំណើសុំតម្លៃដែលបានផ្ញើមុននេះ។ សូមជួយផ្ញើ៖"
+        : "We are following up on our price request. Could you send:",
+    asks.map((a, n) => n + 1 + ". " + a).join("\n"),
+    km
+      ? "បើអ្នកមិនអាចផ្គត់ផ្គង់បាន សូមប្រាប់យើងផង។ សូមអរគុណ!"
+      : "If you cannot supply this, please let us know. Thank you!",
+  ].join("\n\n");
+}
+
+const vatText: Record<NonNullable<Entry["offer"]>["vat"], Text> = {
+  Included: { en: "VAT included", km: "រួមបញ្ចូល VAT" },
+  "Not included": { en: "VAT not included", km: "មិនរួមបញ្ចូល VAT" },
+  "Not charged": { en: "No VAT charged", km: "មិនគិត VAT" },
+  Unknown: { en: "VAT not confirmed", km: "មិនទាន់បញ្ជាក់អំពី VAT" },
+};
+const offerText = (f: FollowUp["offers"][number], lang: Language) => {
+  const { offer: o, item } = f;
+  const km = lang === "km" ? item.khmer : undefined;
+  return [
+    o.quantity +
+      " " +
+      (km?.unit ?? o.unit) +
+      " × " +
+      money(o.unitPrice, o.currency) +
+      " = " +
+      money(o.unitPrice * o.quantity, o.currency),
+    vatText[o.vat][lang],
+    o.delivery,
+    o.payment,
+    o.validUntil &&
+      (lang === "km" ? "មានសុពលភាពដល់ " : "Valid until ") + o.validUntil,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+};
+const itemName = (i: Research["items"][number], lang: Language) =>
+  (lang === "km" && i.khmer?.name) || i.name;
+
+// Turns a chat agreement into an email the supplier can answer with one word.
+export function confirmation(f: FollowUp, lang: Language) {
+  if (!f.offers.length) return "";
+  const km = lang === "km";
+  return [
+    greeting(f.supplier, lang),
+    km
+      ? "នេះជាសេចក្តីសង្ខេបនៃតម្លៃដែលអ្នកបានផ្តល់ជូនយើង៖"
+      : "This is our record of the prices you gave us:",
+    f.offers
+      .map((o) => "• " + itemName(o.item, lang) + "\n  " + offerText(o, lang))
+      .join("\n"),
+    km
+      ? "បើត្រឹមត្រូវ សូមឆ្លើយតបអ៊ីមែលនេះថា «បញ្ជាក់»។ បើមានអ្វីខុស សូមកែតម្រូវ។ នេះមិនមែនជាការបញ្ជាទិញទេ។ សូមអរគុណ!"
+      : "If this is correct, please reply “Confirmed” to this email. If anything is wrong, please correct it. This is not an order. Thank you!",
+  ].join("\n\n");
+}
+
+// The buyer's email record. Same rule as the buyer document: written offers
+// from registered suppliers only, and never private notes.
+export function buyerRecord(
+  r: Inquiry,
+  updates: Update[],
+  lang: Language,
+  now = Date.now(),
+) {
+  const km = lang === "km";
+  const sections = shortlist(r, updates, now).flatMap(({ item, rows }, n) => {
+    const shown = rows.filter((x) => x.share);
+    if (!shown.length) return [];
+    return [
+      [
+        n + 1 + ". " + itemName(item, lang),
+        ...shown.map(
+          (x) =>
+            "• " +
+            x.supplier +
+            ": " +
+            offerText({ ...x, item }, lang) +
+            (km ? " · កត់ត្រា " : " · Recorded ") +
+            x.on +
+            (x.gaps.length
+              ? (km ? " · នៅខ្វះ៖ " : " · Still open: ") +
+                x.gaps.map((g) => g[lang]).join(", ")
+              : ""),
+        ),
+      ].join("\n"),
+    ];
+  });
+  if (!sections.length) return "";
+  return [
+    r.reference === "EXAMPLE" ? "SAMPLE ONLY · Fictional quotes" : "",
+    greeting(r.name, lang),
+    (km
+      ? "នេះជាកំណត់ត្រាតម្លៃជាលាយលក្ខណ៍អក្សរពីអ្នកផ្គត់ផ្គង់ សម្រាប់សំណើ "
+      : "Here is the record of suppliers' written offers for ") +
+      r.reference +
+      (km ? "៖" : ":"),
+    ...sections,
+    km
+      ? "សូមបញ្ជាក់លក្ខខណ្ឌជាមួយអ្នកផ្គត់ផ្គង់មុនពេលបញ្ជាទិញ។ មិនទាន់មានការបញ្ជាទិញទេ។"
+      : "Please confirm terms with the supplier before ordering. No order has been placed.",
+    "Keoyet",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}

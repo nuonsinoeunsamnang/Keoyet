@@ -11,6 +11,7 @@ import { Registration, type SaveRegistration } from "./registration";
 import type { Language } from "@/lib/outreach";
 import {
   correctionFor,
+  supplierKey,
   type Inquiry,
   type Entry,
   type Update,
@@ -24,6 +25,13 @@ import {
 } from "@/lib/research";
 
 import type { Research } from "@/lib/research";
+import {
+  latestBrief,
+  memoryText,
+  readiness,
+  savedLeads,
+  type Known,
+} from "@/lib/followup";
 
 function Pictures({ data, lines }: { data: Research; lines: number[] }) {
   const photos = data.photos?.filter((p) => lines.includes(p.line));
@@ -58,6 +66,8 @@ function Draft({
   voiceReady,
   onSent,
   latest,
+  brief,
+  gaps,
 }: {
   lead: Research["leads"][number];
   data: Research;
@@ -65,6 +75,9 @@ function Draft({
   voiceReady: boolean;
   onSent: (supplier: string, sent: NonNullable<Entry["sent"]>) => Promise<void>;
   latest?: Update;
+  brief?: Entry["brief"];
+  // What the buyer still has to answer about this supplier's items.
+  gaps: string[];
 }) {
   const [lang, choose] = useState<Language>("km");
   // Start with registration. Move to the full quote request once contacted.
@@ -75,17 +88,19 @@ function Draft({
       en: firstInquiry(lead, data.items, "en"),
     },
     quote: {
-      km: draftInquiry(lead, data.items, "km"),
-      en: draftInquiry(lead, data.items, "en"),
+      km: draftInquiry(lead, data.items, "km", brief),
+      en: draftInquiry(lead, data.items, "en", brief),
     },
   }));
   const step = first ? "first" : "quote";
   const [message, notify] = useState("");
   const [voice, toggle] = useState(false);
+  const [anyway, proceed] = useState(false);
   const [opened, setOpened] = useState<NonNullable<Entry["sent"]>>();
   const [busy, lock] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
   const text = drafts[step][lang];
+  const held = !first && gaps.length > 0 && !anyway;
   const km = lang === "km";
   async function copy() {
     try {
@@ -95,9 +110,7 @@ function Draft({
       field.current?.focus();
       field.current?.select();
       notify(
-        km
-          ? "សូមចម្លងអត្ថបទដែលបានជ្រើសរើស។"
-          : "Copy the selected text manually.",
+        km ? "សូមចម្លងអត្ថបទដែលបានជ្រើសរើស។" : "Copy the selected text manually.",
       );
     }
   }
@@ -147,63 +160,77 @@ function Draft({
           ))}
         </div>
       </div>
-      <details>
-        <summary>
-          {km ? "ពិនិត្យ និងកែសម្រួល · Review draft" : "Review and edit draft"}
-        </summary>
-        <textarea
-          rows={8}
-          lang={lang}
-          ref={field}
-          aria-label={"Draft for " + lead.supplier}
-          value={text}
-          onChange={(e) => {
-            edit({
-              ...drafts,
-              [step]: { ...drafts[step], [lang]: e.target.value },
-            });
-            notify("");
-          }}
-        />
-        <Pictures data={data} lines={lead.matches.map((m) => m.line)} />
-      </details>
-      <div className="line" style={{ marginTop: 12 }}>
-        <ContactButtons
-          key={step + lang}
-          contact={lead}
-          lang={lang}
-          text={text}
-          demo={demo}
-          onOpen={(channel) => {
-            setOpened({ channel, language: lang });
-            notify("");
-          }}
-        />
-        <button
-          className="channel"
-          aria-expanded={voice}
-          onClick={() => toggle(!voice)}
-        >
-          <Volume2 size={17} />
-          Voice
-        </button>
-        <button onClick={copy} disabled={!text.trim()}>
-          {km ? "ចម្លងសារ" : "Copy draft"}
-        </button>
-      </div>
-      <small>
-        {!lead.email && !lead.telegram && "No direct contact listed. "}
-        Review the draft in your app and attach photos manually. Nothing sends
-        automatically.
-      </small>
-      {voice && (
-        <VoiceNote
-          text={text}
-          lang={lang}
-          ready={voiceReady}
-          onExport={() => setOpened({ channel: "Voice", language: lang })}
-        />
+      {held && (
+        <div className="ask">
+          <b>Not ready to quote</b>
+          <p>
+            Suppliers will come back with questions about: {gaps.join(" · ")}.
+            Ask the buyer first, under Items.
+          </p>
+          <button type="button" onClick={() => proceed(true)}>
+            Ask for a price anyway
+          </button>
+        </div>
       )}
+      <div hidden={held}>
+        <details>
+          <summary>
+            {km ? "ពិនិត្យ និងកែសម្រួល · Review draft" : "Review and edit draft"}
+          </summary>
+          <textarea
+            rows={8}
+            lang={lang}
+            ref={field}
+            aria-label={"Draft for " + lead.supplier}
+            value={text}
+            onChange={(e) => {
+              edit({
+                ...drafts,
+                [step]: { ...drafts[step], [lang]: e.target.value },
+              });
+              notify("");
+            }}
+          />
+          <Pictures data={data} lines={lead.matches.map((m) => m.line)} />
+        </details>
+        <div className="line" style={{ marginTop: 12 }}>
+          <ContactButtons
+            key={step + lang}
+            contact={lead}
+            lang={lang}
+            text={text}
+            demo={demo}
+            onOpen={(channel) => {
+              setOpened({ channel, language: lang });
+              notify("");
+            }}
+          />
+          <button
+            className="channel"
+            aria-expanded={voice}
+            onClick={() => toggle(!voice)}
+          >
+            <Volume2 size={17} />
+            Voice
+          </button>
+          <button onClick={copy} disabled={!text.trim()}>
+            {km ? "ចម្លងសារ" : "Copy draft"}
+          </button>
+        </div>
+        <small>
+          {!lead.email && !lead.telegram && "No direct contact listed. "}
+          Review the draft in your app and attach photos manually. Nothing sends
+          automatically.
+        </small>
+        {voice && (
+          <VoiceNote
+            text={text}
+            lang={lang}
+            ready={voiceReady}
+            onExport={() => setOpened({ channel: "Voice", language: lang })}
+          />
+        )}
+      </div>
       {opened && (
         <div className="line" style={{ marginTop: 12 }}>
           <button className="action" disabled={busy} onClick={confirm}>
@@ -238,6 +265,7 @@ export default function ResearchPanel({
   onRegistration,
   history,
   everything,
+  known,
   voiceReady,
   editing,
 }: {
@@ -249,6 +277,7 @@ export default function ResearchPanel({
   onRegistration: SaveRegistration;
   history: Update[];
   everything: Update[];
+  known: Map<string, Known>;
   voiceReady: boolean;
   editing: boolean;
 }) {
@@ -271,6 +300,30 @@ export default function ResearchPanel({
     );
   const { items, leads, questions } = data;
   const shown = rankedLeads(leads, line);
+  const missing = readiness(r, history).gaps;
+  const latest = latestBrief(r, history);
+  const saved = savedLeads(r, known, everything).filter(
+    ({ lead }) => !line || lead.matches.some((m) => m.line === line),
+  );
+  const draft = (l: Research["leads"][number]) => (
+    <Draft
+      data={data}
+      lead={l}
+      key={r.reference + r.checkedAt + latest?.id}
+      demo={r.reference === "EXAMPLE"}
+      voiceReady={voiceReady}
+      onSent={onSent}
+      brief={latest?.entry.brief}
+      gaps={missing
+        .filter(
+          (g) => !g.lines || l.matches.some((m) => g.lines!.includes(m.line)),
+        )
+        .map((g) => g.en)}
+      latest={history.find(
+        (h) => h.entry.sent && h.entry.supplier === l.supplier,
+      )}
+    />
+  );
   async function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
@@ -444,6 +497,43 @@ export default function ResearchPanel({
           <p>Updated research queued.</p>
         ) : (
           <>
+            {saved.length > 0 && (
+              <>
+                <h3>Suppliers you already know · {saved.length}</h3>
+                {saved.map(({ lead: l, known: k, registered }) => (
+                  <article key={l.supplier}>
+                    <div className="line">
+                      <b>{l.supplier}</b>
+                      {registered && (
+                        <em
+                          className={
+                            "registration " +
+                            registered.entry.registration!.status
+                          }
+                        >
+                          {
+                            registrationBadge[
+                              registered.entry.registration!.status
+                            ]
+                          }
+                        </em>
+                      )}
+                    </div>
+                    <p>{memoryText(k)}</p>
+                    <small>
+                      Seen before for:{" "}
+                      {l.matches.map((m) => items[m.line - 1].name).join(", ")}
+                    </small>
+                    {draft(l)}
+                    {!editing && (
+                      <button onClick={() => onLog(l.supplier)}>
+                        Log reply
+                      </button>
+                    )}
+                  </article>
+                ))}
+              </>
+            )}
             <div className="bar">
               <h3>Supplier leads · {shown.length}</h3>
               {items.length > 1 && (
@@ -497,6 +587,9 @@ export default function ResearchPanel({
                       save={onContact}
                     />
                   </div>
+                  <small>
+                    {memoryText(known.get(supplierKey(l.supplier)))}
+                  </small>
                   <Registration
                     lead={l}
                     correction={correction}
@@ -520,17 +613,7 @@ export default function ResearchPanel({
                       <p>{m.check}</p>
                     </div>
                   ))}
-                  <Draft
-                    data={data}
-                    lead={l}
-                    key={r.reference + r.checkedAt}
-                    demo={r.reference === "EXAMPLE"}
-                    voiceReady={voiceReady}
-                    onSent={onSent}
-                    latest={history.find(
-                      (h) => h.entry.sent && h.entry.supplier === l.supplier,
-                    )}
-                  />
+                  {draft(l)}
                   {!editing && (
                     <div className="line supplier-actions">
                       <button onClick={() => onLog(l.supplier)}>

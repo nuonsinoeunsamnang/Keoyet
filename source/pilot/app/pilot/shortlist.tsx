@@ -15,6 +15,7 @@ import {
   buyerDocument,
   hasEvidence,
   money,
+  paperHistory,
   papers,
   paperStatus,
   shortlist,
@@ -55,10 +56,11 @@ export function FileLinks({
 
 export default function ShortlistPanel({
   request: r,
-  history,
+  history: everything,
   save,
 }: {
   request: Inquiry;
+  // Every request, so a returning supplier can reuse saved papers.
   history: Update[];
   save: (entry: Draft, files?: File[]) => Promise<void>;
 }) {
@@ -70,7 +72,8 @@ export default function ShortlistPanel({
   const [busy, lock] = useState(false);
   const [message, notify] = useState("");
   const frame = useRef<HTMLIFrameElement>(null);
-  const lines = shortlist(r, history);
+  const history = everything.filter((h) => h.reference === r.reference);
+  const lines = shortlist(r, everything);
   const complete = lines.filter((l) => l.ready >= target).length;
   // Leads plus anyone the operator logged by hand, once each.
   const suppliers = [
@@ -78,7 +81,7 @@ export default function ShortlistPanel({
       [
         ...(r.research?.leads.map((l) => l.supplier) ?? []),
         ...history
-          .filter((h) => h.entry.stage !== "Shared")
+          .filter((h) => !["Shared", "Brief"].includes(h.entry.stage))
           .map((h) => h.entry.supplier),
       ]
         .reverse()
@@ -208,72 +211,107 @@ export default function ShortlistPanel({
       </div>
       {!form && <div role="status">{message}</div>}
       {!suppliers.length && <p>Add a supplier in Replies first.</p>}
-      {suppliers.map((supplier) => (
-        <article key={supplier}>
-          <b>{supplier}</b>
-          <div className="line" style={{ margin: "10px 0" }}>
-            {papers(history, supplier).map(({ kind, paper }) => {
-              // A sample invoice is useful but never required.
-              if (kind === "Sample invoice" && !paper) return null;
-              const state = paperStatus(kind, paper, today());
-              return (
-                <em key={kind} data-ok={state.ok}>
-                  {state.label.en}
-                </em>
-              );
-            })}
-          </div>
-          {papers(history, supplier).map(({ kind, files }) => (
-            <FileLinks key={kind} files={files} label={kind + " · "} />
-          ))}
-          {form?.supplier === supplier ? (
-            <form onSubmit={submit} key={form.kind}>
-              {form.kind === "Paper" ? (
-                <PaperFields />
-              ) : (
-                <OfferFields request={r} />
-              )}
-              <label>
-                File or photo
-                <input type="file" name="file" multiple accept={accepts} />
-              </label>
-              <label>
-                Private note
-                <input name="note" maxLength={3000} />
-              </label>
-              <div role="status">{message}</div>
-              <div className="buttons">
-                <button className="action" disabled={busy}>
-                  {busy ? "Saving…" : "Save"}
-                </button>
+      {suppliers.map((supplier) => {
+        const held = papers(
+          paperHistory(r.reference, everything, supplier),
+          supplier,
+        );
+        // Papers saved for the same name in another request, not yet counted.
+        const reusable = papers(everything, supplier).filter(
+          (p) =>
+            p.files.length &&
+            !held.find((h) => h.kind === p.kind)?.files.length,
+        );
+        return (
+          <article key={supplier}>
+            <b>{supplier}</b>
+            <div className="line" style={{ margin: "10px 0" }}>
+              {held.map(({ kind, paper }) => {
+                // A sample invoice is useful but never required.
+                if (kind === "Sample invoice" && !paper) return null;
+                const state = paperStatus(kind, paper, today());
+                return (
+                  <em key={kind} data-ok={state.ok}>
+                    {state.label.en}
+                  </em>
+                );
+              })}
+            </div>
+            {held.map(({ kind, files }) => (
+              <FileLinks key={kind} files={files} label={kind + " · "} />
+            ))}
+            {reusable.length > 0 && (
+              <p>
+                Papers saved from an earlier request:{" "}
+                {reusable.map((p) => p.kind).join(", ")}.{" "}
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => open(undefined)}
+                  onClick={() =>
+                    run(
+                      {
+                        supplier,
+                        stage: "Reuse",
+                        note: "Same business, and it agrees to reuse its papers.",
+                      },
+                      [],
+                      "Saved papers now count here.",
+                    )
+                  }
                 >
-                  Cancel
+                  Same business and it agrees · Use them
                 </button>
+              </p>
+            )}
+            {form?.supplier === supplier ? (
+              <form onSubmit={submit} key={form.kind}>
+                {form.kind === "Paper" ? (
+                  <PaperFields />
+                ) : (
+                  <OfferFields request={r} />
+                )}
+                <label>
+                  File or photo
+                  <input type="file" name="file" multiple accept={accepts} />
+                </label>
+                <label>
+                  Private note
+                  <input name="note" maxLength={3000} />
+                </label>
+                <div role="status">{message}</div>
+                <div className="buttons">
+                  <button className="action" disabled={busy}>
+                    {busy ? "Saving…" : "Save"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => open(undefined)}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div className="line">
+                {(["Paper", "Offer"] as const).map((kind) => (
+                  <button
+                    key={kind}
+                    className="channel"
+                    disabled={busy || (kind === "Offer" && !!r.queued)}
+                    onClick={() => {
+                      notify("");
+                      open({ kind, supplier });
+                    }}
+                  >
+                    Add {kind.toLowerCase()}
+                  </button>
+                ))}
               </div>
-            </form>
-          ) : (
-            <div className="line">
-              {(["Paper", "Offer"] as const).map((kind) => (
-                <button
-                  key={kind}
-                  className="channel"
-                  disabled={busy || (kind === "Offer" && !!r.queued)}
-                  onClick={() => {
-                    notify("");
-                    open({ kind, supplier });
-                  }}
-                >
-                  Add {kind.toLowerCase()}
-                </button>
-              ))}
-            </div>
-          )}
-        </article>
-      ))}
+            )}
+          </article>
+        );
+      })}
       <div className="bar">
         <h3>Buyer document</h3>
         <div className="line">
@@ -301,7 +339,7 @@ export default function ShortlistPanel({
         ref={frame}
         title="Buyer document"
         sandbox="allow-same-origin allow-modals"
-        srcDoc={buyerDocument(r, history, lang)}
+        srcDoc={buyerDocument(r, everything, lang)}
       />
       <div className="line" style={{ marginTop: 12 }}>
         <button

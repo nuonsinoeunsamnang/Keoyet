@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
-import type { Inquiry, Update } from "@/lib/pilot";
+import { supplierKey, type Inquiry, type Update } from "@/lib/pilot";
+import { memoryText, type Known } from "@/lib/followup";
 import { benchmarks, catalog } from "@/lib/catalog";
 import { ContactButtons } from "./contact";
 const fmt = (v: number) =>
@@ -8,12 +9,14 @@ const fmt = (v: number) =>
 export default function Catalog({
   inbox,
   history,
+  known,
   open,
   demo,
 }: {
   inbox: Inquiry[];
   demo: boolean;
   history: Update[];
+  known: Map<string, Known>;
   open: (reference: string) => void;
 }) {
   const [query, search] = useState("");
@@ -145,6 +148,7 @@ export default function Catalog({
                 {rows.length} {rows.length === 1 ? "record" : "records"}
               </span>
             </summary>
+            <p>{memoryText(known.get(supplierKey(name)))}</p>
             {contacts.length > 0 && (
               <div className="line">
                 {contacts.map((value) => (

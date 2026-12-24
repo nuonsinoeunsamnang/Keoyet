@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Entry } from "./pilot";
 
 const required = z.string().trim().min(1);
 const item = z
@@ -246,8 +247,15 @@ export function draftInquiry(
   lead: Research["leads"][number],
   items: Research["items"],
   language: "en" | "km" = "en",
+  brief?: Entry["brief"],
 ) {
   const km = language === "km";
+  const logo = (name: string) =>
+    brief?.items.some((x) => x.item === name && x.artwork === "Have it")
+      ? km
+        ? " (បោះពុម្ពឡូហ្គោ យើងមានឯកសាររចនា)"
+        : " (with logo printing, artwork available)"
+      : "";
   const lines = [...new Set(lead.matches.map((m) => m.line))].map((n) => {
     const i = items[n - 1];
     if (km && i.khmer)
@@ -257,22 +265,34 @@ export function draftInquiry(
         "·",
         i.khmer.name,
         "—",
-        i.khmer.specs,
+        i.khmer.specs + logo(i.name),
       ].join(" ");
-    return summary(i) + " — " + i.specs;
+    return summary(i) + " — " + i.specs + logo(i.name);
   });
+  const terms = brief
+    ? (
+        [
+          ["Deliver to", "ទីកន្លែងដឹកជញ្ជូន", brief.delivery],
+          ["Needed by", "ត្រូវការត្រឹម", brief.neededBy],
+          ["Payment", "ការទូទាត់", brief.payment],
+          ["Invoice to", "ចេញវិក្កយបត្រជូន", brief.invoice],
+        ] as const
+      )
+        .filter(([, , value]) => value)
+        .map(([en, kh, value]) => (km ? kh : en) + ": " + value)
+    : [];
+  if (terms.length) terms.push("");
   const checks = [
     ...new Set(
       lead.matches.map((m) => (km && m.checkKm ? m.checkKm : m.check)),
     ),
-  ];
+  ].filter(Boolean);
   if (km)
     return [
-      "សួស្តី " +
-        lead.supplier +
-        " សូមជួយផ្តល់សម្រង់តម្លៃសម្រាប់ទំនិញខាងក្រោម៖",
+      "សួស្តី " + lead.supplier + " សូមជួយផ្តល់សម្រង់តម្លៃសម្រាប់ទំនិញខាងក្រោម៖",
       ...lines,
       "",
+      ...terms,
       ...checks,
       "សូមបញ្ជាក់ចំនួនដែលមានក្នុងស្តុក តម្លៃល្អបំផុតក្នុងមួយឯកតាសម្រាប់ចំនួនសរុបនេះ ថាតើតម្លៃរួមបញ្ចូលអាករលើតម្លៃបន្ថែម (VAT) ឬទេ ថ្លៃនិងរយៈពេលដឹកជញ្ជូន ការធានា និងលក្ខខណ្ឌទូទាត់ប្រាក់។ នេះគ្រាន់តែជាការសាកសួរតម្លៃប៉ុណ្ណោះ។ សូមអរគុណ!",
     ].join("\n");
@@ -280,6 +300,7 @@ export function draftInquiry(
     "Hi " + lead.supplier + ", could you quote the following?",
     ...lines,
     "",
+    ...terms,
     ...checks,
     "Please confirm availability, your best unit price for the full quantity, VAT, delivery charges, lead time, warranty and payment terms. This is a price inquiry only. Thank you!",
   ].join("\n");
