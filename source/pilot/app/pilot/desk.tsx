@@ -23,6 +23,7 @@ import {
 } from "@/lib/pilot";
 import Catalog from "./catalog";
 import ResearchPanel from "./research";
+import { registrationBadge } from "@/lib/research";
 import ShortlistPanel, { FileLinks } from "./shortlist";
 import { shortlist, target } from "@/lib/shortlist";
 import { accepts, validateFiles } from "@/lib/request";
@@ -280,6 +281,7 @@ export default function Desk({
                 key={row.reference}
                 r={row}
                 items={records}
+                everything={data.history}
                 voiceReady={!!data.voiceReady}
                 demo={demo}
                 update={update}
@@ -304,12 +306,14 @@ export default function Desk({
 function Case({
   r,
   items,
+  everything,
   voiceReady,
   demo,
   update,
 }: {
   r: Inquiry;
   items: Update[];
+  everything: Update[];
   voiceReady: boolean;
   demo: boolean;
   update: (item: Update) => void;
@@ -502,6 +506,16 @@ function Case({
           voiceReady={voiceReady}
           onContact={(supplier, contact, note) =>
             persist({ ...blank, stage: "Contact", supplier, contact, note })
+          }
+          everything={everything}
+          onRegistration={(supplier, registration, note) =>
+            persist({
+              ...blank,
+              stage: "Registration",
+              supplier,
+              registration,
+              note,
+            })
           }
           onSent={(supplier, sent) =>
             persist({
@@ -765,7 +779,9 @@ function Case({
                           e.price.unitPrice,
                           e.price.item,
                         ].join(" · ")
-                      : usd(e.total)}
+                      : e.registration
+                        ? registrationBadge[e.registration.status]
+                        : usd(e.total)}
                   </small>
                   <div>{e.note}</div>
                   <FileLinks files={e.files} />

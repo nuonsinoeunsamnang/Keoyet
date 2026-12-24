@@ -7,15 +7,20 @@ import {
   EditContact,
   type SaveContact,
 } from "./contact";
+import { Registration, type SaveRegistration } from "./registration";
 import type { Language } from "@/lib/outreach";
-import type { Inquiry, Entry, Update } from "@/lib/pilot";
+import {
+  correctionFor,
+  type Inquiry,
+  type Entry,
+  type Update,
+} from "@/lib/pilot";
 import {
   summary,
   draftInquiry,
   firstInquiry,
   rankedLeads,
   registrationBadge,
-  registrationText,
 } from "@/lib/research";
 
 import type { Research } from "@/lib/research";
@@ -230,7 +235,9 @@ export default function ResearchPanel({
   onLog,
   onSent,
   onContact,
+  onRegistration,
   history,
+  everything,
   voiceReady,
   editing,
 }: {
@@ -239,7 +246,9 @@ export default function ResearchPanel({
   onLog: (supplier: string, price?: boolean) => void;
   onSent: (supplier: string, sent: NonNullable<Entry["sent"]>) => Promise<void>;
   onContact: SaveContact;
+  onRegistration: SaveRegistration;
   history: Update[];
+  everything: Update[];
   voiceReady: boolean;
   editing: boolean;
 }) {
@@ -469,22 +478,17 @@ export default function ResearchPanel({
                 (h) => h.entry.supplier === lead.supplier && h.entry.contact,
               );
               const l = { ...lead, ...saved?.entry.contact };
+              const correction = correctionFor(everything, l.supplier);
+              const standing =
+                (correction?.entry ?? l).registration?.status ?? "unchecked";
               return (
                 <article key={l.supplier}>
                   <div className="bar">
                     <div className="line">
                       <b>{l.supplier}</b>
-                      <em
-                        className={
-                          "registration " +
-                          (l.registration?.status ?? "unchecked")
-                        }
-                      >
-                        {
-                          registrationBadge[
-                            l.registration?.status ?? "unchecked"
-                          ]
-                        }
+                      <em className={"registration " + standing}>
+                        {registrationBadge[standing]}
+                        {correction && " · set by you"}
                       </em>
                     </div>
                     <EditContact
@@ -493,27 +497,11 @@ export default function ResearchPanel({
                       save={onContact}
                     />
                   </div>
-                  {l.registration && (
-                    <p>
-                      {registrationText(l.registration)}
-                      {l.registration.url && (
-                        <>
-                          {" · "}
-                          <a
-                            href={l.registration.url}
-                            target="_blank"
-                            rel="noreferrer"
-                          >
-                            Register entry {l.registration.number}
-                          </a>
-                        </>
-                      )}
-                      <small>
-                        {l.registration.note && l.registration.note + " · "}
-                        Checked {l.registration.checkedOn}
-                      </small>
-                    </p>
-                  )}
+                  <Registration
+                    lead={l}
+                    correction={correction}
+                    save={onRegistration}
+                  />
                   {l.matches.map((m, i) => (
                     <div key={i} className="match">
                       <em>

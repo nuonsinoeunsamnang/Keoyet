@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { access } from "../lib/operator.ts";
-import { current, entry, question } from "../lib/pilot.ts";
+import { correctionFor, current, entry, question } from "../lib/pilot.ts";
 const owner = "owner@example.test",
   url = "https://example.test",
   headers = {
@@ -144,10 +144,7 @@ test("a registration needs a company, and confirmed needs matching evidence", ()
     { ...missing, number: company.number },
   ])
     assert.ok(!valid(bad));
-  assert.equal(
-    registrationText(confirmed),
-    "TEST CO., LTD. · Same phone",
-  );
+  assert.equal(registrationText(confirmed), "TEST CO., LTD. · Same phone");
   assert.match(registrationText(likely), /^TEST CO.*confirm$/);
   assert.match(registrationText(missing), /certificate/);
 });
@@ -563,6 +560,42 @@ test("operator contact corrections are scoped to supplier and request and never 
       (r) => !r.email && !r.telegram,
     ),
   );
+});
+
+test("the owner's registration correction needs a source and applies by supplier name", () => {
+  const event = {
+    id: "fix",
+    reference: "A",
+    created: "2026-12-24",
+    entry: {
+      supplier: "Shop Co., Ltd",
+      stage: "Registration",
+      registration: { status: "confirmed", number: "00013678" },
+      note: "Saw the certificate",
+      verified: false,
+      total: "",
+      next: "",
+    },
+  };
+  const valid = (change) =>
+    entry.safeParse({ ...event.entry, ...change }).success;
+  assert.ok(valid({}));
+  assert.ok(valid({ registration: { status: "not found" } }));
+  assert.ok(!valid({ note: "" }));
+  assert.ok(!valid({ registration: undefined }));
+  assert.ok(!valid({ stage: "Lead" }));
+  assert.ok(!valid({ verified: true }));
+  assert.ok(
+    !valid({ registration: { status: "confirmed", url: "http://shop.test" } }),
+  );
+  // Newest first, across requests, and only for the same supplier name.
+  const older = { ...event, id: "old", reference: "B" };
+  assert.equal(correctionFor([event, older], "shop co.,  ltd")?.id, "fix");
+  assert.equal(correctionFor([event], "Shop"), undefined);
+  // It is neither a reply nor a catalog price line.
+  assert.deepEqual(current([event]), []);
+  const request = { reference: "A", description: "demo", receivedAt: "2026" };
+  assert.deepEqual(catalog([request], [event]), []);
 });
 
 import {

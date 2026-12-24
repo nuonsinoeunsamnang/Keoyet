@@ -465,6 +465,17 @@ try {
     400,
   );
   await saveEvent(contact);
+  const correction = {
+    supplier: "Shop",
+    stage: "Registration",
+    verified: false,
+    total: "",
+    note: "Saw the certificate",
+    next: "",
+    registration: { status: "confirmed", number: "00013678" },
+  };
+  await saveEvent({ ...correction, note: "" }, 400);
+  await saveEvent(correction);
   const quote = {
     supplier: "Shop",
     stage: "Price record",
@@ -501,6 +512,7 @@ try {
   await saveEvent(payment);
   const ledger = (await fetchData()).history;
   assert.deepEqual(ledger.find((h) => h.entry.contact)?.entry, contact);
+  assert.deepEqual(ledger.find((h) => h.entry.registration)?.entry, correction);
   assert.deepEqual(ledger.find((h) => h.entry.sent).entry.sent, event.sent);
   assert.deepEqual(
     ledger.find((h) => h.entry.price?.kind === "Quoted").entry.price,
