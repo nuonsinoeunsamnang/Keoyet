@@ -54,7 +54,7 @@ export default function Catalog({
   return (
     <section className="catalog">
       <div className="bar">
-        <h2>Supplier catalog · {groups.length}</h2>
+        <h2>{groups.length} suppliers</h2>
         <label className="check">
           <input
             type="checkbox"
@@ -66,74 +66,70 @@ export default function Catalog({
       </div>
       <input
         type="search"
-        aria-label="Search supplier catalog"
+        aria-label="Search all suppliers"
         placeholder="Search shop, category, model or contact"
         value={query}
         onChange={(e) => search(e.target.value)}
       />
-      <div className="comparisons">
-        <h3>Negotiation benchmarks</h3>
-        <small>
-          Last 90 days · Latest checked unit price per supplier, with tax and
-          delivery. Only identical specifications, quantity, location, currency
-          and terms are grouped.
-        </small>
-        {!comparisons.length && (
-          <p>
-            No comparable prices yet. Record a written quote or completed
-            payment and check its evidence to start.
-          </p>
-        )}
-        {comparisons.map(({ key, samples, median }) => {
-          const first = samples[0],
-            n = samples.length;
-          return (
-            <details key={key}>
-              <summary>
-                <b>
-                  {first.kind} · {first.item} · {first.quantity} {first.unit} ·{" "}
-                  {first.market}
-                </b>
-                <span>
-                  {n} {n === 1 ? "supplier" : "suppliers"}
-                </span>
-                <strong>
-                  {median === null
-                    ? 3 - n + " more needed"
-                    : "Median " +
-                      first.currency +
-                      " " +
-                      fmt(median) +
-                      " per " +
-                      first.unit}
-                </strong>
-              </summary>
-              <p>
-                {first.specs} · {first.terms}
-              </p>
-              {median !== null && (
+      {comparisons.length > 0 && (
+        <div className="comparisons">
+          <h3>Negotiation benchmarks</h3>
+          <small>
+            Last 90 days · Latest checked unit price per supplier, with tax and
+            delivery. Only identical specifications, quantity, location,
+            currency and terms are grouped.
+          </small>
+          {comparisons.map(({ key, samples, median }) => {
+            const first = samples[0],
+              n = samples.length;
+            return (
+              <details key={key}>
+                <summary>
+                  <b>
+                    {first.kind} · {first.item} · {first.quantity} {first.unit}{" "}
+                    · {first.market}
+                  </b>
+                  <span>
+                    {n} {n === 1 ? "supplier" : "suppliers"}
+                  </span>
+                  <strong>
+                    {median === null
+                      ? 3 - n + " more needed"
+                      : "Median " +
+                        first.currency +
+                        " " +
+                        fmt(median) +
+                        " per " +
+                        first.unit}
+                  </strong>
+                </summary>
                 <p>
-                  Range · {first.currency} {fmt(first.perUnit!)} –{" "}
-                  {fmt(samples[n - 1].perUnit!)} per {first.unit}
+                  {first.specs} · {first.terms}
                 </p>
-              )}
-              {samples.map((row) => (
-                <div className="line" key={row.supplier}>
-                  <b>{row.supplier}</b> · {row.currency} {fmt(row.perUnit!)} ·{" "}
-                  {row.date}
-                  <button onClick={() => open(row.reference)}>
-                    Open request
-                  </button>
-                </div>
-              ))}
-            </details>
-          );
-        })}
-      </div>
+                {median !== null && (
+                  <p>
+                    Range · {first.currency} {fmt(first.perUnit!)} –{" "}
+                    {fmt(samples[n - 1].perUnit!)} per {first.unit}
+                  </p>
+                )}
+                {samples.map((row) => (
+                  <div className="line" key={row.supplier}>
+                    <b>{row.supplier}</b> · {row.currency} {fmt(row.perUnit!)} ·{" "}
+                    {row.date}
+                    <button onClick={() => open(row.reference)}>
+                      Open request
+                    </button>
+                  </div>
+                ))}
+              </details>
+            );
+          })}
+        </div>
+      )}
       {!groups.length && (
         <p>
           {pricesOnly
-            ? "No matching quotes or payments. Use Replies to record a price."
+            ? "No matching quotes or payments. "
             : "No matching suppliers."}
         </p>
       )}

@@ -16,8 +16,7 @@ export const sample: Inquiry = {
         khmer: {
           name: "ម៉ាស៊ីនទឹកក្តៅទឹកត្រជាក់",
           unit: "គ្រឿង",
-          specs:
-            "សូមបញ្ជាក់ចំនួនក្នុងស្តុក ការដឹកជញ្ជូន ការធានា និងការទូទាត់ក្រោយពេលដឹកជញ្ជូន។",
+          specs: "សូមបញ្ជាក់ចំនួនក្នុងស្តុក ការដឹកជញ្ជូន ការធានា និងការទូទាត់ក្រោយពេលដឹកជញ្ជូន។",
         },
         quantity: 40,
         unit: "units",
@@ -51,6 +50,21 @@ export const sample: Inquiry = {
           },
         ],
       },
+      ...["Supplier E", "Supplier F"].map((supplier, n) => ({
+        supplier,
+        telegram: "@practice_only",
+        email: null,
+        matches: [
+          {
+            line: 1,
+            basis: n ? ("shop" as const) : ("product" as const),
+            url: "https://example.org/",
+            listing: "Practice example only. No real listing.",
+            check: "Is there a 12-month warranty?",
+            checkKm: "តើមានការធានា ១២ ខែទេ?",
+          },
+        ],
+      })),
     ],
     questions: [],
   },
@@ -59,55 +73,24 @@ export const sample: Inquiry = {
   description:
     "40 water dispensers. Confirm stock, delivery, warranty and payment after delivery.",
 };
-export const examples: Update[] = [
-  ...[
-    [
-      "Supplier C",
-      "5360",
-      "$134 each · Delivery in 3 days · 12-month warranty",
-    ],
-    ["Supplier D", "5440", "$136 each · Delivery tomorrow · 24-month warranty"],
-  ].map(([supplier, total, terms]) => ({
-    id: supplier,
-    reference: "EXAMPLE",
-    created: "2026-12-19T05:05:00Z",
-    entry: {
-      supplier,
-      stage: "For review" as const,
-      verified: true,
-      total,
-      terms: terms + " · VAT and delivery included · Pay on delivery",
-      note: "Fictional full-order offer for all 40 units.",
-      next: "",
-    },
-  })),
-  {
-    id: "a",
-    reference: "EXAMPLE",
-    created: "2026-12-19T04:50:00Z",
-    entry: {
-      supplier: "Supplier A",
-      stage: "Payment conflict",
-      total: "5200",
-      verified: false,
-      note: "Example · $130 per unit for 40. Prepayment required.",
-      next: "Could you accept payment after delivery at $130 per unit for all 40?",
-    },
+export const examples: Update[] = (
+  [
+    ["Supplier A", "$130 each for 40. We need full payment first."],
+    ["Supplier B", "$155, reduced to $140 each. We will check stock."],
+  ] as const
+).map(([supplier, note]) => ({
+  id: supplier,
+  reference: "EXAMPLE",
+  created: "2026-12-19T04:50:00Z",
+  entry: {
+    supplier,
+    stage: "Needs details",
+    total: "",
+    verified: false,
+    note,
+    next: "",
   },
-  {
-    id: "b",
-    reference: "EXAMPLE",
-    created: "2026-12-19T04:20:00Z",
-    entry: {
-      supplier: "Supplier B",
-      stage: "Needs details",
-      total: "",
-      verified: false,
-      note: "Example · $155 reduced to $140 per unit. Full stock and delivery cost are unconfirmed.",
-      next: "Can you confirm all 40 units at $140 each and quote delivery to Phnom Penh?",
-    },
-  },
-];
+}));
 // Papers and per-item offers for the practice shortlist.
 const year = new Date(Date.now() + 7 * 3600000).getUTCFullYear();
 const record = (id: string, supplier: string, entry: object): Update => ({

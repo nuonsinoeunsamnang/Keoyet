@@ -94,6 +94,7 @@ const records = [
   "Shared",
   "Brief",
   "Reuse",
+  "Match",
 ] as const;
 export const entry = z
   .object({
@@ -125,9 +126,13 @@ export const entry = z
       .object({
         channel: z.enum(["Email", "Telegram", "Voice"]),
         language: z.enum(["km", "en"]),
+        // Which draft was sent. Entries from before 25 Dec 2026 have none.
+        message: z.enum(["check", "quote", "follow", "confirm"]).optional(),
       })
       .strict()
       .optional(),
+    // The owner's list of what this supplier could sell, by item name.
+    items: z.array(z.string().trim().min(1).max(180)).max(100).optional(),
     note: z.string().trim().min(1).max(3000),
     total: z
       .string()
@@ -185,11 +190,18 @@ export const entry = z
   .refine((e) => (e.stage === "Paper") === !!e.paper)
   .refine((e) => (e.stage === "Offer") === !!e.offer)
   .refine((e) => (e.stage === "Brief") === !!e.brief)
+  .refine((e) => (e.stage === "Match") === !!e.items)
   .refine(
     (e) =>
-      !["Registration", "Paper", "Offer", "Shared", "Brief", "Reuse"].includes(
-        e.stage,
-      ) ||
+      ![
+        "Registration",
+        "Paper",
+        "Offer",
+        "Shared",
+        "Brief",
+        "Reuse",
+        "Match",
+      ].includes(e.stage) ||
       (!e.total && !e.verified),
   )
   .refine(
@@ -257,104 +269,4 @@ export function current(updates: Update[]) {
     seen.add(key);
     return true;
   });
-}
-export function question(e: Entry) {
-  if (e.next) return e.next;
-  switch (e.stage) {
-    case "Payment conflict":
-      return "Can you accept the buyer’s payment terms at the quoted price?";
-    case "Needs details":
-      return "Can you confirm stock for the full quantity and the total including delivery and tax?";
-    case "Contact":
-      return "Check the supplier contact before sending.";
-    case "Registration":
-      return "Ask for the registration certificate.";
-    case "Outreach":
-      return "Wait for a supplier reply.";
-    case "Price record":
-      return "Keep proof of this historical price.";
-    case "Lead":
-      return "Can you supply the requested items and quote your best price for the full quantity?";
-    case "Waiting for reply":
-      return "Have you had a chance to check the request and confirm availability?";
-    case "For review":
-      return "Check the written offer against the original request before sharing it.";
-    case "Paper":
-      return "Check the certificate before relying on it.";
-    case "Offer":
-      return "Confirm the offer in writing.";
-    case "Shared":
-      return "Ask the buyer which suppliers entered their process.";
-    case "Brief":
-      return "Ask the buyer for anything still missing.";
-    case "Reuse":
-      return "Check that the saved papers are still current.";
-    case "Declined":
-      return "Find another supplier for the uncovered items.";
-  }
-}
-
-export function reviewed(r: Inquiry, items: Update[]) {
-  if (r.queued) return [];
-  return current(items.filter((u) => u.reference === r.reference))
-    .filter(
-      ({ entry: e, created }) =>
-        e.verified &&
-        e.stage === "For review" &&
-        Number(e.total) > 0 &&
-        (!r.checkedAt || Date.parse(created) >= Date.parse(r.checkedAt)),
-    )
-    .sort((a, b) => Number(a.entry.total) - Number(b.entry.total));
-}
-
-// Only fields explicitly intended for the buyer. Never include notes or source links.
-export function buyerDraft(r: Inquiry, updates: Update[]) {
-  const offers = reviewed(r, updates);
-  if (!offers.length) return "";
-  const km = r.locale === "km";
-  const lines =
-    r.research?.items.map((i) =>
-      [
-        i.quantity ?? "?",
-        km && i.khmer ? i.khmer.unit : i.unit,
-        km && i.khmer ? i.khmer.name : i.name,
-      ].join(" "),
-    ) ?? [];
-  const options = offers.map(({ entry: e }, n) =>
-    [
-      n +
-        1 +
-        ". " +
-        e.supplier +
-        " · " +
-        Number(e.total).toLocaleString("en-US", {
-          style: "currency",
-          currency: "USD",
-        }) +
-        " USD",
-      e.terms,
-    ]
-      .filter(Boolean)
-      .join(" — "),
-  );
-  return [
-    r.reference === "EXAMPLE" ? "SAMPLE ONLY · Fictional quotes" : "",
-    (km ? "សួស្តី " : "Hi ") + r.name + ",",
-    (km ? "សម្រង់តម្លៃសរុបសម្រាប់សំណើ " : "Here are the full-order quotes for ") +
-      r.reference +
-      (r.delivery ? " · " + r.delivery : ""),
-    lines.join("\n"),
-    options.join("\n"),
-    offers.length > 1
-      ? (km ? "តម្លៃសរុបទាបបំផុតគឺពី " : "The lowest reviewed total is from ") +
-        offers[0].entry.supplier +
-        "."
-      : "",
-    km
-      ? "សូមប្រាប់យើងថាតើអ្នកចង់ឱ្យយើងបញ្ជាក់ជម្រើសមួយណា។ យើងមិនទាន់បានបញ្ជាទិញទេ។"
-      : "Which option would you like us to reconfirm? No order has been placed.",
-    "Keoyet",
-  ]
-    .filter(Boolean)
-    .join("\n\n");
 }

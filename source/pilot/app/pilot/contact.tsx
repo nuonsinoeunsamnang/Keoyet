@@ -370,6 +370,22 @@ export function VoiceNote({
 }
 
 type Destination = { email: string | null; telegram: string | null };
+// Null when an address was typed but cannot be used.
+export function readContact(fields: FormData): Destination | null {
+  const read = (key: string) => String(fields.get(key) ?? "").trim();
+  const handle = read("telegram")
+    .replace(/^(?:https?:\/\/)?t\.me\//i, "")
+    .replace(/\/$/, "")
+    .replace(/^@/, "");
+  const contact = {
+    email: read("email") || null,
+    telegram: handle ? "@" + handle : null,
+  };
+  return (contact.email && !compose("Email", contact)) ||
+    (contact.telegram && !compose("Telegram", contact))
+    ? null
+    : contact;
+}
 export type SaveContact = (
   supplier: string,
   contact: Destination,
@@ -394,20 +410,12 @@ export function EditContact({
     if (busy) return;
     const fields = new FormData(event.currentTarget);
     const read = (key: string) => String(fields.get(key) ?? "").trim();
-    const handle = read("telegram")
-      .replace(/^(?:https?:\/\/)?t\.me\//i, "")
-      .replace(/\/$/, "")
-      .replace(/^@/, "");
-    const contact = {
-      email: read("email") || null,
-      telegram: handle ? "@" + handle : null,
-    };
+    const contact = readContact(fields);
     const evidence = read("source");
     if (
       !evidence ||
-      (!current && !contact.email && !contact.telegram) ||
-      (contact.email && !compose("Email", contact)) ||
-      (contact.telegram && !compose("Telegram", contact))
+      !contact ||
+      (!current && !contact.email && !contact.telegram)
     ) {
       notify("Check the email or Telegram username and include a source.");
       return;

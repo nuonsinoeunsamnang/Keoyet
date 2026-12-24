@@ -16,10 +16,16 @@ import {
   type Gap,
   type Text,
 } from "./shortlist.ts";
-import type { Research } from "./research.ts";
+import {
+  draftInquiry,
+  firstInquiry,
+  rankedLeads,
+  type Research,
+} from "./research.ts";
 
 type Language = "en" | "km";
 type Brief = NonNullable<Entry["brief"]>;
+type Lead = Research["leads"][number];
 export const followUpDays = 2;
 const day = 86400000;
 const greeting = (name: string, lang: Language) =>
@@ -184,6 +190,53 @@ function conversation(logs: Update[]) {
   };
 }
 
+const blankMatch = (line: number) => ({
+  line,
+  url: "",
+  listing: "",
+  check: "",
+});
+
+// Everyone on one request: found by research, added by the owner, or logged.
+// The owner's own contact and item list outrank research.
+export function leadsFor(r: Inquiry, updates: Update[]) {
+  const items = r.research?.items ?? [];
+  const mine = newest(updates).filter(
+    (u) =>
+      u.reference === r.reference &&
+      !["Shared", "Brief"].includes(u.entry.stage),
+  );
+  const names = new Map<string, string>();
+  for (const l of r.research?.leads ?? [])
+    names.set(supplierKey(l.supplier), l.supplier);
+  for (const { entry: e } of mine)
+    if (!names.has(supplierKey(e.supplier)))
+      names.set(supplierKey(e.supplier), e.supplier);
+  return new Map(
+    [...names].map(([key, supplier]) => {
+      const found = r.research?.leads.find(
+        (l) => supplierKey(l.supplier) === key,
+      );
+      const logs = mine.filter((u) => supplierKey(u.entry.supplier) === key);
+      const picked = logs.find((u) => u.entry.items)?.entry.items;
+      const offered = logs.flatMap((u) => u.entry.offer?.item ?? []);
+      const matches = items.flatMap((item, n) => {
+        const own = found?.matches.filter((m) => m.line === n + 1) ?? [];
+        const wanted =
+          offered.includes(item.name) ||
+          (picked ? picked.includes(item.name) : own.length > 0);
+        return !wanted ? [] : own.length ? own : [blankMatch(n + 1)];
+      });
+      const lead: Lead = {
+        ...(found ?? { supplier, email: null, telegram: null }),
+        ...logs.find((u) => u.entry.contact)?.entry.contact,
+        matches,
+      };
+      return [key, lead] as const;
+    }),
+  );
+}
+
 export type Known = {
   supplier: string;
   asked: number;
@@ -208,25 +261,13 @@ export function supplierMemory(
   const sorted = newest(history);
   for (const r of inbox) {
     if (/^test only\b/im.test(r.description.trim())) continue;
-    const groups = new Map<string, Update[]>();
-    const names = new Map<string, string>();
-    for (const l of r.research?.leads ?? []) {
-      groups.set(supplierKey(l.supplier), []);
-      names.set(supplierKey(l.supplier), l.supplier);
-    }
-    for (const u of sorted) {
-      if (
-        u.reference !== r.reference ||
-        ["Shared", "Brief"].includes(u.entry.stage)
-      )
-        continue;
-      const key = supplierKey(u.entry.supplier);
-      groups.set(key, [...(groups.get(key) ?? []), u]);
-      if (!names.has(key)) names.set(key, u.entry.supplier);
-    }
-    for (const [key, logs] of groups) {
+    for (const [key, lead] of leadsFor(r, sorted)) {
+      const logs = sorted.filter(
+        (u) =>
+          u.reference === r.reference && supplierKey(u.entry.supplier) === key,
+      );
       const k = known.get(key) ?? {
-        supplier: names.get(key)!,
+        supplier: lead.supplier,
         asked: 0,
         replied: 0,
         days: null,
@@ -248,25 +289,18 @@ export function supplierMemory(
       )
         k.asked++;
       if (talk.days !== null) k.waits.push(talk.days);
-      const lead = r.research?.leads.find(
-        (l) => supplierKey(l.supplier) === key,
-      );
-      const contact = logs.find((u) => u.entry.contact)?.entry.contact ?? lead;
       if (
-        contact &&
         !k.contact.email &&
         !k.contact.telegram &&
-        (contact.email || contact.telegram)
+        (lead.email || lead.telegram)
       )
-        k.contact = { email: contact.email, telegram: contact.telegram };
-      const lines = new Set(lead?.matches.map((m) => m.line));
+        k.contact = { email: lead.email, telegram: lead.telegram };
+      const lines = new Set(lead.matches.map((m) => m.line));
       for (const u of logs) {
         const o = u.entry.offer;
         if (!o) continue;
         k.terms ||= [o.delivery, o.payment].filter(Boolean).join(" · ");
-        const item = r.research?.items[o.line - 1];
-        if (item?.name === o.item) lines.add(o.line);
-        else
+        if (r.research?.items[o.line - 1]?.name !== o.item)
           k.items.push({
             reference: r.reference,
             keys: [supplierKey(o.item)],
@@ -323,35 +357,26 @@ export function savedLeads(
   known: Map<string, Known>,
   updates: Update[],
 ) {
-  const here = new Set(
-    r.research?.leads.map((l) => supplierKey(l.supplier)) ?? [],
-  );
+  const here = leadsFor(r, updates);
   const wanted = r.research?.items.map(itemKeys) ?? [];
   return [...known]
     .flatMap(([key, k]) => {
-      if (here.has(key)) return [];
+      if (here.get(key)?.matches.length) return [];
       const past = k.items.filter((i) => i.reference !== r.reference);
       const lines = wanted.flatMap((keys, n) =>
         past.some((i) => i.keys.some((x) => keys.includes(x))) ? [n + 1] : [],
       );
       if (!lines.length) return [];
-      const lead: Research["leads"][number] = {
+      const logged = here.get(key);
+      const lead: Lead = {
+        ...logged,
         supplier: k.supplier,
-        ...k.contact,
-        ...newest(updates).find(
-          (u) =>
-            u.reference === r.reference &&
-            u.entry.contact &&
-            supplierKey(u.entry.supplier) === key,
-        )?.entry.contact,
-        matches: lines.map((line) => ({
-          line,
-          url: "",
-          listing: "",
-          check: "",
-        })),
+        ...(logged?.email || logged?.telegram
+          ? { email: logged.email, telegram: logged.telegram }
+          : k.contact),
+        matches: lines.map(blankMatch),
       };
-      return [{ lead, known: k, registered: correctionFor(updates, key) }];
+      return [{ lead, known: k }];
     })
     .sort(
       (a, b) =>
@@ -371,7 +396,12 @@ export const followUpStates = [
   "Declined",
 ] as const;
 
-export function followUps(r: Inquiry, updates: Update[], now = Date.now()) {
+export function followUps(
+  r: Inquiry,
+  updates: Update[],
+  now = Date.now(),
+  leads = leadsFor(r, updates),
+) {
   const mine = newest(updates.filter((u) => u.reference === r.reference));
   const lines = shortlist(r, updates, now);
   const groups = new Map<string, Update[]>();
@@ -390,9 +420,7 @@ export function followUps(r: Inquiry, updates: Update[], now = Date.now()) {
           .filter((x) => supplierKey(x.supplier) === key)
           .map((x) => ({ ...x, item })),
       );
-      const lead = r.research?.leads.find(
-        (l) => supplierKey(l.supplier) === key,
-      );
+      const lead = leads.get(key);
       const wanted = [...new Set(lead?.matches.map((m) => m.line))].map(
         (n) => lines[n - 1].item,
       );
@@ -441,11 +469,6 @@ export function followUps(r: Inquiry, updates: Update[], now = Date.now()) {
           offers,
           since: answered ? talk.lastReply! : talk.lastAsk!,
           answered,
-          contact: {
-            email: null,
-            telegram: null,
-            ...(logs.find((u) => u.entry.contact)?.entry.contact ?? lead),
-          },
         },
       ];
     })
@@ -475,6 +498,117 @@ export function followUpMessage(f: FollowUp, lang: Language) {
       ? "បើអ្នកមិនអាចផ្គត់ផ្គង់បាន សូមប្រាប់យើងផង។ សូមអរគុណ!"
       : "If you cannot supply this, please let us know. Thank you!",
   ].join("\n\n");
+}
+
+// 4. The one supplier list the desk works from, and the next message to send.
+
+export const deskGroups = [
+  { title: "Needs you", states: ["Your turn", "Follow up now"] },
+  { title: "Not asked yet", states: ["Not asked"] },
+  { title: "Waiting for a reply", states: ["Waiting"] },
+  { title: "Complete", states: ["Complete"] },
+  { title: "Cannot supply", states: ["Declined"] },
+];
+
+export function deskSuppliers(
+  r: Inquiry,
+  updates: Update[],
+  known: Map<string, Known>,
+  now = Date.now(),
+) {
+  const leads = leadsFor(r, updates);
+  for (const { lead } of savedLeads(r, known, updates))
+    leads.set(supplierKey(lead.supplier), lead);
+  const talks = new Map(
+    followUps(r, updates, now, leads).map((f) => [supplierKey(f.supplier), f]),
+  );
+  const found = rankedLeads([...leads.values()], 0);
+  const rows = [...leads].map(([key, lead]) => {
+    const correction = correctionFor(updates, key);
+    const talk = talks.get(key);
+    return {
+      key,
+      supplier: lead.supplier,
+      lead,
+      lines: [...new Set(lead.matches.map((m) => m.line))],
+      known: known.get(key),
+      correction,
+      standing:
+        (correction?.entry ?? lead).registration?.status ??
+        ("unchecked" as const),
+      talk,
+      state: talk?.state ?? ("Not asked" as const),
+    };
+  });
+  type Row = (typeof rows)[number];
+  // First the people who have answered before, then checked registrations,
+  // then the strongest evidence that they sell the item.
+  const rank = (x: Row) => [
+    -(x.known?.replied ?? 0),
+    ["confirmed", "likely", "unchecked", "not found"].indexOf(x.standing),
+    found.indexOf(x.lead),
+  ];
+  return rows.sort((a, b) => {
+    if (a.talk || b.talk)
+      return a.talk && b.talk ? a.talk.since - b.talk.since : 0;
+    const [x, y] = [rank(a), rank(b)];
+    return x.map((v, i) => v - y[i]).find(Boolean) ?? 0;
+  });
+}
+export type DeskSupplier = ReturnType<typeof deskSuppliers>[number];
+
+export const messageKinds = {
+  check: "Ask if they fit",
+  quote: "Ask for a price",
+  follow: "Ask for what is missing",
+  confirm: "Confirm the price in writing",
+};
+export type MessageKind = keyof typeof messageKinds;
+
+// The full request goes out once the buyer's answers are in, with the papers in
+// the same message. Before that, only ask whether the supplier fits.
+export function nextMessage(
+  r: Inquiry,
+  updates: Update[],
+  s: DeskSupplier,
+): MessageKind {
+  const priced =
+    !!s.talk?.offers.length ||
+    updates.some(
+      (u) =>
+        u.reference === r.reference &&
+        supplierKey(u.entry.supplier) === s.key &&
+        u.entry.sent?.message === "quote",
+    );
+  if (priced) return "follow";
+  if (readiness(r, updates).ready) return "quote";
+  return s.talk ? "follow" : "check";
+}
+
+export function messageText(
+  kind: MessageKind,
+  r: Inquiry,
+  updates: Update[],
+  s: DeskSupplier,
+  lang: Language,
+  now = Date.now(),
+) {
+  const items = r.research?.items ?? [];
+  if (kind === "follow") return s.talk ? followUpMessage(s.talk, lang) : "";
+  if (kind === "confirm")
+    return s.talk?.offers.some((o) => !o.offer.written)
+      ? confirmation(s.talk, lang)
+      : "";
+  if (!s.lines.length) return "";
+  if (kind === "check") return firstInquiry(s.lead, items, lang);
+  const held = paperHistory(r.reference, updates, s.supplier);
+  return draftInquiry(
+    s.lead,
+    items,
+    lang,
+    latestBrief(r, updates)?.entry.brief,
+    paperGaps(held, s.supplier, today(now)).length > 0,
+  );
 }
 
 const vatText: Record<NonNullable<Entry["offer"]>["vat"], Text> = {

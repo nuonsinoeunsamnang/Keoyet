@@ -1,4 +1,3 @@
-import { buyerDraft } from "../lib/pilot.ts";
 import { draftInquiry } from "../lib/research.ts";
 import { buyerDocument, shortlist } from "../lib/shortlist.ts";
 import { Miniflare, Response as MfResponse } from "miniflare";
@@ -372,33 +371,6 @@ try {
     draftInquiry(next.research.leads[0], next.research.items, "km"),
     /គំរូ/,
   );
-  for (const [supplier, total] of [
-    ["Store B", "170"],
-    ["Shop", "125"],
-  ]) {
-    await check(
-      url,
-      {
-        method: "POST",
-        headers: { ...headers, origin, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          reference,
-          id: crypto.randomUUID(),
-          entry: {
-            supplier,
-            total,
-            verified: true,
-            stage: "For review",
-            note: "private log",
-            next: "private plan",
-            terms: "VAT and delivery included",
-          },
-        }),
-      },
-      201,
-    );
-  }
-  const draft = buyerDraft(next, (await fetchData()).history);
   const price = {
     kind: "Paid",
     currency: "KHR",
@@ -546,18 +518,8 @@ try {
     ledger.find((h) => h.entry.price?.quoteId === savedQuote.id)?.entry,
     payment,
   );
-  assert.equal(buyerDraft(next, ledger), draft);
   console.log(
-    "PASS: private paid price persists without affecting buyer email",
-  );
-  assert.ok(
-    draft.includes("$125.00") &&
-      draft.indexOf("$125.00") < draft.indexOf("$170.00"),
-  );
-  assert.doesNotMatch(draft, /private|api\/|@example/);
-  assert.match(draft, /No order/);
-  console.log(
-    "PASS: scoped attachment, Khmer inquiry, two written quotes, sorted buyer draft without internal notes",
+    "PASS: contacts, answers, corrections and linked payments persist",
   );
   assert.equal(
     Buffer.from(await img.arrayBuffer()).toString("base64"),
@@ -601,17 +563,21 @@ try {
   assert.deepEqual(fixed.research.leads, legacy.leads);
   assert.deepEqual(fixed.research.photoLines, [1]);
   assert.equal(fixed.checkedAt, next.checkedAt);
-  assert.equal(buyerDraft(fixed, (await fetchData()).history), draft);
   await check(origin + fixed.research.photos[0].data, { headers }, 200);
   console.log(
     "PASS: image-only upgrade preserves offers and leads, refuses stale writes and repeats",
   );
   // Papers and offers, with the supplier's own files, through to the shortlist.
-  const attach = async (entry, files, status, extra = {}, id) => {
+  const attach = async (entry, files, status, extra = {}, id, also) => {
     const form = new FormData();
     form.set(
       "update",
-      JSON.stringify({ reference, id: id ?? crypto.randomUUID(), entry }),
+      JSON.stringify({
+        reference,
+        id: id ?? crypto.randomUUID(),
+        entry,
+        also,
+      }),
     );
     for (const [name, bytes] of files)
       form.append("file", new Blob([bytes]), name);
@@ -715,10 +681,61 @@ try {
   const document = buyerDocument(filled.inbox[0], filled.history, "en");
   assert.match(document, /Registration checked/);
   assert.doesNotMatch(document, /private note|certificate\.pdf|attachment/);
-  // Papers and offers leave the older full-order email untouched.
-  assert.equal(buyerDraft(filled.inbox[0], filled.history), draft);
   console.log(
     "PASS: private supplier papers, evidence rule, per-item offer and buyer shortlist",
+  );
+  // One reply saves its words, papers and prices together, or nothing at all.
+  const reply = (also, status, files = [scan], id) => {
+    const entry = { ...base, supplier: "Store B", note: "We have it" };
+    return attach(
+      { ...entry, stage: "Needs details" },
+      files,
+      status,
+      {},
+      id,
+      also.map((x) => ({ id: crypto.randomUUID(), entry: { ...entry, ...x } })),
+    );
+  };
+  const offered = {
+    stage: "Offer",
+    offer: {
+      line: 1,
+      item: "Sample",
+      quantity: 5,
+      unit: "sets",
+      unitPrice: 20,
+      currency: "USD",
+      vat: "Included",
+      delivery: "2 days",
+      payment: "On delivery",
+      written: true,
+    },
+  };
+  const certificate = {
+    stage: "Paper",
+    paper: { kind: "Registration", status: "Received" },
+  };
+  const size = (await fetchData()).history.length;
+  await reply([certificate, { ...offered, offer: undefined }], 400);
+  await reply([certificate, offered], 400, []);
+  await reply(
+    [{ stage: "Price record", price: { ...price, date: "2025-12-01" } }],
+    400,
+  );
+  assert.equal((await fetchData()).history.length, size);
+  const once = crypto.randomUUID();
+  const both = await (
+    await reply([certificate, offered], 201, [scan], once)
+  ).json();
+  await reply([certificate, offered], 409, [scan], once);
+  assert.equal((await fetchData()).history.length, size + 3);
+  assert.equal(both.id, once);
+  // The files prove the reply and the certificate, not the price.
+  const [certified, priced] = both.also;
+  assert.deepEqual(certified.entry.files, both.entry.files);
+  assert.equal(priced.entry.files, undefined);
+  console.log(
+    "PASS: a reply with papers and prices is saved whole or not at all",
   );
   const registration = {
     status: "confirmed",
@@ -781,7 +798,6 @@ try {
   await check(endpoint, patch, 409);
   await check(imageUrl, { headers }, 404);
   const changed = await fetchData();
-  assert.equal(buyerDraft(changed.inbox[0], changed.history), "");
   assert.equal(shortlist(changed.inbox[0], changed.history)[0].rows.length, 0);
   assert.equal((await fetchData()).inbox[0].research.items[0].khmer, undefined);
   console.log(

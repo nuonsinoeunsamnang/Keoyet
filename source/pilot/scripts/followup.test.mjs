@@ -8,9 +8,12 @@ import {
   buyerQuestions,
   buyerRecord,
   confirmation,
+  deskSuppliers,
   followUpMessage,
   followUps,
   memoryText,
+  messageText,
+  nextMessage,
   readiness,
   savedLeads,
   supplierMemory,
@@ -240,7 +243,6 @@ test("follow-up shows whose turn it is until the quote is complete", () => {
   assert.equal(state(log("KY-1", "Shop", 9, sent)).state, "Waiting");
   const late = state(log("KY-1", "Shop", 8, sent));
   assert.equal(late.state, "Follow up now");
-  assert.equal(late.contact.telegram, "@shop_one");
   assert.match(followUpMessage(late, "km"), /ដបទឹក[\s\S]*ប៉ាតង់/);
   const partial = state(
     log("KY-1", "Shop", 1, sent),
@@ -314,4 +316,78 @@ test("answer and reuse records are strict and stay out of the reply log", () => 
   const r = request("KY-1");
   r.research.leads = [];
   assert.equal(catalog([r], history).length, 0);
+});
+
+test("one list holds every supplier, with the next message for each", () => {
+  const r = request("KY-1");
+  const list = (h, inbox = [r]) =>
+    deskSuppliers(r, h, supplierMemory(inbox, h, now), now);
+  const find = (name, h, inbox) =>
+    list(h, inbox).find((s) => s.supplier === name);
+  const match = (supplier, items) =>
+    log("KY-1", supplier, 1, { stage: "Match", items });
+  const contact = {
+    stage: "Contact",
+    contact: { email: null, telegram: "@found_one" },
+  };
+
+  // Research, a supplier the owner added, and one from an earlier request.
+  const old = request("KY-0");
+  old.research.leads = [{ ...lead, supplier: "Earlier", telegram: "@earlier" }];
+  const added = [match("Found", ["Bottle"]), log("KY-1", "Found", 1, contact)];
+  const history = [...added, offer("KY-0", "Earlier", -5)];
+  const rows = list(history, [r, old]);
+  assert.deepEqual(
+    rows.map((s) => [s.supplier, s.state, s.lead.telegram, s.lines]),
+    [
+      ["Earlier", "Not asked", "@earlier", [1]],
+      ["Shop", "Not asked", "@shop_one", [1]],
+      ["Found", "Not asked", "@found_one", [1]],
+    ],
+  );
+  // The owner's own item list outranks research.
+  assert.deepEqual(find("Shop", [match("Shop", [])]).lines, []);
+
+  // Only ask whether they fit until the buyer has answered.
+  assert.equal(nextMessage(r, [], find("Shop", [])), "check");
+  const ready = [brief("KY-1", 1)];
+  const shop = find("Shop", ready);
+  assert.equal(nextMessage(r, ready, shop), "quote");
+  // One message asks for the price and the papers, and never names the buyer.
+  const text = messageText("quote", r, ready, shop, "en", now);
+  assert.match(text, /100 pcs · Bottle[\s\S]*certificates[\s\S]*unit price/);
+  assert.doesNotMatch(text, /Secret NGO|Dara/);
+  const held = [...ready, ...allPapers("KY-1", "Shop", 1)];
+  assert.doesNotMatch(
+    messageText("quote", r, held, find("Shop", held), "en", now),
+    /certificates/,
+  );
+
+  // After the quote request, ask only for what is missing.
+  const asked = (message) =>
+    log("KY-1", "Shop", 9, { ...sent, sent: { ...sent.sent, message } });
+  const checked = [...ready, asked("check")];
+  assert.equal(nextMessage(r, checked, find("Shop", checked)), "quote");
+  const quoted = [...ready, asked("quote")];
+  assert.equal(nextMessage(r, quoted, find("Shop", quoted)), "follow");
+  assert.equal(find("Shop", quoted).state, "Waiting");
+  // Only a price that is not in writing yet needs confirming.
+  for (const written of [true, false]) {
+    const h = [...quoted, offer("KY-1", "Shop", 9.5, { written })];
+    const draft = messageText("confirm", r, h, find("Shop", h), "en", now);
+    assert.equal(draft === "", written);
+  }
+});
+
+test("an item list is strict and is never a supplier reply", () => {
+  const ok = { ...base, supplier: "Shop", stage: "Match", items: ["Bottle"] };
+  assert.ok(entry.safeParse(ok).success);
+  assert.ok(!entry.safeParse({ ...ok, items: undefined }).success);
+  assert.ok(!entry.safeParse({ ...ok, stage: "Lead" }).success);
+  assert.ok(!entry.safeParse({ ...ok, total: "5" }).success);
+  assert.equal(current([{ entry: ok }]).length, 0);
+  assert.equal(
+    followUps(request("KY-1"), [log("KY-1", "Shop", 1, ok)]).length,
+    0,
+  );
 });

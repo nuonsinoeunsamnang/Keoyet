@@ -7,16 +7,8 @@ import {
   type Inquiry,
   type Update,
 } from "@/lib/pilot";
-import type { Channel, Contact, Language } from "@/lib/outreach";
-import {
-  buyerQuestions,
-  confirmation,
-  followUpMessage,
-  followUps,
-  readiness,
-  type FollowUp,
-} from "@/lib/followup";
-import { ContactButtons } from "./contact";
+import type { Language } from "@/lib/outreach";
+import { buyerQuestions, readiness } from "@/lib/followup";
 
 const failed =
   "Save could not be confirmed. Check the history before retrying.";
@@ -45,26 +37,18 @@ export function LanguageChoice({
   );
 }
 
-// An editable draft. Nothing leaves this page until the owner sends it.
-// Give it a key made from its text, so a new draft replaces an old one.
+// An editable draft to copy. Give it a key made from its text, so a new draft
+// replaces an old one.
 export function MessageDraft({
   label,
   text: original,
   lang,
-  contact,
-  demo = false,
-  onSent,
 }: {
   label: string;
   text: string;
   lang?: Language;
-  contact?: Contact;
-  demo?: boolean;
-  onSent?: (channel: Channel) => Promise<void>;
 }) {
   const [text, edit] = useState(original);
-  const [opened, open] = useState<Channel>();
-  const [busy, lock] = useState(false);
   const [message, notify] = useState("");
   const field = useRef<HTMLTextAreaElement>(null);
   async function copy() {
@@ -74,21 +58,6 @@ export function MessageDraft({
     } catch {
       field.current?.select();
       notify("Copy the selected text.");
-    }
-    if (onSent)
-      open(contact?.telegram || !contact?.email ? "Telegram" : "Email");
-  }
-  async function confirm() {
-    if (!opened || !onSent) return;
-    lock(true);
-    try {
-      await onSent(opened);
-      open(undefined);
-      notify("Sent message logged.");
-    } catch {
-      notify(failed);
-    } finally {
-      lock(false);
     }
   }
   return (
@@ -105,26 +74,9 @@ export function MessageDraft({
         }}
       />
       <div className="line">
-        {contact && (
-          <ContactButtons
-            contact={contact}
-            text={text}
-            lang={lang}
-            demo={demo}
-            onOpen={(channel) => {
-              open(channel);
-              notify("");
-            }}
-          />
-        )}
         <button type="button" onClick={copy} disabled={!text.trim()}>
           Copy
         </button>
-        {opened && (
-          <button className="action" disabled={busy} onClick={confirm}>
-            {busy ? "Saving…" : "I sent it · Log " + opened}
-          </button>
-        )}
         <span role="status">{message}</span>
       </div>
     </div>
@@ -291,115 +243,5 @@ export function QuoteReady({
       )}
       <div role="status">{message}</div>
     </div>
-  );
-}
-
-export function FollowUpPanel({
-  request: r,
-  history,
-  demo,
-  onSent,
-}: {
-  request: Inquiry;
-  history: Update[];
-  demo: boolean;
-  onSent: (supplier: string, sent: NonNullable<Entry["sent"]>) => Promise<void>;
-}) {
-  const rows = followUps(r, history);
-  if (!rows.length)
-    return (
-      <p>Nobody has been contacted yet. Send the first message in Suppliers.</p>
-    );
-  return (
-    <>
-      <p>
-        Suppliers stay here until each quote is complete. You send every
-        message.
-      </p>
-      {!readiness(r, history).ready && (
-        <p>
-          This request is not ready to quote. Get the buyer’s answers under
-          Items before you chase prices.
-        </p>
-      )}
-      {rows.map((f) => (
-        <FollowUpCard
-          key={f.supplier}
-          f={f}
-          demo={demo}
-          onSent={(sent) => onSent(f.supplier, sent)}
-        />
-      ))}
-    </>
-  );
-}
-
-function FollowUpCard({
-  f,
-  demo,
-  onSent,
-}: {
-  f: FollowUp;
-  demo: boolean;
-  onSent: (sent: NonNullable<Entry["sent"]>) => Promise<void>;
-}) {
-  const [lang, choose] = useState<Language>("km");
-  const days = Math.floor((Date.now() - f.since) / 86400000);
-  const ask = f.state === "Declined" ? "" : followUpMessage(f, lang);
-  // Only a price that is not in writing yet needs the email.
-  const written =
-    f.state !== "Declined" && f.offers.some((o) => !o.offer.written)
-      ? confirmation(f, lang)
-      : "";
-  return (
-    <article>
-      <div className="line">
-        <b>{f.supplier}</b>
-        <em data-follow={f.state}>{f.state}</em>
-        <small>
-          {f.answered ? "Replied " : "Asked "}
-          {days < 1 ? "today" : days + (days === 1 ? " day ago" : " days ago")}
-        </small>
-      </div>
-      {f.state !== "Declined" && f.missing.length > 0 && (
-        <p>
-          <strong>Missing</strong> · {f.missing.map((g) => g.en).join(" · ")}
-        </p>
-      )}
-      {(ask || written) && <LanguageChoice lang={lang} choose={choose} />}
-      {ask && (
-        <details>
-          <summary>
-            {f.answered ? "Ask for what is missing" : "Send a reminder"}
-          </summary>
-          <MessageDraft
-            key={ask}
-            label={"Follow-up for " + f.supplier}
-            text={ask}
-            lang={lang}
-            contact={f.contact}
-            demo={demo}
-            onSent={(channel) => onSent({ channel, language: lang })}
-          />
-        </details>
-      )}
-      {written && (
-        <details>
-          <summary>Get the price confirmed by email</summary>
-          <MessageDraft
-            key={written}
-            label={"Price confirmation for " + f.supplier}
-            text={written}
-            lang={lang}
-            contact={{ email: f.contact.email }}
-            demo={demo}
-          />
-          <small>
-            When the supplier answers, save the offer again in Shortlist with
-            their email attached and “in writing” ticked.
-          </small>
-        </details>
-      )}
-    </article>
   );
 }
