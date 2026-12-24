@@ -12,6 +12,14 @@ Piper en_US-ljspeech-medium. LJ Speech, public domain recordings.
 https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/ljspeech/medium
 Piper phoneme IDs from the accompanying voice configuration.
 
+Khmer listening
+Kiri ASR Small by KiriTTS (Apache 2.0). The model is unchanged.
+https://huggingface.co/kiritts/kiri-asr-small
+Recognition engine from kiri-asr-js by KiriTTS (Apache 2.0), bundled unchanged.
+https://github.com/mrrtmob/kiri-asr-js
+https://www.apache.org/licenses/LICENSE-2.0
+Kiri ASR Medium is non-commercial. Do not switch to it without a licence.
+
 Runtime and audio libraries
 Microsoft ONNX Runtime Web 1.22.0 (MIT). Copyright Microsoft Corporation.
 https://github.com/microsoft/onnxruntime/tree/v1.22.0

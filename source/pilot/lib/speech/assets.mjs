@@ -5,6 +5,9 @@ const dir = resolve(process.argv[2] || "public/voice-v1");
 mkdirSync(dir, { recursive: true });
 for (const [source, name] of Object.entries({
   "lib/speech/worker.mjs": "worker.js",
+  "lib/speech/listen.mjs": "listen.mjs",
+  "lib/speech/kiri.mjs": "kiri.mjs",
+  "lib/speech/models.mjs": "models.mjs",
   "lib/speech/voice-text.mjs": "voice-text.mjs",
   "lib/speech/credits.txt": "credits.txt",
   "../../node_modules/onnxruntime-web/dist/ort.wasm.min.mjs": "runtime.mjs",

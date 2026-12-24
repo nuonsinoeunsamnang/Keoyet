@@ -2,6 +2,7 @@
 // model URL. No text, names, request IDs, or audio are sent to the host.
 import * as ort from "./runtime.mjs";
 import { Mp3Encoder } from "./mp3.mjs";
+import { loadModel } from "./models.mjs";
 import { speechChunks, voiceIds } from "./voice-text.mjs";
 const voices = {
   km: {
@@ -22,68 +23,6 @@ ort.env.wasm.wasmPaths = {
   mjs: new URL("./ort-wasm-simd-threaded.mjs", import.meta.url).href,
 };
 
-async function verified(bytes, model) {
-  const result = await crypto.subtle.digest("SHA-256", bytes);
-  const digest = Array.from(new Uint8Array(result), (n) =>
-    n.toString(16).padStart(2, "0"),
-  ).join("");
-  return digest === model.hash;
-}
-async function loadModel(model, file) {
-  let cache;
-  try {
-    cache = await caches.open("keoyet-voices-v1");
-    const hit = await cache.match(model.url);
-    if (hit) {
-      const bytes = await hit.arrayBuffer();
-      if (await verified(bytes, model)) return bytes;
-      await cache.delete(model.url);
-    }
-  } catch {
-    /* Private browsing can disable cache storage. */
-  }
-  let bytes;
-  if (file) {
-    if (file.size > 130000000)
-      throw new Error("Use the original voice file for the selected language.");
-    bytes = await file.arrayBuffer();
-  } else {
-    status("Downloading voice…");
-    const response = await fetch(model.url, {
-      credentials: "omit",
-      referrerPolicy: "no-referrer",
-    });
-    if (!response.ok || !response.body)
-      throw Error("Voice download unavailable.");
-    const reader = response.body.getReader(),
-      chunks = [];
-    let size = 0,
-      last = 0;
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      size += value.length;
-      if (size > 130000000) {
-        await reader.cancel();
-        throw Error("Unexpected voice file.");
-      }
-      chunks.push(value);
-      if (size - last >= 1000000) {
-        last = size;
-        status("Downloading voice · " + Math.floor(size / 1000000) + " MB");
-      }
-    }
-    bytes = await new Blob(chunks).arrayBuffer();
-  }
-  if (!(await verified(bytes, model)))
-    throw Error("Use the original voice file for the selected language.");
-  try {
-    await cache?.put(model.url, new Response(bytes));
-  } catch {
-    /* Still synthesize when storage is full. */
-  }
-  return bytes;
-}
 async function speak(text, lang, file) {
   const km = lang === "km",
     chunks = speechChunks(text, lang);
@@ -91,7 +30,11 @@ async function speak(text, lang, file) {
   status("Checking voice…");
   let bytes;
   try {
-    bytes = await loadModel(voices[lang], file);
+    bytes = await loadModel(
+      voices[lang],
+      (mb) => status("Downloading voice" + (mb ? " · " + mb + " MB" : "…")),
+      file,
+    );
   } catch {
     self.postMessage({
       download: voices[lang].url,
