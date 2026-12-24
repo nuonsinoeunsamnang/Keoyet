@@ -54,6 +54,8 @@ A request moves through three steps, and each supplier has one place.
 
 `deskSuppliers` in `lib/followup.ts` builds the list from research, suppliers the owner added (`Match` entries hold their items) and suppliers from earlier requests. `nextMessage` picks the draft: ask if they fit while the buyer's answers are missing, then ask for the price and papers together, then ask only for what is missing.
 
+The price request (`draftInquiry` in `lib/research.ts`) gives the goods and total quantity, then numbered questions, a reply date two days out and a call for the best price first. Items named `Goods, Place` with the same unit and specifications become one product with a quantity for each place, when the place is in the request's delivery. The supplier gives one unit price and a delivery cost for each place.
+
 "Add their reply" saves the words, files, prices and papers in one `POST /api/pilot`. The extra entries go in `also`, and all are saved or none. The desk no longer writes `Price record` or `For review` entries, but old ones stay valid and show in the history and in All suppliers.
 
 ## Supplier papers, offers and the buyer document

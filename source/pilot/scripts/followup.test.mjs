@@ -152,7 +152,9 @@ test("a request is ready to quote only when every answer is in", () => {
 test("the quote request carries the answers and never the buyer", () => {
   const r = request("KY-1");
   for (const lang of ["en", "km"]) {
-    const text = draftInquiry(lead, r.research.items, lang, answers);
+    const text = draftInquiry(lead, r.research.items, lang, {
+      brief: answers,
+    });
     assert.match(text, /30 days after delivery/);
     assert.match(text, lang === "km" ? /ឡូហ្គោ/ : /logo printing/);
     assert.doesNotMatch(text, /Secret NGO|Dara/);
@@ -355,7 +357,10 @@ test("one list holds every supplier, with the next message for each", () => {
   assert.equal(nextMessage(r, ready, shop), "quote");
   // One message asks for the price and the papers, and never names the buyer.
   const text = messageText("quote", r, ready, shop, "en", now);
-  assert.match(text, /100 pcs · Bottle[\s\S]*certificates[\s\S]*unit price/);
+  assert.match(
+    text,
+    /Bottle: 100 pcs[\s\S]*unit price[\s\S]*certificates[\s\S]*Please reply by/,
+  );
   assert.doesNotMatch(text, /Secret NGO|Dara/);
   const held = [...ready, ...allPapers("KY-1", "Shop", 1)];
   assert.doesNotMatch(

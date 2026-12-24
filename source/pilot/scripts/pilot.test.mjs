@@ -173,11 +173,11 @@ test("bilingual inquiries keep quantity, model and seller question separate from
       .success,
   );
   const km = draftInquiry(lead, [item], "km");
-  assert.match(km, /7 គ្រឿង · កង្ហារ F3/);
+  assert.match(km, /កង្ហារ F3៖ 7 គ្រឿង/);
   assert.match(km, /ពណ៌ខៀវ/);
-  assert.match(km, /មានក្នុងស្តុក/);
+  assert.match(km, /តម្លៃល្អបំផុត/);
   assert.doesNotMatch(km, /internal|private|In stock/);
-  assert.match(draftInquiry(lead, [item], "en"), /7 units · Fan F3/);
+  assert.match(draftInquiry(lead, [item], "en"), /Fan F3: 7 units/);
   for (const photo of [
     { line: 1, label: "Fan", data: "data:image/svg+xml;base64,PHN2Zz4=" },
     { line: 1, label: "Fan", data: "https://example.test/tracker.jpg" },
@@ -190,7 +190,50 @@ test("bilingual inquiries keep quantity, model and seller question separate from
     assert.equal(report.safeParse({ ...data, photos: [photo] }).success, false);
 });
 
-import { rankedLeads } from "../lib/research.ts";
+test("one product for three places is one line with a total and a split", () => {
+  const table = (place, khmer, quantity) => ({
+    name: "Table, " + place,
+    quantity,
+    unit: "units",
+    specs: "Steel, 1 m x 2 m. Price delivery to " + place + " separately.",
+    khmer: { name: "តុ, " + khmer, unit: "គ្រឿង", specs: "អ៊ីណុក។" },
+  });
+  const items = [
+    table("Takeo", "តាកែវ", 5),
+    table("Kampot", "កំពត", 3),
+    table("Pursat", "ពោធិ៍សាត់", 4),
+  ];
+  const lead = {
+    supplier: "Shop",
+    matches: items.map((_, n) => ({
+      line: n + 1,
+      check: "Do you make tables?",
+    })),
+  };
+  const places = "takeo, Kampot and Pursat";
+  const en = draftInquiry(lead, items, "en", { places });
+  assert.match(
+    en,
+    /• Table: 12 units in total\nSteel, 1 m x 2 m\.\nDeliver to: Takeo 5 · Kampot 3 · Pursat 4\n/,
+  );
+  assert.match(en, /delivery cost to each place/);
+  assert.equal(en.match(/Do you make tables/g).length, 1);
+  const km = draftInquiry(lead, items, "km", { places });
+  assert.match(km, /• តុ៖ សរុប 12 គ្រឿង\nអ៊ីណុក។\n/);
+  assert.match(km, /តាកែវ 5 · កំពត 3 · ពោធិ៍សាត់ 4/);
+  // Colours, different specifications and unknown places are not combined.
+  assert.equal(goods(items, "en").length, 3);
+  const other = { ...items[1], specs: "Wood." };
+  assert.equal(goods([items[0], other, items[2]], "en", places).length, 2);
+  assert.equal(
+    goods([items[0], { ...items[1], quantity: null }], "en", places)[0]
+      .quantity,
+    null,
+  );
+  assert.equal(goods([items[0]], "en", places)[0].name, "Table, Takeo");
+});
+
+import { goods, rankedLeads } from "../lib/research.ts";
 test("shop-type leads remain distinct and rank below direct evidence for each line", () => {
   const shop = {
     supplier: "installer",
