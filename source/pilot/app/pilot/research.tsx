@@ -14,6 +14,8 @@ import {
   draftInquiry,
   firstInquiry,
   rankedLeads,
+  registrationBadge,
+  registrationText,
 } from "@/lib/research";
 
 import type { Research } from "@/lib/research";
@@ -470,13 +472,48 @@ export default function ResearchPanel({
               return (
                 <article key={l.supplier}>
                   <div className="bar">
-                    <b>{l.supplier}</b>
+                    <div className="line">
+                      <b>{l.supplier}</b>
+                      <em
+                        className={
+                          "registration " +
+                          (l.registration?.status ?? "unchecked")
+                        }
+                      >
+                        {
+                          registrationBadge[
+                            l.registration?.status ?? "unchecked"
+                          ]
+                        }
+                      </em>
+                    </div>
                     <EditContact
                       lead={l}
                       source={saved?.entry.note}
                       save={onContact}
                     />
                   </div>
+                  {l.registration && (
+                    <p>
+                      {registrationText(l.registration)}
+                      {l.registration.url && (
+                        <>
+                          {" · "}
+                          <a
+                            href={l.registration.url}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            Register entry {l.registration.number}
+                          </a>
+                        </>
+                      )}
+                      <small>
+                        {l.registration.note && l.registration.note + " · "}
+                        Checked {l.registration.checkedOn}
+                      </small>
+                    </p>
+                  )}
                   {l.matches.map((m, i) => (
                     <div key={i} className="match">
                       <em>

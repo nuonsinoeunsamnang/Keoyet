@@ -2,7 +2,7 @@ import { z } from "zod";
 import { and, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { requests, researchJobs as jobs, updates } from "@/db/schema";
-import { report, photo } from "@/lib/research";
+import { report, photo, registration } from "@/lib/research";
 import { env } from "cloudflare:workers";
 import { access } from "@/lib/operator";
 
@@ -45,6 +45,7 @@ export async function GET(req: Request) {
       .orderBy(requests.receivedAt),
     db
       .select({
+        reference: jobs.reference,
         completed: jobs.completed,
         items: sql<string>`json_extract(${jobs.report}, '$.items')`,
         leads: sql<string>`json_extract(${jobs.report}, '$.leads')`,
@@ -66,6 +67,7 @@ export async function GET(req: Request) {
     {
       jobs: waiting,
       past: past.map((p) => ({
+        reference: p.reference,
         completed: p.completed,
         items: JSON.parse(p.items ?? "[]"),
         leads: JSON.parse(p.leads ?? "[]"),
@@ -135,6 +137,52 @@ export async function POST(req: Request) {
       }
     }
     return response(204);
+  }
+  // Add or refresh register checks on finished research, changing nothing else.
+  // It needs no one-use key, so only the research job may call it.
+  if (body.registrations !== undefined) {
+    if (!(await isResearcher(req))) return response(401);
+    const input = z
+      .object({
+        completed: z.string().datetime(),
+        registrations: z
+          .array(z.object({ supplier: z.string(), registration }).strict())
+          .min(1)
+          .max(80),
+      })
+      .safeParse(body);
+    if (!input.success) return response(422);
+    const { completed, registrations } = input.data;
+    const finished = and(
+      eq(jobs.reference, reference),
+      eq(jobs.completed, completed),
+      isNull(jobs.writeKey),
+    );
+    const row = await db
+      .select({ value: jobs.report })
+      .from(jobs)
+      .where(finished)
+      .get();
+    if (!row?.value) return response(409);
+    const checks = new Map(
+      registrations.map((r) => [r.supplier, r.registration]),
+    );
+    const known = new Set(row.value.leads.map((l) => l.supplier));
+    if ([...checks.keys()].some((s) => !known.has(s))) return response(422);
+    const saved = await db
+      .update(jobs)
+      .set({
+        report: {
+          ...row.value,
+          leads: row.value.leads.map((l) => ({
+            ...l,
+            registration: checks.get(l.supplier) ?? l.registration,
+          })),
+        },
+      })
+      .where(finished)
+      .returning({ ref: jobs.reference });
+    return response(saved.length ? 204 : 409);
   }
   // The hosting gateway owns Authorization. Bind the private one-time
   // credential to this submission in the same JSON envelope as the result.

@@ -32,6 +32,14 @@ export const sample: Inquiry = {
         supplier: "Supplier A",
         telegram: "@practice_only",
         email: "shop@example.test",
+        registration: {
+          status: "confirmed",
+          number: "00000000",
+          name: "PRACTICE COMPANY CO., LTD.",
+          url: "https://example.org/",
+          basis: ["phone"],
+          checkedOn: "2026-12-19",
+        },
         matches: [
           {
             line: 1,

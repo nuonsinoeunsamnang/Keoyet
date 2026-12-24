@@ -12,6 +12,9 @@ import urllib.request
 import uuid
 
 ORIGIN = "https://keoyet.nuonsinoeunsamnang.workers.dev"
+# Shared mail services, where only the full address identifies a shop.
+FREE_MAIL = {"gmail.com", "yahoo.com", "hotmail.com", "outlook.com", "icloud.com", "live.com", "online.com.kh"}
+REGISTER = "https://newapi-businessregistration.moc.gov.kh/front/public/search/"
 
 
 class FixedOrigin(urllib.request.HTTPRedirectHandler):
@@ -61,11 +64,74 @@ def pdf_candidates(path):
             os.path.isfile(f"{prefix}-{int(r[1]):03d}.png")]
 
 
+def phones(text):
+    """Local digits of each number, so 012 345 678 equals +855 12 345 678."""
+    digits = (re.sub(r"\D", "", p) for p in re.split(r"[/,;|]", text))
+    return {re.sub(r"^(?:00855|855|0)", "", d) for d in digits if len(d) >= 8}
+
+
+def register(client, data):
+    """Compare a shop's public contacts with the Ministry of Commerce register.
+
+    Uses the service behind the ministry's own search page. It matches only the
+    start of a name or number. Directors' details are never printed.
+    """
+    names = data["names"]
+    if not 0 < len(names) <= 6:
+        raise ValueError()
+    shop_phones = phones(" / ".join(data.get("phones", [])))
+    shop_emails = {e.strip().lower() for e in data.get("emails", [])}
+    shop_emails |= {e.split("@")[-1] for e in shop_emails} - FREE_MAIL
+
+    def read(path, body=None):
+        request = urllib.request.Request(
+            REGISTER + path, data=body and json.dumps(body).encode(),
+            headers={"Content-Type": "application/json"})
+        with client.open(request, timeout=25) as response:
+            return json.loads(response.read(2 * 1024 * 1024))["data"]
+
+    found, totals = {}, {}
+    for name in names:
+        if len(name.strip()) < 3:
+            raise ValueError()
+        # The service hangs unless every filter on the page is present.
+        result = read("entity", {
+            "txt_search": name.strip(), "company_type": "", "company_sub_type": "",
+            "marjor_share_nationality": "", "status": "", "business_objective": "",
+            "main_business_activity": "", "date_type": "registered_date",
+            "start_date": "", "date_operator": "EQ", "end_date": "", "province": "",
+            "page": 1, "limit": 12})
+        totals[name] = result["pagination"]["total"]
+        for company in result["companies"]:
+            found[company["_id"]] = company
+    companies = []
+    for key in list(found)[:12]:
+        c = read(key)
+        contact = c.get("contact") or {}
+        held = phones(" / ".join(str(contact.get(k) or "")
+                                 for k in ("phone", "mobile_phone", "telephone")))
+        email = str(contact.get("email") or "").strip().lower()
+        a = c.get("address") or {}
+        companies.append({
+            "number": c["single_id"], "name": c["name_en"], "khmer": c["name_kh"],
+            "status": c["status"], "registered": (c.get("reg_date") or "")[:10],
+            "address": [a.get("house_number"), a.get("street_number"),
+                        *((a.get(k) or {}).get("name_en")
+                          for k in ("village", "district", "province"))],
+            "url": "https://businessregistration.moc.gov.kh/en/view-instance/" + key,
+            "same": [k for k, hit in (("phone", held & shop_phones),
+                                      ("email", {email, email.split("@")[-1]} & (shop_emails - {""}))) if hit]})
+    print(json.dumps({"totals": totals, "opened": len(companies),
+                      "companies": companies}, ensure_ascii=False))
+
+
 def run(data):
     client = urllib.request.build_opener(FixedOrigin)
     # Cloudflare refuses the default Python name.
     client.addheaders = [("User-Agent", "keoyet-research")]
     action = data["action"]
+    if action == "register":
+        return register(client, data)
     if action == "jobs":
         # Saved to a private file, because the keys must not reach the transcript.
         # The Claude environment adds the research token to this request.
@@ -99,6 +165,15 @@ def run(data):
                 print(json.dumps({"review": pdf_candidates(f.name)}))
             except Exception:
                 print("Inspect the PDF manually. Automatic extraction incomplete.")
+        return
+    if action == "registrations":
+        # Add register checks to finished research. The environment adds the token.
+        payload = json.dumps({k: data[k] for k in ("reference", "completed", "registrations")},
+                             ensure_ascii=False).encode()
+        request = urllib.request.Request(ORIGIN + "/api/research", data=payload,
+                                         headers={"Content-Type": "application/json"})
+        with client.open(request, timeout=40) as response:
+            print("HTTP", response.status)
         return
     if action not in ("save", "photos"):
         raise ValueError()

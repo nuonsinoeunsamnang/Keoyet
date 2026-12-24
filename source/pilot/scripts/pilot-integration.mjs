@@ -689,6 +689,49 @@ try {
   console.log(
     "PASS: private supplier papers, evidence rule, per-item offer and buyer shortlist",
   );
+  const registration = {
+    status: "confirmed",
+    number: "00012345",
+    name: "SHOP CO., LTD.",
+    url: "https://register.example.test/entry",
+    basis: ["phone"],
+    checkedOn: "2026-12-24",
+  };
+  const recheck = (
+    status,
+    checks,
+    token = researchToken,
+    completed = next.checkedAt,
+  ) =>
+    check(
+      origin + "/api/research",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token && { authorization: "Bearer " + token }),
+        },
+        body: JSON.stringify({ reference, completed, registrations: checks }),
+      },
+      status,
+    );
+  const known = [{ supplier: "Shop", registration }];
+  await recheck(401, known, null);
+  await recheck(401, known, "wrong");
+  await recheck(422, [{ supplier: "Stranger", registration }]);
+  await recheck(422, [
+    { supplier: "Shop", registration: { ...registration, basis: [] } },
+  ]);
+  await recheck(409, known, researchToken, new Date(0).toISOString());
+  const unchecked = (await fetchData()).inbox[0];
+  await recheck(204, known);
+  const checked = (await fetchData()).inbox[0];
+  assert.deepEqual(checked.research.leads[0].registration, registration);
+  delete checked.research.leads[0].registration;
+  assert.deepEqual(checked, unchecked);
+  console.log(
+    "PASS: register checks need the research token, a known supplier and evidence, and change nothing else",
+  );
   const patch = {
     method: "PATCH",
     headers: { ...headers, origin, "Content-Type": "application/json" },
