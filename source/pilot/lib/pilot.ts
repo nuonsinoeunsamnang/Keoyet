@@ -97,6 +97,7 @@ const records = [
   "Reuse",
   "Match",
   "Closed",
+  "Fit",
 ] as const;
 export const entry = z
   .object({
@@ -137,6 +138,8 @@ export const entry = z
       .optional(),
     // Whether the business has stopped trading, which a register entry never shows.
     closed: z.boolean().optional(),
+    // Whether this supplier suits the request. "items" says for what.
+    fit: z.boolean().optional(),
     // The owner's list of what this supplier could sell, by item name.
     items: z.array(z.string().trim().min(1).max(180)).max(100).optional(),
     note: z.string().trim().min(1).max(3000),
@@ -196,7 +199,8 @@ export const entry = z
   .refine((e) => (e.stage === "Paper") === !!e.paper)
   .refine((e) => (e.stage === "Offer") === !!e.offer)
   .refine((e) => (e.stage === "Brief") === !!e.brief)
-  .refine((e) => (e.stage === "Match") === !!e.items)
+  .refine((e) => ["Match", "Fit"].includes(e.stage) === !!e.items)
+  .refine((e) => (e.stage === "Fit") === (e.fit !== undefined))
   .refine((e) => (e.stage === "Closed") === (e.closed !== undefined))
   .refine(
     (e) =>
@@ -209,6 +213,7 @@ export const entry = z
         "Reuse",
         "Match",
         "Closed",
+        "Fit",
       ].includes(e.stage) ||
       (!e.total && !e.verified),
   )
@@ -264,20 +269,32 @@ export const correctionFor = (updates: Update[], supplier: string) =>
     ({ entry: e }) =>
       e.registration && supplierKey(e.supplier) === supplierKey(supplier),
   );
-// The owner's latest word on whether this name still trades, from any request.
-export function closure(updates: Update[], supplier: string) {
+// The newest entry of one kind for this supplier name.
+function latest(updates: Update[], stage: Entry["stage"], supplier: string) {
   const key = supplierKey(supplier);
-  const last = updates
+  return updates
     .filter(
-      (u) =>
-        u.entry.stage === "Closed" && supplierKey(u.entry.supplier) === key,
+      (u) => u.entry.stage === stage && supplierKey(u.entry.supplier) === key,
     )
     .reduce<Update | undefined>(
       (a, b) => (a && a.created >= b.created ? a : b),
       undefined,
-    );
-  return last?.entry.closed ? last : undefined;
+    )?.entry;
 }
+// Whether the owner says this business stopped trading, in any request.
+export const closure = (updates: Update[], supplier: string) =>
+  !!latest(updates, "Closed", supplier)?.closed;
+// Whether the owner ruled it out for this request only.
+export const misfit = (
+  updates: Update[],
+  reference: string,
+  supplier: string,
+) =>
+  latest(
+    updates.filter((u) => u.reference === reference),
+    "Fit",
+    supplier,
+  )?.fit === false;
 export function current(updates: Update[]) {
   const seen = new Set<string>();
   return updates.filter(({ entry: e }) => {

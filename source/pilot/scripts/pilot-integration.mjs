@@ -432,6 +432,10 @@ try {
   await saveEvent(shut, 400);
   await saveEvent({ ...shut, closed: true });
   await saveEvent({ ...shut, closed: false });
+  const poor = { ...shut, stage: "Fit", fit: false, note: "Not a great fit." };
+  await saveEvent(poor, 400);
+  await saveEvent({ ...poor, items: ["Projector"] });
+  await saveEvent({ ...poor, fit: true, items: ["Projector"] });
   const answers = {
     supplier: "Buyer",
     stage: "Brief",

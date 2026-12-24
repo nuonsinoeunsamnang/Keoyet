@@ -4,6 +4,7 @@ import { Inbox, LockKeyhole, Paperclip } from "lucide-react";
 import type { Inquiry, Update } from "@/lib/pilot";
 import {
   deskSuppliers,
+  isOff,
   readiness,
   supplierMemory,
   type Known,
@@ -264,7 +265,9 @@ function Case({
     ["Request", gaps.length ? gaps.length + " still open" : ""],
     [
       "Suppliers",
-      waiting ? waiting + " need you" : suppliers.length + " found",
+      waiting
+        ? waiting + " need you"
+        : suppliers.filter((s) => !isOff(s)).length + " found",
     ],
     [
       "Buyer",

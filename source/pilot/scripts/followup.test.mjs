@@ -399,6 +399,25 @@ test("a closed supplier leaves every request until it is opened again", () => {
   assert.equal(shortlist(r, reopened, now)[0].rows.length, 1);
 });
 
+test("a poor fit leaves only its own request, and its items stay", () => {
+  const poor = (d, fit) =>
+    log("KY-1", "SHOP ", d, { stage: "Fit", fit, items: [] });
+  const find = (reference, h) =>
+    deskSuppliers(request(reference), h, new Map(), now).find(
+      (s) => s.key === "shop",
+    );
+  const priced = [offer("KY-1", "Shop", 2), offer("KY-2", "Shop", 2)];
+  const out = [...priced, poor(3, false)];
+  assert.equal(find("KY-1", out).state, "Not a fit");
+  assert.deepEqual(find("KY-1", out).lines, find("KY-1", priced).lines);
+  assert.equal(find("KY-2", out).state, find("KY-2", priced).state);
+  const rows = (reference, h) =>
+    shortlist(request(reference), h, now)[0].rows.length;
+  assert.equal(rows("KY-1", out), 0);
+  assert.equal(rows("KY-2", out), 1);
+  assert.equal(rows("KY-1", [poor(4, true), ...out]), 1);
+});
+
 test("an item list is strict and is never a supplier reply", () => {
   const ok = { ...base, supplier: "Shop", stage: "Match", items: ["Bottle"] };
   assert.ok(entry.safeParse(ok).success);

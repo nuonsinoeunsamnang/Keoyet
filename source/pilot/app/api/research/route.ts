@@ -55,10 +55,14 @@ export async function GET(req: Request) {
       .orderBy(desc(jobs.completed))
       .limit(50),
     db
-      .select({ created: updates.created, entry: updates.entry })
+      .select({
+        reference: updates.reference,
+        created: updates.created,
+        entry: updates.entry,
+      })
       .from(updates)
       .where(
-        sql`json_extract(${updates.entry}, '$.stage') in ('Price record', 'Offer', 'Paper', 'Declined', 'Closed')`,
+        sql`json_extract(${updates.entry}, '$.stage') in ('Price record', 'Offer', 'Paper', 'Declined', 'Closed', 'Fit')`,
       )
       .orderBy(desc(updates.created))
       .limit(500),
@@ -72,7 +76,7 @@ export async function GET(req: Request) {
         items: JSON.parse(p.items ?? "[]"),
         leads: JSON.parse(p.leads ?? "[]"),
       })),
-      suppliers: history.map(({ created, entry: e }) => ({
+      suppliers: history.map(({ reference, created, entry: e }) => ({
         created,
         supplier: e.supplier,
         stage: e.stage,
@@ -80,6 +84,7 @@ export async function GET(req: Request) {
         offer: e.offer,
         paper: e.paper,
         closed: e.closed,
+        ...(e.stage === "Fit" && { reference, fit: e.fit, items: e.items }),
       })),
     },
     { headers: { "Cache-Control": "no-store" } },

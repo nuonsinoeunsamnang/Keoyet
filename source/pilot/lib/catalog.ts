@@ -81,6 +81,7 @@ export function catalog(inbox: Inquiry[], history: Update[], query = "") {
           "Reuse",
           "Match",
           "Closed",
+          "Fit",
         ].includes(e.stage)
       )
         continue;
