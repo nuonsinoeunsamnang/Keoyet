@@ -618,7 +618,7 @@ function Send({
         ref={field}
         aria-label={"Message to " + s.supplier}
         lang={lang}
-        rows={Math.min(16, text.split("\n").length + 4)}
+        rows={Math.min(26, text.split("\n").length + 4)}
         value={text}
         onChange={(e) => {
           edit(e.target.value);

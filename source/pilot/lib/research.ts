@@ -211,18 +211,79 @@ const askPapers = {
   en: "Is your business registered, with this year's patent tax certificate? If so, please send the registration number and photos of the certificates with the QR codes visible.",
   km: "តើអាជីវកម្មរបស់អ្នកបានចុះបញ្ជី និងមានប៉ាតង់ឆ្នាំនេះទេ? បើមាន សូមផ្ញើលេខចុះបញ្ជី និងរូបថតវិញ្ញាបនបត្រ ដែលឃើញ QR កូដច្បាស់។",
 };
+type Item = Research["items"][number];
+type Goods = Pick<Item, "name" | "quantity" | "unit" | "specs"> & {
+  // Set when the same goods go to more than one place.
+  places?: { name: string; quantity: number | null }[];
+  items: Item[];
+};
+// What a supplier has to price. Lines named "Goods, Place" with the same unit
+// and specifications are one product, delivered to several places. A place has
+// to appear in the request's delivery, so "Shirt, Red" stays its own product.
+export function goods(
+  items: Item[],
+  language: "en" | "km",
+  delivery = "",
+): Goods[] {
+  const found = new Map<string, Goods>();
+  const split = (name: string) => name.match(/^(.+?)\s*,\s*([^,]+)$/);
+  const sentences = (specs: string) => specs.split(/(?<=[.។])\s*(?=\D)/);
+  items.forEach((item, n) => {
+    const text = language === "km" && item.khmer ? item.khmer : item;
+    const { unit, specs } = text;
+    const { quantity } = item;
+    const place = split(item.name)?.[2];
+    const parts = split(text.name);
+    const line = { name: text.name, quantity, unit, specs, items: [item] };
+    if (
+      !parts ||
+      !place ||
+      !delivery.toLowerCase().includes(place.toLowerCase())
+    ) {
+      found.set(String(n), line);
+      return;
+    }
+    const [, name, shown] = parts;
+    const key = JSON.stringify([name, unit, specs.split(shown).join("")]);
+    const same = found.get(key);
+    const stop = { name: shown, quantity };
+    if (!same) {
+      found.set(key, { ...line, places: [stop] });
+      return;
+    }
+    same.name = name;
+    same.quantity =
+      same.quantity === null || quantity === null
+        ? null
+        : same.quantity + quantity;
+    // Sentences about one place are covered by the delivery line.
+    const mine = sentences(specs);
+    same.specs =
+      sentences(same.specs)
+        .filter((x) => mine.includes(x))
+        .join(" ") || same.specs;
+    same.places!.push(stop);
+    same.items.push(item);
+  });
+  return [...found.values()].map((g) =>
+    g.places?.length === 1 ? { ...g, places: undefined } : g,
+  );
+}
+const wantedBy = (lead: Research["leads"][number], items: Item[]) =>
+  [...new Set(lead.matches.map((m) => m.line))].map((n) => items[n - 1]);
+
 // Ask about registration and payment before specifications, so neither side
 // prices an order the buyer cannot place.
 export function firstInquiry(
   lead: Research["leads"][number],
   items: Research["items"],
   language: "en" | "km" = "en",
+  delivery = "",
 ) {
   const km = language === "km";
-  const names = [...new Set(lead.matches.map((m) => m.line))].map((n) => {
-    const i = items[n - 1];
-    return "• " + (km && i.khmer ? i.khmer.name : i.name);
-  });
+  const names = goods(wantedBy(lead, items), language, delivery).map(
+    (g) => "• " + g.name,
+  );
   if (km)
     return [
       "សួស្តី " + lead.supplier + "! យើងកំពុងស្វែងរកអ្នកផ្គត់ផ្គង់សម្រាប់៖",
@@ -247,68 +308,143 @@ export function firstInquiry(
     "Thank you!",
   ].join("\n");
 }
+// One message that can bring back a complete quote: what, how many and where,
+// then numbered questions the supplier can answer one by one.
 export function draftInquiry(
   lead: Research["leads"][number],
   items: Research["items"],
   language: "en" | "km" = "en",
-  brief?: Entry["brief"],
-  // Ask for the certificates too, so one message can bring a complete quote.
-  papers = false,
+  {
+    brief,
+    places = brief?.delivery,
+    papers = false,
+    replyBy,
+  }: {
+    brief?: Entry["brief"];
+    // Every delivery place named in the request, to combine split lines.
+    places?: string;
+    // Ask for the certificates in the same message.
+    papers?: boolean;
+    replyBy?: Date;
+  } = {},
 ) {
   const km = language === "km";
-  const logo = (name: string) =>
-    brief?.items.some((x) => x.item === name && x.artwork === "Have it")
-      ? km
-        ? " (បោះពុម្ពឡូហ្គោ យើងមានឯកសាររចនា)"
-        : " (with logo printing, artwork available)"
-      : "";
-  const lines = [...new Set(lead.matches.map((m) => m.line))].map((n) => {
-    const i = items[n - 1];
-    if (km && i.khmer)
-      return [
-        i.quantity ?? "មិនទាន់កំណត់ចំនួន",
-        i.khmer.unit,
-        "·",
-        i.khmer.name,
-        "—",
-        i.khmer.specs + logo(i.name),
-      ].join(" ");
-    return summary(i) + " — " + i.specs + logo(i.name);
+  const say = (en: string, kh: string) => (km ? kh : en);
+  const list = goods(wantedBy(lead, items), language, places);
+  const lines = list.flatMap((g) => [
+    "• " +
+      g.name +
+      say(": ", "៖ ") +
+      (g.quantity === null
+        ? say("quantity to be confirmed", "មិនទាន់កំណត់ចំនួន")
+        : (g.places ? say("", "សរុប ") : "") +
+          g.quantity +
+          " " +
+          g.unit +
+          (g.places ? say(" in total", "") : "")),
+    g.specs,
+    ...(brief?.items.some(
+      (x) =>
+        x.artwork === "Have it" && g.items.some(({ name }) => name === x.item),
+    )
+      ? [
+          say(
+            "With logo printing. We have the artwork.",
+            "មានបោះពុម្ពឡូហ្គោ។ យើងមានឯកសាររចនា។",
+          ),
+        ]
+      : []),
+    ...(g.places
+      ? [
+          say("Deliver to: ", "ដឹកជញ្ជូនទៅ៖ ") +
+            g.places
+              .map((p) => [p.name, p.quantity ?? "?"].join(" "))
+              .join(" · "),
+        ]
+      : []),
+  ]);
+  const terms = (
+    [
+      [
+        say("Deliver to", "ទីកន្លែងដឹកជញ្ជូន"),
+        // Already listed with the quantities when every product is split.
+        list.every((g) => g.places) ? "" : brief?.delivery,
+      ],
+      [say("Needed by", "ត្រូវការត្រឹម"), brief?.neededBy],
+      [say("Payment", "ការទូទាត់"), brief?.payment],
+      [say("Invoice to", "ចេញវិក្កយបត្រជូន"), brief?.invoice],
+    ] as const
+  ).flatMap(([label, value]) =>
+    value ? [label + say(": ", "៖ ") + value] : [],
+  );
+  // One question about each product is enough, even when it has three lines.
+  const checks = list.flatMap((g) => {
+    const match = lead.matches.find((m) => g.items.includes(items[m.line - 1]));
+    return match ? [(km && match.checkKm) || match.check] : [];
   });
-  const terms = brief
-    ? (
-        [
-          ["Deliver to", "ទីកន្លែងដឹកជញ្ជូន", brief.delivery],
-          ["Needed by", "ត្រូវការត្រឹម", brief.neededBy],
-          ["Payment", "ការទូទាត់", brief.payment],
-          ["Invoice to", "ចេញវិក្កយបត្រជូន", brief.invoice],
-        ] as const
-      )
-        .filter(([, , value]) => value)
-        .map(([en, kh, value]) => (km ? kh : en) + ": " + value)
-    : [];
-  if (terms.length) terms.push("");
-  const checks = [
-    ...new Set(
-      lead.matches.map((m) => (km && m.checkKm ? m.checkKm : m.check)),
+  const split = list.some((g) => g.places);
+  const asks = [
+    say(
+      "Your best unit price for the full quantity. Is VAT included?",
+      "តម្លៃល្អបំផុតក្នុងមួយឯកតា សម្រាប់ចំនួនសរុប។ តើរួមបញ្ចូល VAT ឬទេ?",
     ),
-  ].filter(Boolean);
-  if (papers) checks.push(askPapers[language]);
-  if (km)
-    return [
-      "សួស្តី " + lead.supplier + " សូមជួយផ្តល់សម្រង់តម្លៃសម្រាប់ទំនិញខាងក្រោម៖",
-      ...lines,
-      "",
-      ...terms,
-      ...checks,
-      "សូមបញ្ជាក់ចំនួនដែលមានក្នុងស្តុក តម្លៃល្អបំផុតក្នុងមួយឯកតាសម្រាប់ចំនួនសរុបនេះ ថាតើតម្លៃរួមបញ្ចូលអាករលើតម្លៃបន្ថែម (VAT) ឬទេ ថ្លៃនិងរយៈពេលដឹកជញ្ជូន ការធានា និងលក្ខខណ្ឌទូទាត់ប្រាក់។ នេះគ្រាន់តែជាការសាកសួរតម្លៃប៉ុណ្ណោះ។ សូមអរគុណ!",
-    ].join("\n");
+    split
+      ? say(
+          "The delivery cost to each place, separate from the unit price.",
+          "ថ្លៃដឹកជញ្ជូនទៅកន្លែងនីមួយៗ ដោយឡែកពីតម្លៃទំនិញ។",
+        )
+      : say("The delivery cost.", "ថ្លៃដឹកជញ្ជូន។"),
+    say("How many days until delivery?", "តើត្រូវការប៉ុន្មានថ្ងៃ ទើបដឹកជញ្ជូនដល់?"),
+    say(
+      "Your payment terms, warranty, and how long this price is valid.",
+      "លក្ខខណ្ឌទូទាត់ប្រាក់ ការធានា និងរយៈពេលដែលតម្លៃនេះមានសុពលភាព។",
+    ),
+    ...new Set(checks.filter(Boolean)),
+    ...(papers ? [askPapers[language]] : []),
+  ];
+  const date = replyBy?.toLocaleDateString(km ? "km-KH-u-nu-latn" : "en-GB", {
+    timeZone: "Asia/Phnom_Penh",
+    day: "numeric",
+    month: "long",
+  });
   return [
-    "Hi " + lead.supplier + ", could you quote the following?",
-    ...lines,
-    "",
-    ...terms,
-    ...checks,
-    "Please confirm availability, your best unit price for the full quantity, VAT, delivery charges, lead time, warranty and payment terms. This is a price inquiry only. Thank you!",
-  ].join("\n");
+    say(
+      `Hi ${lead.supplier}! This is Keoyet. We are collecting quotes for a buyer. Could you quote:`,
+      `សួស្តី ${lead.supplier}! យើងមកពី Keoyet។ យើងកំពុងប្រមូលសម្រង់តម្លៃសម្រាប់អ្នកទិញ។ សូមជួយផ្តល់តម្លៃសម្រាប់៖`,
+    ),
+    lines.join("\n"),
+    terms.join("\n"),
+    [
+      say("Please reply with:", "សូមឆ្លើយតបចំណុចទាំងនេះ៖"),
+      ...asks.map((a, n) => n + 1 + ". " + a),
+    ].join("\n"),
+    [
+      say(
+        "We compare several suppliers, so please send your best price first.",
+        "យើងប្រៀបធៀបអ្នកផ្គត់ផ្គង់ច្រើន ដូច្នេះសូមផ្តល់តម្លៃល្អបំផុតតាំងពីដំបូង។",
+      ),
+      list.length > 1 &&
+        say(
+          "Is it cheaper if the buyer takes all the items from you?",
+          "បើអ្នកទិញយកទំនិញទាំងអស់ពីអ្នក តើអាចចុះតម្លៃបានទេ?",
+        ),
+      say(
+        "If a similar size or material costs less, please tell us.",
+        "បើមានទំហំ ឬសម្ភារៈស្រដៀងគ្នាដែលថោកជាង សូមប្រាប់យើងផង។",
+      ),
+    ]
+      .filter(Boolean)
+      .join(" "),
+    [
+      date && say(`Please reply by ${date}.`, `សូមឆ្លើយតបត្រឹមថ្ងៃទី ${date}។`),
+      say(
+        "If you cannot supply this, please let us know. This is a price request, not an order. Thank you!",
+        "បើអ្នកមិនអាចផ្គត់ផ្គង់បាន សូមប្រាប់យើងផង។ នេះគ្រាន់តែជាការសួរតម្លៃ មិនមែនជាការបញ្ជាទិញទេ។ សូមអរគុណ!",
+      ),
+    ]
+      .filter(Boolean)
+      .join(" "),
+  ]
+    .filter(Boolean)
+    .join("\n\n");
 }

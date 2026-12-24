@@ -19,6 +19,7 @@ import {
 import {
   draftInquiry,
   firstInquiry,
+  goods,
   rankedLeads,
   type Research,
 } from "./research.ts";
@@ -156,6 +157,12 @@ export function buyerQuestions(r: Inquiry, updates: Update[], lang: Language) {
     km ? "សូមអរគុណ!\nKeoyet" : "Thank you!\nKeoyet",
   ].join("\n\n");
 }
+
+// Every place named by the buyer or the owner, to spot one product split by place.
+const placesFor = (r: Inquiry, updates: Update[]) =>
+  [r.delivery, latestBrief(r, updates)?.entry.brief?.delivery]
+    .filter(Boolean)
+    .join(", ");
 
 // 2. What do we remember about a supplier?
 
@@ -425,7 +432,9 @@ export function followUps(
         (n) => lines[n - 1].item,
       );
       const names = (km: boolean) =>
-        wanted.map((i) => (km && i.khmer?.name) || i.name).join(", ");
+        goods(wanted, km ? "km" : "en", placesFor(r, updates))
+          .map((g) => g.name)
+          .join(", ");
       const all: Gap[] = offers.length
         ? offers.flatMap((o) => o.gaps)
         : [
@@ -600,15 +609,16 @@ export function messageText(
       ? confirmation(s.talk, lang)
       : "";
   if (!s.lines.length) return "";
-  if (kind === "check") return firstInquiry(s.lead, items, lang);
+  const places = placesFor(r, updates);
+  if (kind === "check") return firstInquiry(s.lead, items, lang, places);
   const held = paperHistory(r.reference, updates, s.supplier);
-  return draftInquiry(
-    s.lead,
-    items,
-    lang,
-    latestBrief(r, updates)?.entry.brief,
-    paperGaps(held, s.supplier, today(now)).length > 0,
-  );
+  return draftInquiry(s.lead, items, lang, {
+    brief: readiness(r, updates).brief,
+    places,
+    papers: paperGaps(held, s.supplier, today(now)).length > 0,
+    // The reminder is due the same day.
+    replyBy: new Date(now + followUpDays * day),
+  });
 }
 
 const vatText: Record<NonNullable<Entry["offer"]>["vat"], Text> = {
