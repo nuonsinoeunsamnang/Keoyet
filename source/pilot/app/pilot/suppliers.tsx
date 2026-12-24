@@ -46,6 +46,7 @@ import {
   VoiceNote,
 } from "./contact";
 import { LanguageChoice } from "./followup";
+import { isRecording, Recording } from "./listen";
 import { Registration } from "./registration";
 import { Pictures } from "./research";
 import { FileLinks } from "./shortlist";
@@ -688,8 +689,8 @@ function Message({
       {kind === "quote" && <Pictures data={r.research} lines={s.lines} />}
       {kind === "confirm" && (
         <small>
-          When they confirm, add their reply with the same price and leave
-          “phone or voice call” unticked.
+          When they confirm, add their reply with the same price and leave “call
+          or voice note” unticked.
         </small>
       )}
     </>
@@ -818,6 +819,9 @@ function Reply({
   );
   const [ticked, tick] = useState<string[]>([]);
   const [declined, refuse] = useState(false);
+  const [spoken, say] = useState(!!last && !last.written);
+  const [recordings, record] = useState<File[]>([]);
+  const words = useRef<HTMLTextAreaElement>(null);
   const [busy, lock] = useState(false);
   const [message, notify] = useState("");
   const held = papers(
@@ -878,7 +882,7 @@ function Reply({
         delivery: text("delivery"),
         payment: text("payment"),
         validUntil: text("validUntil") || undefined,
-        written: !fields.has("spoken"),
+        written: !spoken,
       };
       const old = offers.get(line);
       const same =
@@ -909,12 +913,35 @@ function Reply({
     <form className="reply" onSubmit={submit}>
       <label>
         Paste what they wrote
-        <textarea name="note" rows={4} />
+        <textarea ref={words} name="note" rows={4} />
       </label>
       <label>
-        Files or photos they sent
-        <input type="file" name="file" multiple />
+        Files, photos or voice notes they sent
+        <input
+          type="file"
+          name="file"
+          multiple
+          onChange={(e) => {
+            const heard = [...(e.target.files ?? [])].filter(isRecording);
+            record(heard);
+            if (heard.length) say(true);
+          }}
+        />
       </label>
+      {recordings.map((f, i) => (
+        <Recording
+          key={i + f.name + f.lastModified}
+          file={f}
+          onText={(text) => {
+            const box = words.current;
+            // The label tells later readers that a computer wrote this.
+            if (box)
+              box.value = [box.value.trim(), "[Voice note] " + text]
+                .filter(Boolean)
+                .join("\n");
+          }}
+        />
+      ))}
       <label className="check">
         <input
           type="checkbox"
@@ -1007,10 +1034,10 @@ function Reply({
                   <label className="check">
                     <input
                       type="checkbox"
-                      name="spoken"
-                      defaultChecked={last && !last.written}
+                      checked={spoken}
+                      onChange={(e) => say(e.target.checked)}
                     />
-                    This was a phone or voice call, not in writing
+                    They said this in a call or voice note, not in writing
                   </label>
                 </>
               )}

@@ -51,6 +51,8 @@ The price request (`draftInquiry` in `lib/research.ts`) gives the goods and tota
 
 Most small shops publish only a phone number. "Call" dials it, and "Telegram" opens the username or, without one, the chat for that number. The link works only if the shop uses Telegram on that number and lets people find it, so call when it fails. Office lines get "Call" only.
 
+A voice note attached to a reply can be played and turned into Khmer text on the device ("Write it down", `app/pilot/listen.tsx` and `lib/speech/listen.mjs`). The text is a draft: in our test on clear public recordings about 3 numbers in 10 were wrong, mostly dropped zeros. So the desk never fills a price from it, marks the price as spoken, and saves the recording with the reply. Ask for the price in writing. It uses Kiri ASR Small (Apache 2.0). Kiri ASR Medium is non-commercial, so do not switch without a licence.
+
 "Add their reply" saves the words, files, prices and papers in one `POST /api/pilot`. The extra entries go in `also`, and all are saved or none. The desk no longer writes `Price record` or `For review` entries, but old ones stay valid and show in the history and in All suppliers.
 
 ## Supplier papers, offers and the buyer document

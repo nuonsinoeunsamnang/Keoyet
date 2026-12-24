@@ -108,11 +108,25 @@ try {
   await desk.getByLabel("Paste what they wrote").fill("$131 each, in stock.");
   await desk.getByLabel("Price per units").fill("131");
   await desk.locator('[name="vat"]').selectOption("Included");
-  await desk.getByLabel("Files or photos they sent").setInputFiles({
+  // A voice note can be played and written down, and its price counts as spoken.
+  // The writing itself needs a 27 MB model, so it is checked by hand.
+  const attach = desk.getByLabel("Files, photos or voice notes they sent");
+  const spoken = desk.getByLabel("They said this in a call or voice note");
+  await attach.setInputFiles({
+    name: "voice.oga",
+    mimeType: "",
+    buffer: Buffer.from("not a recording"),
+  });
+  assert.ok(await spoken.isChecked());
+  await desk.getByRole("button", { name: "Write it down" }).click();
+  await desk.getByText("This browser can’t open the recording.").waitFor();
+  await spoken.uncheck();
+  await attach.setInputFiles({
     name: "certificate.pdf",
     mimeType: "application/pdf",
     buffer: Buffer.from("%PDF-1.5 practice"),
   });
+  assert.equal(await desk.getByLabel("Play voice.oga").count(), 0);
   await desk.getByLabel("Registration certificate").check();
   await shot(desk, "2-reply");
   await desk.getByRole("button", { name: "Save reply" }).click();
