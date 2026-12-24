@@ -20,7 +20,7 @@ const item = z
     terms: z.array(required.max(180)).min(1).max(8),
   })
   .strict();
-const link = z
+export const link = z
   .string()
   .url()
   .max(1000)

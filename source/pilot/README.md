@@ -50,6 +50,7 @@ The Shortlist tab turns replies into the buyer's document. Papers and offers are
 
 - A supplier counts toward the three only with business registration, a current patent tax certificate, a known VAT status and a written offer that covers quantity, VAT, delivery and payment. Any other supplier shows its gaps.
 - `Received` and `Checked` need a saved file for the same supplier, paper and year. `Checked` also records the date and method, and the buyer sees both.
+- The registration badge under Suppliers comes from research. "Correct registration" saves the owner's own finding as a `pilot_updates` entry, with how they know. It outranks research for the same supplier name in every request, and new research never changes it. It does not replace a certificate on the shortlist.
 - Before marking a certificate Checked, scan its QR code. A certificate of incorporation must open on exactly `verify.gov.kh`; those issued before August 2024 may have no code. Check patent tax and VAT certificates in the tax department's GDT Check & Track app. Compare the name and number shown there with the paper, and record the method.
 - Last year's patent tax certificate counts until 31 March, the end of the renewal period, and is marked as due. Confirm this reading with a pilot buyer.
 - An offer belongs to one line of the item list. Correcting the list or logging the supplier as Declined removes it.

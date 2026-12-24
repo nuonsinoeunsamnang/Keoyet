@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { StoredFile } from "./files";
+import { registration } from "./research.ts";
 export const stages = [
   "Lead",
   "Waiting for reply",
@@ -54,7 +55,14 @@ const offer = z
   })
   .strict();
 // Records kept beside the conversation. None of them is a supplier's reply status.
-const records = ["Outreach", "Contact", "Paper", "Offer", "Shared"] as const;
+const records = [
+  "Outreach",
+  "Contact",
+  "Registration",
+  "Paper",
+  "Offer",
+  "Shared",
+] as const;
 export const entry = z
   .object({
     supplier: z.string().trim().min(1).max(120),
@@ -73,6 +81,12 @@ export const entry = z
           .regex(/^@[a-z0-9_]{4,32}$/i)
           .nullable(),
       })
+      .strict()
+      .optional(),
+    // The owner's own finding. It outranks the register check in the research.
+    registration: registration
+      .innerType()
+      .pick({ status: true, number: true, url: true })
       .strict()
       .optional(),
     sent: z
@@ -134,11 +148,12 @@ export const entry = z
       ? !!e.price && !e.total && !e.verified
       : !e.price,
   )
+  .refine((e) => (e.stage === "Registration") === !!e.registration)
   .refine((e) => (e.stage === "Paper") === !!e.paper)
   .refine((e) => (e.stage === "Offer") === !!e.offer)
   .refine(
     (e) =>
-      !["Paper", "Offer", "Shared"].includes(e.stage) ||
+      !["Registration", "Paper", "Offer", "Shared"].includes(e.stage) ||
       (!e.total && !e.verified),
   )
   .refine(
@@ -187,6 +202,12 @@ export function matchesQuote(quote: Entry, paid: Entry) {
 }
 export const supplierKey = (s: string) =>
   s.normalize("NFKC").toLowerCase().trim().replace(/\s+/gu, " ");
+// The newest finding for this supplier name, from any request.
+export const correctionFor = (updates: Update[], supplier: string) =>
+  updates.find(
+    ({ entry: e }) =>
+      e.registration && supplierKey(e.supplier) === supplierKey(supplier),
+  );
 export function current(updates: Update[]) {
   const seen = new Set<string>();
   return updates.filter(({ entry: e }) => {
@@ -210,6 +231,8 @@ export function question(e: Entry) {
       return "Can you confirm stock for the full quantity and the total including delivery and tax?";
     case "Contact":
       return "Check the supplier contact before sending.";
+    case "Registration":
+      return "Ask for the registration certificate.";
     case "Outreach":
       return "Wait for a supplier reply.";
     case "Price record":
