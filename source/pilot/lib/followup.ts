@@ -1,5 +1,6 @@
 import {
   closure,
+  misfit,
   correctionFor,
   supplierKey,
   type Entry,
@@ -226,7 +227,7 @@ export function leadsFor(r: Inquiry, updates: Update[]) {
         (l) => supplierKey(l.supplier) === key,
       );
       const logs = mine.filter((u) => supplierKey(u.entry.supplier) === key);
-      const picked = logs.find((u) => u.entry.items)?.entry.items;
+      const picked = logs.find((u) => u.entry.stage === "Match")?.entry.items;
       const offered = logs.flatMap((u) => u.entry.offer?.item ?? []);
       const matches = items.flatMap((item, n) => {
         const own = found?.matches.filter((m) => m.line === n + 1) ?? [];
@@ -527,8 +528,12 @@ export const deskGroups = [
   { title: "Waiting for a reply", states: ["Waiting"] },
   { title: "Complete", states: ["Complete"] },
   { title: "Cannot supply", states: ["Declined"] },
+  { title: "Not a great fit", states: ["Not a fit"] },
   { title: "Closed", states: ["Closed"] },
 ];
+// Ruled out by the owner, with one press to undo.
+export const isOff = (s: Pick<DeskSupplier, "state">) =>
+  s.state === "Closed" || s.state === "Not a fit";
 
 export function deskSuppliers(
   r: Inquiry,
@@ -560,7 +565,9 @@ export function deskSuppliers(
       talk,
       state: closure(updates, key)
         ? ("Closed" as const)
-        : (talk?.state ?? ("Not asked" as const)),
+        : misfit(updates, r.reference, key)
+          ? ("Not a fit" as const)
+          : (talk?.state ?? ("Not asked" as const)),
     };
   });
   type Row = (typeof rows)[number];

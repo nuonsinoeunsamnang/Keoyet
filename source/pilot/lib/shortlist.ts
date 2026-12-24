@@ -1,5 +1,6 @@
 import {
   closure,
+  misfit,
   current,
   paperKinds,
   supplierKey,
@@ -168,7 +169,7 @@ export function shortlist(r: Inquiry, updates: Update[], now = Date.now()) {
       const key = supplierKey(u.entry.supplier);
       if (!o || o.line !== index + 1 || seen.has(key)) return [];
       seen.add(key);
-      if (closure(updates, key)) return [];
+      if (closure(updates, key) || misfit(updates, r.reference, key)) return [];
       // Never carry a price over to a corrected list or past a refusal.
       const reply = replies.find((x) => supplierKey(x.entry.supplier) === key);
       if (

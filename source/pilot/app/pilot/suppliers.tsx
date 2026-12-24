@@ -8,12 +8,15 @@ import {
   type Entry,
   type Inquiry,
   type Update,
+  misfit,
+  misfitReasons,
 } from "@/lib/pilot";
 import { validateFiles } from "@/lib/request";
 import { registrationBadge, summary } from "@/lib/research";
 import {
   deskGroups,
   deskSuppliers,
+  isOff,
   leadsFor,
   memoryText,
   messageKinds,
@@ -86,7 +89,13 @@ export default function SuppliersPanel({
   // On a phone the list and the supplier take turns.
   const [opened, open] = useState(false);
   const [adding, add] = useState(false);
-  const [message, notify] = useState("");
+  const [message, say] = useState("");
+  // The supplier just ruled out, while the owner can still add why.
+  const [ruled, ask] = useState<Draft>();
+  const notify = (text: string, about?: Draft) => {
+    say(text);
+    ask(about);
+  };
   const items = r.research?.items ?? [];
   const all = deskSuppliers(r, history, known);
   const shown = all.filter((s) => !line || s.lines.includes(line));
@@ -223,6 +232,35 @@ export default function SuppliersPanel({
           Back to list
         </button>
         <div role="status">{message}</div>
+        {ruled && (
+          <div
+            className="line"
+            role="group"
+            aria-label="Why it does not fit"
+            style={{ marginBottom: 24 }}
+          >
+            <span>Why not {ruled.supplier}? (optional)</span>
+            {misfitReasons.map((reason) => (
+              <button
+                key={reason}
+                type="button"
+                style={{ margin: 0 }}
+                onClick={async () => {
+                  // One tap, one entry.
+                  ask(undefined);
+                  try {
+                    await save([{ ...ruled, reason }]);
+                    say("Saved: " + ruled.supplier + ", " + reason + ".");
+                  } catch {
+                    say(unsaved);
+                  }
+                }}
+              >
+                {reason}
+              </button>
+            ))}
+          </div>
+        )}
         {adding ? (
           <AddSupplier
             request={r}
@@ -249,6 +287,13 @@ export default function SuppliersPanel({
               demo={demo}
               save={save}
               onSent={(how) => sent(row, how)}
+              onOff={() => {
+                const rest = order.slice(order.indexOf(row) + 1);
+                const next = [...rest, ...order].find(
+                  (x) => x.key !== row.key && !isOff(x),
+                );
+                pick((next ?? row).key);
+              }}
               notify={notify}
             />
           )
@@ -259,7 +304,7 @@ export default function SuppliersPanel({
 }
 
 function status(s: DeskSupplier) {
-  if (!s.talk || s.state === "Declined" || s.state === "Closed") return "";
+  if (!s.talk || s.state === "Declined" || isOff(s)) return "";
   const days = Math.floor((Date.now() - s.talk.since) / 86400000);
   const when =
     (s.talk.answered ? "Replied " : "Asked ") +
@@ -278,6 +323,7 @@ function Supplier({
   demo,
   save,
   onSent,
+  onOff,
   notify,
 }: {
   request: Inquiry;
@@ -287,14 +333,17 @@ function Supplier({
   demo: boolean;
   save: Save;
   onSent: (how: Sent) => Promise<void>;
-  notify: (message: string) => void;
+  // Taken off the list, so the next supplier opens.
+  onOff: () => void;
+  notify: (message: string, ruled?: Draft) => void;
 }) {
-  const closed = s.state === "Closed";
+  const off = isOff(s);
+  const reason = misfit(history, r.reference, s.key)?.reason;
   const waiting = s.state === "Waiting";
   const [view, show] = useState<"message" | "reply" | "">(
     waiting
       ? "reply"
-      : closed || s.state === "Complete" || s.state === "Declined"
+      : off || s.state === "Complete" || s.state === "Declined"
         ? ""
         : "message",
   );
@@ -332,22 +381,35 @@ function Supplier({
       lock(false);
     }
   }
-  async function mark(shut: boolean) {
+  const names = s.lines.map((n) => items[n - 1].name);
+  async function mark(as: "Closed" | "Fit", away: boolean) {
+    const draft: Draft = {
+      supplier: s.supplier,
+      stage: as,
+      ...(as === "Closed"
+        ? {
+            closed: away,
+            note: away ? "Marked closed." : "Marked open again.",
+          }
+        : {
+            fit: !away,
+            items: names,
+            note: away ? "Not a great fit." : "Put back on the list.",
+          }),
+    };
     lock(true);
     try {
-      await save([
-        {
-          supplier: s.supplier,
-          stage: "Closed",
-          closed: shut,
-          note: shut ? "Marked closed." : "Marked open again.",
-        },
-      ]);
+      await save([draft]);
       notify(
-        shut
-          ? s.supplier + " is off your lists. To undo, open it under Closed."
-          : s.supplier + " is back on your lists.",
+        !away
+          ? s.supplier + " is back on your list."
+          : as === "Closed"
+            ? s.supplier + " is off your lists. To undo, open it under Closed."
+            : s.supplier +
+              " is off this request. To undo, open it under Not a great fit.",
+        as === "Fit" && away ? draft : undefined,
       );
+      if (away) onOff();
     } catch {
       notify(unsaved);
       lock(false);
@@ -367,7 +429,7 @@ function Supplier({
         <p>{s.lines.map((n) => summary(items[n - 1])).join(", ")}</p>
       )}
       {s.talk &&
-        !closed &&
+        !off &&
         s.state !== "Declined" &&
         s.talk.missing.length > 0 && (
           <p className="missing">
@@ -378,22 +440,35 @@ function Supplier({
           </p>
         )}
       <div className="line">
-        {closed && <b>Closed, so it is off every list.</b>}
-        <button
-          type="button"
-          style={{ margin: 0 }}
-          disabled={busy}
-          onClick={() => mark(!closed)}
-        >
-          {closed ? "Open again" : "Mark as closed"}
-        </button>
+        {off && (
+          <span>
+            {s.state === "Closed"
+              ? "Closed, so it is off every list."
+              : "Not a great fit, so it is off this request." +
+                (reason ? " Why: " + reason + "." : "")}
+          </span>
+        )}
+        {(off
+          ? s.state === "Closed"
+            ? ([["Open again", "Closed"]] as const)
+            : ([["Put back", "Fit"]] as const)
+          : ([
+              ["Not a great fit", "Fit"],
+              ["Mark as closed", "Closed"],
+            ] as const)
+        ).map(([label, as]) => (
+          <button
+            key={as}
+            type="button"
+            style={{ margin: 0 }}
+            disabled={busy}
+            onClick={() => mark(as, !off)}
+          >
+            {label}
+          </button>
+        ))}
       </div>
-      <div
-        className="modes"
-        role="group"
-        aria-label="Next step"
-        hidden={closed}
-      >
+      <div className="modes" role="group" aria-label="Next step" hidden={off}>
         <button
           aria-pressed={view === "message"}
           onClick={() => show("message")}
@@ -534,6 +609,7 @@ const labels: Partial<Record<Entry["stage"], string>> = {
   Offer: "Price",
   Match: "Items",
   Closed: "Trading",
+  Fit: "Fit",
   Reuse: "Papers reused",
 };
 

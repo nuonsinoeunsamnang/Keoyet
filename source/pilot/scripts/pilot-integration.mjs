@@ -432,6 +432,26 @@ try {
   await saveEvent(shut, 400);
   await saveEvent({ ...shut, closed: true });
   await saveEvent({ ...shut, closed: false });
+  const poor = { ...shut, stage: "Fit", fit: false, note: "Not a great fit." };
+  await saveEvent(poor, 400);
+  const why = { ...poor, items: ["Projector"], reason: "Wrong product" };
+  await saveEvent({ ...why, reason: "Rude" }, 400);
+  await saveEvent({ ...why, fit: true }, 400);
+  await saveEvent(why);
+  // Research learns from the owner's corrections.
+  const learned = await (
+    await check(
+      origin + "/api/research",
+      { headers: { authorization: "Bearer " + researchToken } },
+      200,
+    )
+  ).json();
+  const [ruled] = learned.suppliers.filter((x) => x.stage === "Fit");
+  assert.equal(ruled.reason, "Wrong product");
+  assert.deepEqual(ruled.items, ["Projector"]);
+  assert.ok(ruled.reference);
+  assert.ok(learned.suppliers.some((x) => x.registration?.status));
+  await saveEvent({ ...why, fit: true, reason: undefined });
   const answers = {
     supplier: "Buyer",
     stage: "Brief",
