@@ -1,15 +1,14 @@
-export const extensionPattern = /\.(?:pdf|docx|xlsx|csv|png|jpe?g|webp)$/i;
-export const fileLimit = 3;
-export const byteLimit = 10 * 1024 * 1024;
-export const accepts = ".pdf,.docx,.xlsx,.csv,.jpg,.jpeg,.png,.webp";
+// Every file is context, so any type is welcome. Each refusal needs a reason:
+// programs could harm whoever opens them, and the limits are what one request
+// can carry in the service's memory.
+const program =
+  /\.(?:exe|msi|bat|cmd|com|scr|ps1|vbs|js|jar|apk|app|dmg|pkg|sh|lnk|hta)$/i;
+export const fileLimit = 20;
+export const byteLimit = 25 * 1024 * 1024;
 export function validateFiles(files: File[]) {
   if (files.length > fileLimit) return "tooMany";
-  if (
-    files.some(
-      (f) => !f.size || !extensionPattern.test(f.name) || f.name.length > 220,
-    )
-  )
-    return "badFile";
+  if (files.some((f) => !f.size)) return "empty";
+  if (files.some((f) => program.test(f.name))) return "program";
   if (files.reduce((total, f) => total + f.size, 0) > byteLimit)
     return "tooLarge";
   return "";

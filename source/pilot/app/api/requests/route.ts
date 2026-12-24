@@ -10,7 +10,7 @@ import {
   validateFiles,
 } from "@/lib/request";
 import {
-  matchesType,
+  isProgram,
   removeFiles,
   storeFiles,
   type StoredFile,
@@ -22,7 +22,7 @@ const input = z.object({
   contact: z.string().trim().max(180).refine(validContact),
   locale: z.enum(["en", "km"]),
   organization: z.string().trim().max(160),
-  description: z.string().trim().max(5000),
+  description: z.string().trim().max(20000),
   delivery: z.string().trim().max(240),
   neededBy: z
     .string()
@@ -76,8 +76,8 @@ async function acceptRequest(request: Request) {
   const problem = validateFiles(files);
   if (problem) return fail(problem);
   if (!spec.description && !files.length) return fail("description");
-  if (!(await Promise.all(files.map(matchesType))).every(Boolean))
-    return fail("badFile");
+  if ((await Promise.all(files.map(isProgram))).some(Boolean))
+    return fail("program");
   if (!env.DB || (files.length && !env.BUCKET)) return fail("unavailable", 503);
   const db = getDb();
   const lookup = () =>

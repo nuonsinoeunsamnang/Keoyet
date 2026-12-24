@@ -9,7 +9,7 @@ import {
   type Inquiry,
   type Update,
 } from "@/lib/pilot";
-import { accepts, validateFiles } from "@/lib/request";
+import { validateFiles } from "@/lib/request";
 import { registrationBadge, summary } from "@/lib/research";
 import {
   deskGroups,
@@ -718,7 +718,7 @@ function Reply({
     const files = readFiles(fields);
     const note = text("note") || (files.length ? "Sent files." : "");
     if (validateFiles(files))
-      return notify("Attach up to 3 PDF, Office or photo files, 10 MB in all.");
+      return notify("Attach up to 20 files, 25 MB in all. Empty files and programs are refused.");
     if (!note) return notify("Paste their reply or attach what they sent.");
     if (note.length > 3000)
       return notify("Keep the reply under 3,000 characters.");
@@ -791,7 +791,7 @@ function Reply({
       </label>
       <label>
         Files or photos they sent
-        <input type="file" name="file" multiple accept={accepts} />
+        <input type="file" name="file" multiple />
       </label>
       <label className="check">
         <input
@@ -1140,7 +1140,7 @@ function PaperForm({
     const text = (name: string) => String(fields.get(name) ?? "").trim();
     const files = readFiles(fields);
     if (validateFiles(files))
-      return notify("Attach up to 3 PDF, Office or photo files, 10 MB in all.");
+      return notify("Attach up to 20 files, 25 MB in all. Empty files and programs are refused.");
     const kind = text("kind") as (typeof paperKinds)[number];
     const status = text("status") as (typeof paperStatuses)[number];
     const entry: Draft = {
@@ -1181,7 +1181,7 @@ function PaperForm({
       <PaperFields />
       <label>
         File or photo
-        <input type="file" name="file" multiple accept={accepts} />
+        <input type="file" name="file" multiple />
       </label>
       <label>
         Private note
