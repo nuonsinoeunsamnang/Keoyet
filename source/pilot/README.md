@@ -2,12 +2,12 @@
 
 One Cloudflare Worker serves the buyer intake API, the private supplier desk and research access. It uses one D1 database, one private R2 bucket and Cloudflare Access for sign-in.
 
-| Path | Who can use it |
-|---|---|
-| `POST /api/requests` | Anyone, limited to 10 a minute per address |
-| `/pilot`, `/api/pilot`, `/api/attachment/*` | The owner, after signing in |
-| `GET /api/research` | The research job, with `RESEARCH_TOKEN` |
-| `POST /api/research` | Holder of a request's one-use key |
+| Path                                        | Who can use it                             |
+| ------------------------------------------- | ------------------------------------------ |
+| `POST /api/requests`                        | Anyone, limited to 10 a minute per address |
+| `/pilot`, `/api/pilot`, `/api/attachment/*` | The owner, after signing in                |
+| `GET /api/research`                         | The research job, with `RESEARCH_TOKEN`    |
+| `POST /api/research`                        | Holder of a request's one-use key          |
 
 `worker.ts` verifies the signed Access token on every request and passes the email to the handlers. It drops any identity header a caller sends. Without the Access settings nobody can sign in.
 
@@ -28,11 +28,11 @@ npm run build && npm run test:integration
 
 A push to main runs the checks and then `scripts/deploy.mjs`. The script creates the database, bucket and sign-in rule if they are missing, applies new migrations, releases the Worker, and fails if the desk API is open or `/pilot` does not ask for sign-in. It is safe to rerun. Until `CLOUDFLARE_API_TOKEN` exists the release job skips itself.
 
-| GitHub Actions secret | Purpose |
-|---|---|
+| GitHub Actions secret  | Purpose                                                                                                                                                                                                     |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `CLOUDFLARE_API_TOKEN` | Releases. Limit it to one account with Edit on Workers Scripts, D1, Workers R2 Storage, Access: Apps and Policies, and Access: Organizations, Identity Providers, and Groups, plus Read on Account Settings |
-| `PILOT_OWNER_EMAIL` | The one address that can sign in |
-| `RESEARCH_TOKEN` | Optional. At least 32 random characters. Save the same value in the Claude environment as a network secret for the service address |
+| `PILOT_OWNER_EMAIL`    | The one address that can sign in                                                                                                                                                                            |
+| `RESEARCH_TOKEN`       | Optional. At least 32 random characters. Save the same value in the Claude environment as a network secret for the service address                                                                          |
 
 Changing the owner means changing both `PILOT_OWNER_EMAIL` and the "Keoyet owner" policy in Cloudflare Access.
 
@@ -57,6 +57,16 @@ The Shortlist tab turns replies into the buyer's document. Papers and offers are
 - The buyer document shows written offers from registered suppliers, with their contact. It never includes notes, file names or source links. The browser prints it to PDF, which keeps Khmer text correct without a PDF library.
 
 Files are sent to `POST /api/pilot` as a form with the entry JSON in `update` and up to three `file` parts. The server checks their type, stores them privately and adds them to the entry. Research jobs cannot read them.
+
+## Quote-ready check, supplier memory and follow-up
+
+`lib/followup.ts` holds these rules. They read the same `pilot_updates` entries, so they need no migration.
+
+- **Quote-ready check (Items).** A request is ready when every item has a quantity, a clear picture and a logo answer, and the delivery place, date, payment terms, invoice recipient and open questions are settled. The answers are one `Brief` entry; the newest wins. An answer about an item lasts while the item keeps its name, and the open questions reopen after new research. Until the request is ready, the quote request to suppliers is held behind "Ask for a price anyway". The first message about registration is never held.
+- **Supplier memory (Suppliers and catalog).** Reply counts come from logged messages and replies, across every request except those marked TEST ONLY. An unanswered message counts against a supplier after two days. Earlier suppliers appear on a new request when an item name or search term is the same.
+- **Saved papers** count on a new request only after the owner confirms it is the same business and that it agrees. This saves a `Reuse` entry. Two shops can share a name, so never make this automatic.
+- **Follow-up.** Lists who was asked, what is missing and whose turn it is. It drafts the reminder in Khmer or English, and an email asking the supplier to confirm its price. Nothing is sent automatically.
+- **Buyer email.** Lists written offers item by item under the same rule as the buyer document.
 
 ## Supplier voice messages
 

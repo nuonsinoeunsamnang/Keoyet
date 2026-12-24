@@ -726,3 +726,50 @@
   width: 20px;
   height: 20px;
 }
+.kyops .ready {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: white;
+  padding: 14px 18px;
+  margin: 16px 0;
+}
+.kyops .ready .bar,
+.kyops .ready details,
+.kyops .ready form,
+.kyops article > .choose-lang + details {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.kyops .ready .outreach,
+.kyops article details .outreach {
+  border: 0;
+  padding: 0;
+}
+.kyops .ready fieldset {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.kyops .outreach .ask p {
+  background: none;
+  color: inherit;
+  padding: 0;
+}
+.kyops .ready ul {
+  margin: 8px 0 12px;
+  padding-left: 20px;
+}
+.kyops .ready .choose-lang,
+.kyops article > .choose-lang {
+  margin: 10px 0;
+  width: fit-content;
+}
+.kyops em[data-follow="Follow up now"],
+.kyops em[data-follow="Your turn"] {
+  background: #fff1d6;
+  color: #7a4b00;
+}
+.kyops em[data-follow="Complete"] {
+  background: #e2f6ea;
+  color: #0c6236;
+}

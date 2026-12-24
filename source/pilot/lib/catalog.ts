@@ -70,7 +70,10 @@ export function catalog(inbox: Inquiry[], history: Update[], query = "") {
       const e = u.entry,
         p = e.price,
         o = e.offer;
-      if (["Registration", "Paper", "Shared"].includes(e.stage)) continue;
+      if (
+        ["Registration", "Paper", "Shared", "Brief", "Reuse"].includes(e.stage)
+      )
+        continue;
       if (o) {
         add({
           reference,

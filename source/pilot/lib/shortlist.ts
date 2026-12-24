@@ -9,10 +9,13 @@ import {
 
 export type Kind = (typeof paperKinds)[number];
 type Paper = NonNullable<Entry["paper"]>;
-type Text = { en: string; km: string };
+export type Text = { en: string; km: string };
+// What is missing, and how to ask the supplier for it. Nothing to ask when the
+// supplier already said they do not have the paper.
+export type Gap = Text & { ask?: Text };
 export const target = 3;
 
-const newest = (updates: Update[]) =>
+export const newest = (updates: Update[]) =>
   [...updates].sort((a, b) => b.created.localeCompare(a.created));
 const samePaper = (a: Entry, b: Entry) =>
   supplierKey(a.supplier) === supplierKey(b.supplier) &&
@@ -45,6 +48,38 @@ export function papers(updates: Update[], supplier: string) {
   });
 }
 
+// Papers belong to one request until the owner confirms it is the same business
+// and that it agrees to reuse. Then its papers from every request count here.
+export function paperHistory(
+  reference: string,
+  updates: Update[],
+  supplier: string,
+) {
+  const mine = updates.filter((u) => u.reference === reference);
+  return mine.some(
+    (u) =>
+      u.entry.stage === "Reuse" &&
+      supplierKey(u.entry.supplier) === supplierKey(supplier),
+  )
+    ? updates
+    : mine;
+}
+
+const paperAsk: Record<Kind, Text> = {
+  Registration: {
+    en: "A photo of your business registration certificate, with the QR code visible",
+    km: "រូបថតវិញ្ញាបនបត្រចុះបញ្ជីអាជីវកម្ម ដែលឃើញ QR កូដច្បាស់",
+  },
+  "Patent tax": {
+    en: "A photo of your current patent tax certificate",
+    km: "រូបថតវិញ្ញាបនបត្រប៉ាតង់ដែលនៅមានសុពលភាព",
+  },
+  VAT: {
+    en: "Whether you are registered for VAT, with a photo of the certificate if so",
+    km: "តើអ្នកបានចុះបញ្ជី VAT ទេ? បើមាន សូមផ្ញើរូបថតវិញ្ញាបនបត្រ",
+  },
+  "Sample invoice": { en: "A sample invoice", km: "វិក្កយបត្រគំរូ" },
+};
 const kindKm: Record<Kind, string> = {
   Registration: "ការចុះបញ្ជី",
   "Patent tax": "ប៉ាតង់",
@@ -80,10 +115,7 @@ export function paperStatus(kind: Kind, p: Paper | undefined, day: string) {
   if (kind === "Patent tax" && p.year !== year && !due)
     return {
       ok: false,
-      label: text(
-        p.year + " is not current",
-        p.year + " មិនមែនឆ្នាំបច្ចុប្បន្ន",
-      ),
+      label: text(p.year + " is not current", p.year + " មិនមែនឆ្នាំបច្ចុប្បន្ន"),
     };
   const named = p.year ? " " + p.year : "";
   const state =
@@ -107,6 +139,21 @@ export function paperStatus(kind: Kind, p: Paper | undefined, day: string) {
   };
 }
 
+export function paperGaps(held: Update[], supplier: string, day: string) {
+  return papers(held, supplier)
+    .filter((p) => p.kind !== "Sample invoice")
+    .flatMap((p): Gap[] => {
+      const state = paperStatus(p.kind, p.paper, day);
+      if (state.ok) return [];
+      return [
+        {
+          ...state.label,
+          ask: p.paper?.status === "None" ? undefined : paperAsk[p.kind],
+        },
+      ];
+    });
+}
+
 export function shortlist(r: Inquiry, updates: Update[], now = Date.now()) {
   const day = today(now);
   const mine = newest(updates.filter((u) => u.reference === r.reference));
@@ -128,36 +175,58 @@ export function shortlist(r: Inquiry, updates: Update[], now = Date.now()) {
         (reply?.entry.stage === "Declined" && reply.created > u.created)
       )
         return [];
-      const held = papers(mine, u.entry.supplier).map((p) => ({
+      const source = paperHistory(r.reference, updates, u.entry.supplier);
+      const held = papers(source, u.entry.supplier).map((p) => ({
         ...p,
         ...paperStatus(p.kind, p.paper, day),
       }));
-      const required = held.filter((p) => p.kind !== "Sample invoice");
-      const gaps: Text[] = required.filter((p) => !p.ok).map((p) => p.label);
-      const gap = (missing: boolean, en: string, km: string) =>
-        missing && gaps.push({ en, km });
-      gap(
-        !o.written,
-        "Price not in writing",
-        "តម្លៃមិនទាន់មានជាលាយលក្ខណ៍អក្សរ",
-      );
+      const gaps = paperGaps(source, u.entry.supplier, day);
+      const gap = (missing: boolean, en: string, km: string, ask: Text) =>
+        missing && gaps.push({ en, km, ask });
+      gap(!o.written, "Price not in writing", "តម្លៃមិនទាន់មានជាលាយលក្ខណ៍អក្សរ", {
+        en: "Your price in writing, by message or email",
+        km: "តម្លៃជាលាយលក្ខណ៍អក្សរ តាមសារ ឬអ៊ីមែល",
+      });
       gap(
         !!item.quantity && o.quantity < item.quantity,
         "Only " + o.quantity + " of " + item.quantity,
         "មានតែ " + o.quantity + " ក្នុង " + item.quantity,
+        {
+          en: "Whether you can supply all " + item.quantity + " " + item.unit,
+          km:
+            "តើអ្នកអាចផ្គត់ផ្គង់គ្រប់ចំនួន " +
+            item.quantity +
+            " " +
+            (item.khmer?.unit ?? item.unit) +
+            " ទេ?",
+        },
       );
-      gap(o.vat === "Unknown", "VAT on price unknown", "មិនទាន់ដឹងអំពី VAT");
-      gap(!o.delivery, "Delivery unknown", "មិនទាន់ដឹងអំពីការដឹកជញ្ជូន");
-      gap(!o.payment, "Payment terms unknown", "មិនទាន់ដឹងលក្ខខណ្ឌទូទាត់");
+      gap(o.vat === "Unknown", "VAT on price unknown", "មិនទាន់ដឹងអំពី VAT", {
+        en: "Whether the price includes VAT",
+        km: "តើតម្លៃរួមបញ្ចូល VAT ឬទេ?",
+      });
+      gap(!o.delivery, "Delivery unknown", "មិនទាន់ដឹងអំពីការដឹកជញ្ជូន", {
+        en: "Delivery cost and how many days it takes",
+        km: "ថ្លៃដឹកជញ្ជូន និងរយៈពេលប៉ុន្មានថ្ងៃ",
+      });
+      gap(!o.payment, "Payment terms unknown", "មិនទាន់ដឹងលក្ខខណ្ឌទូទាត់", {
+        en: "Your payment terms",
+        km: "លក្ខខណ្ឌទូទាត់ប្រាក់",
+      });
       gap(
         !!o.validUntil && o.validUntil < day,
         "Quote expired",
         "សម្រង់តម្លៃផុតកំណត់",
+        {
+          en: "Whether your price is still valid, and until what date",
+          km: "តើតម្លៃនៅមានសុពលភាពទេ និងរហូតដល់ថ្ងៃណា?",
+        },
       );
       return [
         {
           supplier: u.entry.supplier,
           offer: o,
+          on: today(Date.parse(u.created)),
           papers: held,
           gaps,
           ready: !gaps.length,
@@ -201,11 +270,8 @@ export const money = (n: number, currency: string) =>
 function contactOf(r: Inquiry, updates: Update[], supplier: string) {
   const key = supplierKey(supplier);
   const c =
-    newest(updates).find(
-      (u) =>
-        u.reference === r.reference &&
-        u.entry.contact &&
-        supplierKey(u.entry.supplier) === key,
+    newest(paperHistory(r.reference, updates, supplier)).find(
+      (u) => u.entry.contact && supplierKey(u.entry.supplier) === key,
     )?.entry.contact ??
     r.research?.leads.find((l) => supplierKey(l.supplier) === key);
   return [c?.email, c?.telegram].filter(Boolean).join(" · ");

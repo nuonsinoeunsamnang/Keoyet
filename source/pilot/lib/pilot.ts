@@ -22,6 +22,13 @@ export const paperStatuses = [
   "None",
   "Problem",
 ] as const;
+export const pictureAnswers = ["Needed", "Clear", "Not needed"] as const;
+export const artworkAnswers = [
+  "Unknown",
+  "Not needed",
+  "Needed",
+  "Have it",
+] as const;
 const paper = z
   .object({
     kind: z.enum(paperKinds),
@@ -54,6 +61,29 @@ const offer = z
     written: z.boolean(),
   })
   .strict();
+// What suppliers need to know before they can price a request. The newest
+// complete answer wins, so each save repeats every field.
+const brief = z
+  .object({
+    delivery: z.string().trim().max(500),
+    neededBy: z.string().trim().max(120),
+    payment: z.string().trim().max(240),
+    invoice: z.string().trim().max(240),
+    // The buyer answered the open questions from research.
+    clarified: z.boolean(),
+    items: z
+      .array(
+        z
+          .object({
+            item: z.string().trim().min(1).max(180),
+            picture: z.enum(pictureAnswers),
+            artwork: z.enum(artworkAnswers),
+          })
+          .strict(),
+      )
+      .max(100),
+  })
+  .strict();
 // Records kept beside the conversation. None of them is a supplier's reply status.
 const records = [
   "Outreach",
@@ -62,6 +92,8 @@ const records = [
   "Paper",
   "Offer",
   "Shared",
+  "Brief",
+  "Reuse",
 ] as const;
 export const entry = z
   .object({
@@ -135,6 +167,7 @@ export const entry = z
     terms: z.string().trim().max(500).optional(),
     paper: paper.optional(),
     offer: offer.optional(),
+    brief: brief.optional(),
   })
   .strict()
   .refine((e) =>
@@ -151,9 +184,12 @@ export const entry = z
   .refine((e) => (e.stage === "Registration") === !!e.registration)
   .refine((e) => (e.stage === "Paper") === !!e.paper)
   .refine((e) => (e.stage === "Offer") === !!e.offer)
+  .refine((e) => (e.stage === "Brief") === !!e.brief)
   .refine(
     (e) =>
-      !["Registration", "Paper", "Offer", "Shared"].includes(e.stage) ||
+      !["Registration", "Paper", "Offer", "Shared", "Brief", "Reuse"].includes(
+        e.stage,
+      ) ||
       (!e.total && !e.verified),
   )
   .refine(
@@ -249,6 +285,10 @@ export function question(e: Entry) {
       return "Confirm the offer in writing.";
     case "Shared":
       return "Ask the buyer which suppliers entered their process.";
+    case "Brief":
+      return "Ask the buyer for anything still missing.";
+    case "Reuse":
+      return "Check that the saved papers are still current.";
     case "Declined":
       return "Find another supplier for the uncovered items.";
   }
@@ -300,9 +340,7 @@ export function buyerDraft(r: Inquiry, updates: Update[]) {
   return [
     r.reference === "EXAMPLE" ? "SAMPLE ONLY · Fictional quotes" : "",
     (km ? "សួស្តី " : "Hi ") + r.name + ",",
-    (km
-      ? "សម្រង់តម្លៃសរុបសម្រាប់សំណើ "
-      : "Here are the full-order quotes for ") +
+    (km ? "សម្រង់តម្លៃសរុបសម្រាប់សំណើ " : "Here are the full-order quotes for ") +
       r.reference +
       (r.delivery ? " · " + r.delivery : ""),
     lines.join("\n"),

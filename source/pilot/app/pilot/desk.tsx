@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Inbox,
   LockKeyhole,
@@ -26,6 +26,19 @@ import ResearchPanel from "./research";
 import { registrationBadge } from "@/lib/research";
 import ShortlistPanel, { FileLinks } from "./shortlist";
 import { shortlist, target } from "@/lib/shortlist";
+import {
+  buyerRecord,
+  followUps,
+  supplierMemory,
+  type Known,
+} from "@/lib/followup";
+import type { Language } from "@/lib/outreach";
+import {
+  FollowUpPanel,
+  LanguageChoice,
+  MessageDraft,
+  QuoteReady,
+} from "./followup";
 import { accepts, validateFiles } from "@/lib/request";
 import { sample, examples } from "./sample";
 
@@ -115,6 +128,7 @@ export default function Desk({
       document.removeEventListener("visibilitychange", sync);
     };
   }, [retry]);
+  const known = useMemo(() => supplierMemory(data.inbox, data.history), [data]);
   const demo = state === "demo",
     inside = state === "live" || demo;
   const visible = data.inbox.filter((r) =>
@@ -216,6 +230,7 @@ export default function Desk({
           {directory && (
             <Catalog
               {...data}
+              known={known}
               demo={demo}
               open={(ref) => {
                 search("");
@@ -282,6 +297,7 @@ export default function Desk({
                 r={row}
                 items={records}
                 everything={data.history}
+                known={known}
                 voiceReady={!!data.voiceReady}
                 demo={demo}
                 update={update}
@@ -307,6 +323,7 @@ function Case({
   r,
   items,
   everything,
+  known,
   voiceReady,
   demo,
   update,
@@ -314,6 +331,7 @@ function Case({
   r: Inquiry;
   items: Update[];
   everything: Update[];
+  known: Map<string, Known>;
   voiceReady: boolean;
   demo: boolean;
   update: (item: Update) => void;
@@ -325,12 +343,32 @@ function Case({
     ready = reviewed(r, items);
   const [view, show] = useState("Items");
   const preview = buyerDraft(r, items);
-  const [copied, copy] = useState("");
+  const [lang, choose] = useState<Language>(r.locale === "km" ? "km" : "en");
+  const record = buyerRecord(r, everything, lang);
+  const due = followUps(r, everything).filter(
+    (f) => f.state === "Follow up now" || f.state === "Your turn",
+  ).length;
+  const sentTo = (supplier: string, sent: NonNullable<Entry["sent"]>) =>
+    persist({
+      ...blank,
+      supplier,
+      stage: "Outreach",
+      sent,
+      note:
+        sent.channel +
+        " inquiry sent in " +
+        (sent.language === "km" ? "Khmer" : "English") +
+        " · Confirmed by operator.",
+    });
   const tabs = [
     ["Items", r.research?.items.length],
     ["Suppliers", r.research?.leads.length],
     ["Replies", offers.length],
-    ["Shortlist", shortlist(r, items).filter((i) => i.ready >= target).length],
+    ["Follow-up", due],
+    [
+      "Shortlist",
+      shortlist(r, everything).filter((i) => i.ready >= target).length,
+    ],
     ["Buyer email", ready.length],
   ] as const;
   const [sourceQuote, linkQuote] = useState<Update>();
@@ -491,6 +529,29 @@ function Case({
           )}
         </details>
       </div>
+      {view === "Items" && (
+        <QuoteReady
+          request={r}
+          history={items}
+          save={(brief) =>
+            persist({
+              ...blank,
+              supplier: "Buyer",
+              stage: "Brief",
+              brief,
+              note: "Quote details updated.",
+            })
+          }
+        />
+      )}
+      {view === "Follow-up" && (
+        <FollowUpPanel
+          request={r}
+          history={everything}
+          demo={demo}
+          onSent={sentTo}
+        />
+      )}
       <div hidden={view !== "Items" && view !== "Suppliers"}>
         <ResearchPanel
           view={view}
@@ -499,7 +560,7 @@ function Case({
             start({
               ...blank,
               supplier,
-              stage: price ? "Price record" : "Lead",
+              stage: price ? "Price record" : "Needs details",
             })
           }
           history={items}
@@ -508,6 +569,7 @@ function Case({
             persist({ ...blank, stage: "Contact", supplier, contact, note })
           }
           everything={everything}
+          known={known}
           onRegistration={(supplier, registration, note) =>
             persist({
               ...blank,
@@ -517,69 +579,51 @@ function Case({
               note,
             })
           }
-          onSent={(supplier, sent) =>
-            persist({
-              ...blank,
-              supplier,
-              stage: "Outreach",
-              sent,
-              note:
-                sent.channel +
-                " inquiry sent in " +
-                (sent.language === "km" ? "Khmer" : "English") +
-                " · Confirmed by operator.",
-            })
-          }
+          onSent={sentTo}
           editing={!!draft}
         />
       </div>
       {view === "Shortlist" && (
         <ShortlistPanel
           request={r}
-          history={items}
+          history={everything}
           save={(entry, files) => persist({ ...blank, ...entry }, files)}
         />
       )}
       <div hidden={view !== "Buyer email"} className="buyer">
         <h3>Quote comparison</h3>
+        {record && (
+          <>
+            <p>Written offers from registered suppliers, item by item.</p>
+            <LanguageChoice lang={lang} choose={choose} />
+            <MessageDraft
+              key={record}
+              label="Buyer record draft"
+              text={record}
+              lang={lang}
+            />
+          </>
+        )}
         {!preview ? (
-          <p>
-            Save a verified full-order quote in Replies to prepare an email.
-            After item changes, verify the quotes again.
-          </p>
+          !record && (
+            <p>
+              Save a written offer in Shortlist, or a verified full-order quote
+              in Replies, to prepare an email. After item changes, check the
+              quotes again.
+            </p>
+          )
         ) : (
           <>
             <p>
-              {ready.length} of {offers.length} suppliers included. Check
-              delivery, taxes, warranty and payment terms before sharing.
+              Full-order quotes: {ready.length} of {offers.length} suppliers
+              included. Check delivery, taxes, warranty and payment terms before
+              sharing.
             </p>
-            <textarea
+            <MessageDraft
               key={preview}
-              aria-label="Buyer email draft"
-              defaultValue={preview}
-              rows={14}
-              onChange={() => copy("")}
+              label="Buyer email draft"
+              text={preview}
             />
-            <div className="buttons">
-              <button
-                className="action"
-                onClick={async (e) => {
-                  const t = e.currentTarget
-                    .closest(".buyer")!
-                    .querySelector("textarea")!;
-                  try {
-                    await navigator.clipboard.writeText(t.value);
-                    copy("Copied. Nothing sent.");
-                  } catch {
-                    t.select();
-                    copy("Copy the selected text.");
-                  }
-                }}
-              >
-                Copy email
-              </button>
-              <span role="status">{copied}</span>
-            </div>
           </>
         )}
       </div>
