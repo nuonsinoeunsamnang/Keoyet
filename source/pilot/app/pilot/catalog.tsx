@@ -29,7 +29,7 @@ export default function Catalog({
       const contacts = [
         ...new Set(
           rows
-            .flatMap((r) => [r.email, r.telegram])
+            .flatMap((r) => [r.phone, r.telegram, r.email])
             .filter((v): v is string => !!v),
         ),
       ];
@@ -152,9 +152,11 @@ export default function Catalog({
                     key={value}
                     demo={demo}
                     contact={
-                      value.startsWith("@")
-                        ? { telegram: value }
-                        : { email: value }
+                      value.startsWith("+")
+                        ? { phone: value }
+                        : value.startsWith("@")
+                          ? { telegram: value }
+                          : { email: value }
                     }
                   />
                 ))}

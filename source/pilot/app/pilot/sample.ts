@@ -52,8 +52,10 @@ export const sample: Inquiry = {
       },
       ...["Supplier E", "Supplier F"].map((supplier, n) => ({
         supplier,
-        telegram: "@practice_only_" + (n + 2),
+        telegram: n ? "@practice_only_3" : null,
         email: null,
+        // Found on a map: a phone number and nothing else.
+        phone: n ? null : "+85510000000",
         matches: [
           {
             line: 1,

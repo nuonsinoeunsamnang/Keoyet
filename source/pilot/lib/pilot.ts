@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { StoredFile } from "./files";
 import { registration } from "./research.ts";
+import { phonePattern } from "./outreach.ts";
 export const stages = [
   "Lead",
   "Waiting for reply",
@@ -113,6 +114,8 @@ export const entry = z
           .string()
           .regex(/^@[a-z0-9_]{4,32}$/i)
           .nullable(),
+        // Entries from before 25 Dec 2026 have none.
+        phone: z.string().regex(phonePattern).nullable().optional(),
       })
       .strict()
       .optional(),
@@ -124,7 +127,7 @@ export const entry = z
       .optional(),
     sent: z
       .object({
-        channel: z.enum(["Email", "Telegram", "Voice"]),
+        channel: z.enum(["Email", "Telegram", "Voice", "Phone"]),
         language: z.enum(["km", "en"]),
         // Which draft was sent. Entries from before 25 Dec 2026 have none.
         message: z.enum(["check", "quote", "follow", "confirm"]).optional(),

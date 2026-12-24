@@ -34,8 +34,14 @@ import {
   target,
   today,
 } from "@/lib/shortlist";
-import type { Language } from "@/lib/outreach";
-import { ContactButtons, EditContact, readContact, VoiceNote } from "./contact";
+import { compose, type Language } from "@/lib/outreach";
+import {
+  ContactButtons,
+  EditContact,
+  PhoneField,
+  readContact,
+  VoiceNote,
+} from "./contact";
 import { LanguageChoice } from "./followup";
 import { Registration } from "./registration";
 import { Pictures } from "./research";
@@ -104,13 +110,17 @@ export default function SuppliersPanel({
       s.lines.length > 0 && !leadsFor(r, history).get(s.key)?.matches.length;
     const { supplier } = s;
     const note = "Known from an earlier request.";
-    const { email, telegram } = s.lead;
+    const { email, telegram, phone } = s.lead;
     await save([
       {
         supplier,
         stage: "Outreach",
         sent: how,
-        note: messageKinds[how.message!] + " · Sent by " + how.channel,
+        note:
+          messageKinds[how.message!] +
+          (how.channel === "Phone"
+            ? " · Asked by phone"
+            : " · Sent by " + how.channel),
       },
       ...(joins
         ? [
@@ -122,12 +132,12 @@ export default function SuppliersPanel({
             },
           ]
         : []),
-      ...(joins && (email || telegram)
+      ...(joins && (email || telegram || phone)
         ? [
             {
               supplier,
               stage: "Contact" as const,
-              contact: { email, telegram },
+              contact: { email, telegram, phone },
               note,
             },
           ]
@@ -536,9 +546,9 @@ function Message({
       </div>
       {gaps.length > 0 && (
         <p className="missing">
-          <b>The buyer has not answered yet:</b>{" "}
-          {gaps.map((g) => g.en.split(":")[0]).join(" · ")}. Suppliers will ask
-          about this.
+          <b>Not in the buyer’s request:</b>{" "}
+          {gaps.map((g) => g.en.split(":")[0]).join(" · ")}. You can still send
+          this. Tell the buyer what each price assumes.
         </p>
       )}
       {text(kind) ? (
@@ -598,7 +608,7 @@ function Send({
       field.current?.select();
       notify("Copy the selected text.");
     }
-    via(s.lead.telegram || !s.lead.email ? "Telegram" : "Email");
+    via(compose("Telegram", s.lead) || !s.lead.email ? "Telegram" : "Email");
   }
   async function log() {
     if (!channel) return;
@@ -641,15 +651,15 @@ function Send({
         </button>
         {channel && (
           <button className="action" disabled={busy} onClick={log}>
-            {busy ? "Saving…" : "I sent it"}
+            {busy ? "Saving…" : channel === "Phone" ? "I called" : "I sent it"}
           </button>
         )}
         <span role="status">{message}</span>
       </div>
-      {!s.lead.email && !s.lead.telegram && (
+      {!s.lead.email && !s.lead.telegram && !s.lead.phone && (
         <small>
-          No Telegram or email saved. Copy the message, or add a contact under
-          Details.
+          No phone, Telegram or email saved. Copy the message, or add a contact
+          under Details.
         </small>
       )}
       {voice && (
@@ -1042,7 +1052,7 @@ function AddSupplier({
     const note = String(fields.get("source")).trim();
     const contact = readContact(fields);
     const chosen = fields.getAll("item").map(String);
-    if (!contact) return notify("Check the email or Telegram username.");
+    if (!contact) return notify("Check the phone, Telegram or email.");
     if (!supplier || !note) return notify("Add a name and where you found it.");
     if (items.length && !chosen.length)
       return notify("Choose at least one item.");
@@ -1050,7 +1060,7 @@ function AddSupplier({
     try {
       await save(supplier, [
         { supplier, stage: "Match", items: chosen, note },
-        ...(contact.email || contact.telegram
+        ...(contact.email || contact.telegram || contact.phone
           ? [{ supplier, stage: "Contact" as const, contact, note }]
           : []),
       ]);
@@ -1067,6 +1077,7 @@ function AddSupplier({
         <input name="supplier" required maxLength={120} />
       </label>
       <div className="pair">
+        <PhoneField />
         <label>
           Telegram username
           <input

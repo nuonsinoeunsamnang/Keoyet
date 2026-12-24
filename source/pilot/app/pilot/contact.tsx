@@ -1,8 +1,17 @@
 "use client";
 import { useEffect, useState, useRef } from "react";
-import { Mail, Send, Volume2, Square, Download, Share2 } from "lucide-react";
+import {
+  Mail,
+  Phone,
+  Send,
+  Volume2,
+  Square,
+  Download,
+  Share2,
+} from "lucide-react";
 import {
   compose,
+  phoneNumber,
   type Channel,
   type Contact,
   type Language,
@@ -22,15 +31,19 @@ export function ContactButtons({
   onOpen?: (channel: Channel) => void;
 }) {
   const [notice, show] = useState("");
-  const available = (["Email", "Telegram"] as const).filter((channel) =>
-    compose(channel, contact),
+  const available = (["Phone", "Telegram", "Email"] as const).filter(
+    (channel) => compose(channel, contact),
   );
   if (!available.length) return null;
   function open(channel: Channel) {
     const link = compose(channel, contact, text, lang);
     if (!link) return;
     if (demo) {
-      show("Practice only · " + channel + " draft ready. No app opened.");
+      show(
+        channel === "Phone"
+          ? "Practice only. No call made."
+          : "Practice only · " + channel + " draft ready. No app opened.",
+      );
     } else {
       show("");
       if (link.copyFirst) {
@@ -51,7 +64,7 @@ export function ContactButtons({
           show("Copy the draft manually and paste it into " + channel + ".");
         }
       }
-      if (channel === "Email") window.location.href = link.url;
+      if (channel !== "Telegram") window.location.href = link.url;
       else window.open(link.url, "_blank", "noopener,noreferrer");
     }
     onOpen?.(channel);
@@ -59,18 +72,24 @@ export function ContactButtons({
   return (
     <>
       {available.map((channel) => {
-        const to = channel === "Email" ? contact.email : contact.telegram;
+        const to =
+          channel === "Email"
+            ? contact.email
+            : channel === "Phone"
+              ? contact.phone
+              : (contact.telegram ?? contact.phone);
+        const Icon = { Phone, Telegram: Send, Email: Mail }[channel];
         return (
           <button
             className="channel"
             type="button"
             key={channel}
             title={to ?? ""}
-            disabled={text !== undefined && !text.trim()}
+            disabled={channel !== "Phone" && text !== undefined && !text.trim()}
             onClick={() => open(channel)}
           >
-            {channel === "Email" ? <Mail size={17} /> : <Send size={17} />}
-            {text === undefined ? to : channel}
+            <Icon size={17} />
+            {text === undefined ? to : channel === "Phone" ? "Call" : channel}
           </button>
         );
       })}
@@ -369,7 +388,11 @@ export function VoiceNote({
   );
 }
 
-type Destination = { email: string | null; telegram: string | null };
+type Destination = {
+  email: string | null;
+  telegram: string | null;
+  phone?: string | null;
+};
 // Null when an address was typed but cannot be used.
 export function readContact(fields: FormData): Destination | null {
   const read = (key: string) => String(fields.get(key) ?? "").trim();
@@ -380,12 +403,26 @@ export function readContact(fields: FormData): Destination | null {
   const contact = {
     email: read("email") || null,
     telegram: handle ? "@" + handle : null,
+    phone: phoneNumber(read("phone")),
   };
-  return (contact.email && !compose("Email", contact)) ||
+  return (read("phone") && !contact.phone) ||
+    (contact.email && !compose("Email", contact)) ||
     (contact.telegram && !compose("Telegram", contact))
     ? null
     : contact;
 }
+export const PhoneField = ({ value }: { value?: string | null }) => (
+  <label>
+    Phone
+    <input
+      name="phone"
+      type="tel"
+      maxLength={24}
+      placeholder="012 345 678"
+      defaultValue={value ?? ""}
+    />
+  </label>
+);
 export type SaveContact = (
   supplier: string,
   contact: Destination,
@@ -404,7 +441,9 @@ export function EditContact({
   const [editing, edit] = useState(false);
   const [message, notify] = useState("");
   const [busy, lock] = useState(false);
-  const current = [lead.email, lead.telegram].filter(Boolean).join(" · ");
+  const current = [lead.phone, lead.telegram, lead.email]
+    .filter(Boolean)
+    .join(" · ");
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
@@ -415,9 +454,9 @@ export function EditContact({
     if (
       !evidence ||
       !contact ||
-      (!current && !contact.email && !contact.telegram)
+      (!current && !contact.email && !contact.telegram && !contact.phone)
     ) {
-      notify("Check the email or Telegram username and include a source.");
+      notify("Check the phone, Telegram or email and include a source.");
       return;
     }
     lock(true);
@@ -451,6 +490,7 @@ export function EditContact({
       {editing && (
         <form style={{ width: "100%", margin: "0 0 12px" }} onSubmit={submit}>
           <div className="pair">
+            <PhoneField value={lead.phone} />
             <label>
               Business email
               <input

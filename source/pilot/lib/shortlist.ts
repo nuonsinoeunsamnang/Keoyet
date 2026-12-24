@@ -274,7 +274,7 @@ function contactOf(r: Inquiry, updates: Update[], supplier: string) {
       (u) => u.entry.contact && supplierKey(u.entry.supplier) === key,
     )?.entry.contact ??
     r.research?.leads.find((l) => supplierKey(l.supplier) === key);
-  return [c?.email, c?.telegram].filter(Boolean).join(" · ");
+  return [c?.phone, c?.telegram, c?.email].filter(Boolean).join(" · ");
 }
 
 // A script-free page the operator previews and prints. It carries only fields

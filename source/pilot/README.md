@@ -43,9 +43,11 @@ A request moves through three steps, and each supplier has one place.
 2. **Suppliers.** One list, grouped by who has to act next. Open a supplier to write to them or add their reply.
 3. **Buyer.** Prices side by side, then the document to send.
 
-`deskSuppliers` in `lib/followup.ts` builds the list from research, suppliers the owner added (`Match` entries hold their items) and suppliers from earlier requests. `nextMessage` picks the draft: ask if they fit while the buyer's answers are missing, then ask for the price and papers together, then ask only for what is missing.
+`deskSuppliers` in `lib/followup.ts` builds the list from research, suppliers the owner added (`Match` entries hold their items) and suppliers from earlier requests. `nextMessage` picks the draft: ask for the price and papers together, then ask only for what is missing. It does not wait for the buyer's answers.
 
 The price request (`draftInquiry` in `lib/research.ts`) gives the goods and total quantity, then numbered questions, a reply date two days out and a call for the best price first. Items named `Goods, Place` with the same unit and specifications become one product with a quantity for each place, when the place is in the request's delivery. The supplier gives one unit price and a delivery cost for each place.
+
+Most small shops publish only a phone number. "Call" dials it, and "Telegram" opens the username or, without one, the chat for that number. The link works only if the shop uses Telegram on that number and lets people find it, so call when it fails. Office lines get "Call" only.
 
 "Add their reply" saves the words, files, prices and papers in one `POST /api/pilot`. The extra entries go in `also`, and all are saved or none. The desk no longer writes `Price record` or `For review` entries, but old ones stay valid and show in the history and in All suppliers.
 
@@ -67,7 +69,7 @@ Files are sent to `POST /api/pilot` as a form with the entry JSON in `update` an
 
 `lib/followup.ts` holds these rules. They read the same `pilot_updates` entries, so they need no migration.
 
-- **Quote-ready check (Request).** A request is ready when every item has a quantity, a clear picture and a logo answer, and the delivery place, date, payment terms, invoice recipient and open questions are settled. The answers are one `Brief` entry; the newest wins. An answer about an item lasts while the item keeps its name, and the open questions reopen after new research. Until the request is ready, the default draft only asks whether the supplier fits. "Ask for a price" stays available with a warning that names the missing answers.
+- **Quote-ready check (Request).** A request is ready when every item has a quantity, a clear picture and a logo answer, and the delivery place, date, payment terms, invoice recipient and open questions are settled. The answers are one `Brief` entry; the newest wins. An answer about an item lasts while the item keeps its name, and the open questions reopen after new research. An unready request can still go to suppliers. The desk names what is missing, so the owner can tell the buyer what each price assumes, and suppliers are asked to quote the closest thing they have.
 - **Supplier memory.** Reply counts come from logged messages and replies, across every request except those marked TEST ONLY. An unanswered message counts against a supplier after two days. Earlier suppliers appear on a new request when an item name or search term is the same.
 - **Saved papers** count on a new request only after the owner confirms it is the same business and that it agrees. This saves a `Reuse` entry. Two shops can share a name, so never make this automatic.
 - **Follow-up.** Shows who was asked, what is missing and whose turn it is. It drafts the reminder in Khmer or English, and a message asking the supplier to confirm a price given by phone. Nothing is sent automatically.

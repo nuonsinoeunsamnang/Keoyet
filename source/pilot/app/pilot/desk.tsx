@@ -259,13 +259,9 @@ function Case({
   const waiting = suppliers.filter((s) =>
     ["Your turn", "Follow up now"].includes(s.state),
   ).length;
-  const [view, show] = useState(
-    suppliers.some((s) => s.talk) || (suppliers.length && !gaps.length)
-      ? "Suppliers"
-      : "Request",
-  );
+  const [view, show] = useState(suppliers.length ? "Suppliers" : "Request");
   const steps = [
-    ["Request", gaps.length ? gaps.length + " to ask the buyer" : ""],
+    ["Request", gaps.length ? gaps.length + " still open" : ""],
     [
       "Suppliers",
       waiting ? waiting + " need you" : suppliers.length + " found",
