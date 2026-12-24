@@ -8,7 +8,7 @@ import {
   LoaderCircle,
   ClipboardList,
 } from "lucide-react";
-import { validContact, validateFiles, accepts, localDate } from "@/lib/request";
+import { validContact, validateFiles, accepts, localDate } from "../pilot/lib/request";
 import { type L, content } from "./site";
 
 type Props = {

@@ -1,13 +1,19 @@
-Keoyet procurement landing page
+# Keoyet
 
-Run npm install and npm run build inside source/ after changing the React components. Commit the generated index.html, keoyet.css and keoyet.js with your edits. The existing Pages workflow publishes the static files. Images, fonts and channel icons are served from the repository root. Form submissions and sample downloads go to the Keoyet back end in source/pilot, at https://keoyet.nuonsinoeunsamnang.workers.dev. The hosted API permits form responses only on the configured origins. No submission data belongs in this repository.
+Keoyet finds registered suppliers in Cambodia, asks for their papers and prices, and puts the quotes on one page for the buyer.
 
-## Pilot dashboard
+- **[keoyet.com](https://keoyet.com)**: the public site, where a buyer sends a list in Khmer or English. GitHub Pages serves it.
+- **[The desk](https://keoyet.com/pilot/)**: the private inbox where the owner works through requests. One Cloudflare Worker serves it and the API.
 
-[Open the request inbox](https://keoyet.com/pilot/) · [Dashboard source and tests](source/pilot/)
+## Start
 
-GitHub Pages publishes the public site and the inbox shortcut on pushes to main. The shortcut opens the private desk, where Cloudflare Access handles sign-in. The source directory is excluded from the Pages build. The GitHub repository is public. Keep buyer records, uploaded documents, credentials and production configuration out of Git.
+```
+npm ci
+npm run dev
+```
 
-## Development
+This opens the site and a signed-in desk with practice data at http://localhost:8787. It needs no accounts or keys.
 
-Start one short-lived branch per engineering task. Follow [the engineering guide](AGENTS.md) and open a pull request against main. Run `bash .github/check.sh` with Node 24 to install pinned dependencies, test the pilot rules, rebuild the landing page and check the published routes. Commit any intentional changes to generated files before running the check. The deployment workflow builds the site with Jekyll.
+Read [AGENTS.md](AGENTS.md) before changing anything, whether you are a person or an agent. [source/pilot/README.md](source/pilot/README.md) covers the back end.
+
+This repository is public. Keep buyer records, documents, credentials and production settings out of it.

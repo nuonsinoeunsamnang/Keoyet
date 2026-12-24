@@ -13,20 +13,11 @@ One Cloudflare Worker serves the buyer intake API, the private supplier desk and
 
 ## Work on it
 
-With Node 24, in this directory:
-
-```
-npm ci
-npm run typecheck
-npm test
-npm run build && npm run test:integration
-```
-
-`npm run build` creates the files that ship, and the integration test runs those same files with real signed tokens and isolated storage. No production data or credentials are needed.
+See [AGENTS.md](../../AGENTS.md) for the commands. `npm run build` creates the files that ship, and the API and browser tests run those same files with real signed tokens and isolated storage. `scripts/local.mjs` starts them, and `npm run dev` adds the practice request from `app/pilot/sample.ts` through the real intake and research routes. No production data or credentials are needed.
 
 ## Release
 
-A push to main runs the checks and then `scripts/deploy.mjs`. The script creates the database, bucket and sign-in rule if they are missing, applies new migrations, releases the Worker, and fails if the desk API is open or `/pilot` does not ask for sign-in. It is safe to rerun. Until `CLOUDFLARE_API_TOKEN` exists the release job skips itself.
+A push to main runs the checks and then `scripts/deploy.mjs`. The script creates the database, bucket and sign-in rule if they are missing, applies new migrations, releases the Worker, and fails if the desk API is open, `/pilot` does not ask for sign-in, or `/version.txt` does not show the released commit. It is safe to rerun. Until `CLOUDFLARE_API_TOKEN` exists the release job skips itself.
 
 | GitHub Actions secret  | Purpose                                                                                                                                                                                                     |
 | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -42,7 +33,7 @@ The free plan allows 10 ms of processor time per request. The inbox reads every 
 
 To check the live intake, run the "Verify and deploy" workflow by hand. It sends one request marked TEST ONLY, which never starts supplier research.
 
-The service address appears in `source/export.cjs`, `pilot/index.html`, `.github/pages.test.mjs`, `scripts/smoke.mjs` and `operations/research_io.py`.
+The service address appears in `source/build.mjs`, `site/pilot/index.html`, `source/pages.test.mjs`, and here in `scripts/dev.mjs`, `scripts/smoke.mjs` and `operations/research_io.py`.
 
 ## How the desk works
 

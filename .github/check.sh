@@ -1,26 +1,32 @@
 #!/usr/bin/env bash
+# Every check a pull request must pass. Independent steps run together.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+logs=$(mktemp -d)
+trap 'rm -rf "$logs"' EXIT
 
-npm ci --prefix source/pilot --ignore-scripts --no-audit --no-fund
-npm run typecheck --prefix source/pilot
-npm test --prefix source/pilot
-npm ci --prefix source --ignore-scripts --no-audit --no-fund
-npm run build --prefix source
-git diff --exit-code HEAD -- index.html keoyet.css keoyet.js || {
-  echo 'Rebuild with npm run build --prefix source and commit the changed assets.'
-  exit 1
+step() {
+  local name=$1 start=$SECONDS
+  shift
+  if "$@" >"$logs/$name" 2>&1; then
+    echo "ok    $name ($((SECONDS - start))s)"
+  else
+    echo "FAIL  $name"
+    cat "$logs/$name"
+    return 1
+  fi
 }
-node --test .github/pages.test.mjs
+together() {
+  local failed=0 job
+  for job in $(jobs -p); do wait "$job" || failed=1; done
+  return "$failed"
+}
 
-# Exercise the built Worker that ships, with no production credentials.
-(
-  cd source/pilot
-  node scripts/build.mjs
-  node scripts/pilot-integration.mjs
-  python3 -B -c 'import ast, pathlib; ast.parse(pathlib.Path("operations/research_io.py").read_text())'
-)
-# Publish only a public Git revision alongside Pages, never the pilot bundle.
-if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
-  git rev-parse HEAD > keoyet-revision.txt
-fi
+step install npm ci --ignore-scripts --no-audit --no-fund
+step build npm run build
+step types npm run typecheck &
+step rules npm test &
+step api npm run test:api &
+step browser npm run test:browser &
+step research python3 -B -c 'import ast, pathlib; ast.parse(pathlib.Path("source/pilot/operations/research_io.py").read_text())' &
+together

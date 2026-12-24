@@ -22,22 +22,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Check pilot rules, buyer form and published files
-        run: bash .github/check.sh
-      - uses: ruby/setup-ruby@v1
-        with:
-          ruby-version: '3.2'
-          bundler-cache: true
-      - name: Build Pages
-        run: bundle exec jekyll build --destination _site
-        env:
-          JEKYLL_ENV: production
-      - name: Check published routes and exclusions
-        run: |
-          test -s _site/index.html
-          test -s _site/pilot/index.html
-          test ! -e _site/source
-          test ! -e _site/AGENTS.md
+          cache: npm
+      - name: Check everything and build the site
+        run: npm run check
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:
@@ -72,9 +59,6 @@ jobs:
     concurrency:
       group: backend
       cancel-in-progress: false
-    defaults:
-      run:
-        working-directory: source/pilot
     steps:
       - uses: actions/checkout@v4
         with:
@@ -82,6 +66,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+          cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run build
       - name: Release to Cloudflare
