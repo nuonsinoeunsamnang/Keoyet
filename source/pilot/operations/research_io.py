@@ -159,6 +159,9 @@ def search(client, data):
     if result.get("isError"):
         raise ValueError()
     found = json.loads(result["content"][0]["text"])
+    # A "words" search nests its map box, so pages are read instead.
+    if params["engine"] == "google":
+        found.pop("local_results", None)
     place = found.get("place_results")
     rows = next((found[k] for k in ("visual_matches", "images_results", "local_results",
                                     "organic_results") if found.get(k)), [place] if place else [])
