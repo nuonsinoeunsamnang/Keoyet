@@ -225,10 +225,6 @@ export const plainUnit = (unit: string) =>
 export const soldInPairs = (i: Pick<Item, "name" | "unit">) =>
   /\b(?:gloves?|boots?|shoes?|sandals?|socks?)\b/i.test(i.name) &&
   !/pair/i.test(i.unit);
-const askPapers = {
-  en: "Is your business registered, with this year's patent tax certificate? If so, please send the registration number and photos of the certificates with the QR codes visible.",
-  km: "តើអាជីវកម្មរបស់អ្នកបានចុះបញ្ជី និងមានប៉ាតង់ឆ្នាំនេះទេ? បើមាន សូមផ្ញើលេខចុះបញ្ជី និងរូបថតវិញ្ញាបនបត្រ ដែលឃើញ QR កូដច្បាស់។",
-};
 type Item = Research["items"][number];
 type Goods = Pick<Item, "name" | "quantity" | "unit" | "specs"> & {
   // Set when the same goods go to more than one place.
@@ -293,44 +289,30 @@ export function goods(
 const wantedBy = (lead: Research["leads"][number], items: Item[]) =>
   [...new Set(lead.matches.map((m) => m.line))].map((n) => items[n - 1]);
 
-// Ask about registration and payment before specifications, so neither side
-// prices an order the buyer cannot place.
-export function firstInquiry(
-  lead: Research["leads"][number],
-  items: Research["items"],
-  language: "en" | "km" = "en",
-  delivery = "",
-) {
-  const km = language === "km";
-  const names = goods(wantedBy(lead, items), language, delivery).map(
-    (g) => "• " + g.name,
+const priceLines = (list: Goods[], language: "en" | "km") =>
+  list.map(
+    (g) =>
+      "• " +
+      g.name +
+      (g.quantity === null
+        ? ""
+        : (language === "km" ? "៖ " : ": ") + g.quantity + " " + g.unit) +
+      (g.items.some(soldInPairs)
+        ? language === "km"
+          ? " (តម្លៃក្នុងមួយគូ)"
+          : " (price per pair)"
+        : ""),
   );
-  if (km)
-    return [
-      "សួស្តី " + lead.supplier + "! យើងកំពុងស្វែងរកអ្នកផ្គត់ផ្គង់សម្រាប់៖",
-      ...names,
-      "",
-      "មុនពេលផ្ញើលក្ខណៈលម្អិត សូមជួយបញ្ជាក់៖",
-      "1. តើអ្នកមានទំនិញទាំងនេះទេ?",
-      "2. " + askPapers.km,
-      "3. តើអ្នកបានចុះបញ្ជីអាករលើតម្លៃបន្ថែម (VAT) ទេ?",
-      "4. តើអ្នកអាចទទួលការទូទាត់ក្រោយពេលដឹកជញ្ជូនបានទេ? បើបាន ប៉ុន្មានថ្ងៃ?",
-      "សូមអរគុណ!",
-    ].join("\n");
-  return [
-    "Hi " + lead.supplier + "! We are looking for a supplier for:",
-    ...names,
-    "",
-    "Before we send the details, could you confirm:",
-    "1. Do you carry these items?",
-    "2. " + askPapers.en,
-    "3. Are you registered for VAT?",
-    "4. Can you accept payment after delivery, and within how many days?",
-    "Thank you!",
-  ].join("\n");
-}
-// One message that can bring back a complete quote: what, how many and where,
-// then numbered questions the supplier can answer one by one.
+const askPrice = {
+  en: "Do you have this, or can you make it? How much is one? If you only have something similar, please send its photo and price.",
+  km: "តើមាន ឬធ្វើបានទេបង? មួយតម្លៃប៉ុន្មាន? បើមានម៉ូដែលស្រដៀង សូមផ្ញើរូប និងតម្លៃមក។",
+};
+const onlyPrice = {
+  en: "This is only a price check, not an order. Thank you!",
+  km: "គ្រាន់តែសួរតម្លៃសិន មិនទាន់បញ្ជាទិញទេ។ អរគុណបង!",
+};
+// The first message: what, how many and how much. Shops did not read a longer
+// one, so everything else waits until they give a price.
 export function draftInquiry(
   lead: Research["leads"][number],
   items: Research["items"],
@@ -338,148 +320,60 @@ export function draftInquiry(
   {
     brief,
     places = brief?.delivery,
-    papers = false,
-    replyBy,
     pictures = false,
   }: {
     brief?: Entry["brief"];
     // Every delivery place named in the request, to combine split lines.
     places?: string;
-    // Ask for the certificates in the same message.
-    papers?: boolean;
-    replyBy?: Date;
     // The owner sends pictures with this message.
     pictures?: boolean;
   } = {},
 ) {
   const km = language === "km";
-  const say = (en: string, kh: string) => (km ? kh : en);
   const list = goods(wantedBy(lead, items), language, places);
-  const lines = list.flatMap((g) => [
-    "• " +
-      g.name +
-      say(": ", "៖ ") +
-      (g.quantity === null
-        ? say("quantity to be confirmed", "មិនទាន់កំណត់ចំនួន")
-        : (g.places ? say("", "សរុប ") : "") +
-          g.quantity +
-          " " +
-          g.unit +
-          (g.places ? say(" in total", "") : "")),
-    ...(g.specs ? [g.specs] : []),
-    ...(g.items.some(soldInPairs)
-      ? [say("Please give the price per pair.", "សូមផ្តល់តម្លៃក្នុងមួយគូ។")]
-      : []),
-    ...(brief?.items.some(
-      (x) =>
-        x.artwork === "Have it" && g.items.some(({ name }) => name === x.item),
-    )
-      ? [
-          say(
-            "With logo printing. We have the artwork.",
-            "មានបោះពុម្ពឡូហ្គោ។ យើងមានឯកសាររចនា។",
-          ),
-        ]
-      : []),
-    ...(g.places
-      ? [
-          say("Deliver to: ", "ដឹកជញ្ជូនទៅ៖ ") +
-            g.places
-              .map((p) => [p.name, p.quantity ?? "?"].join(" "))
-              .join(" · "),
-        ]
-      : []),
-  ]);
-  const terms = (
-    [
-      [
-        say("Deliver to", "ទីកន្លែងដឹកជញ្ជូន"),
-        // Already listed with the quantities when every product is split.
-        list.every((g) => g.places) ? "" : brief?.delivery,
-      ],
-      [say("Needed by", "ត្រូវការត្រឹម"), brief?.neededBy],
-      [say("Payment", "ការទូទាត់"), brief?.payment],
-      [say("Invoice to", "ចេញវិក្កយបត្រជូន"), brief?.invoice],
-    ] as const
-  ).flatMap(([label, value]) =>
-    value ? [label + say(": ", "៖ ") + value] : [],
-  );
-  // One question about each product is enough, even when it has three lines.
-  const checks = list.flatMap((g) => {
-    const match = lead.matches.find((m) => g.items.includes(items[m.line - 1]));
-    return match ? [(km && match.checkKm) || match.check] : [];
-  });
-  const split = list.some((g) => g.places);
-  const asks = [
-    say(
-      "Your best unit price for the full quantity. Is VAT included?",
-      "តម្លៃល្អបំផុតក្នុងមួយឯកតា សម្រាប់ចំនួនសរុប។ តើរួមបញ្ចូល VAT ឬទេ?",
-    ),
-    split
-      ? say(
-          "The delivery cost to each place, separate from the unit price.",
-          "ថ្លៃដឹកជញ្ជូនទៅកន្លែងនីមួយៗ ដោយឡែកពីតម្លៃទំនិញ។",
-        )
-      : say("The delivery cost.", "ថ្លៃដឹកជញ្ជូន។"),
-    say("How many days until delivery?", "តើត្រូវការប៉ុន្មានថ្ងៃ ទើបដឹកជញ្ជូនដល់?"),
-    say(
-      "Your payment terms, warranty, and how long this price is valid.",
-      "លក្ខខណ្ឌទូទាត់ប្រាក់ ការធានា និងរយៈពេលដែលតម្លៃនេះមានសុពលភាព។",
-    ),
-    ...new Set(checks.filter(Boolean)),
-    ...(papers ? [askPapers[language]] : []),
-  ];
-  const date = replyBy?.toLocaleDateString(km ? "km-KH-u-nu-latn" : "en-GB", {
-    timeZone: "Asia/Phnom_Penh",
-    day: "numeric",
-    month: "long",
-  });
+  const lines = priceLines(list, language);
   return [
-    say(
-      `Hi ${lead.supplier}! This is Keoyet. We are collecting quotes for a buyer. Could you quote:`,
-      `សួស្តី ${lead.supplier}! យើងមកពី Keoyet។ យើងកំពុងប្រមូលសម្រង់តម្លៃសម្រាប់អ្នកទិញ។ សូមជួយផ្តល់តម្លៃសម្រាប់៖`,
-    ),
-    lines.join("\n"),
-    pictures &&
-      say(
-        "The pictures show the shape. Color and pattern can differ unless stated above.",
-        "រូបភាពបង្ហាញតែរាងប៉ុណ្ណោះ។ ពណ៌ និងលំនាំអាចខុសគ្នាបាន លើកលែងតែមានបញ្ជាក់ខាងលើ។",
-      ),
-    terms.join("\n"),
-    [
-      say(
-        "Please reply by text, photo or voice message with:",
-        "សូមឆ្លើយតបជាសារ រូបភាព ឬសារជាសំឡេង អំពីចំណុចទាំងនេះ៖",
-      ),
-      ...asks.map((a, n) => n + 1 + ". " + a),
-    ].join("\n"),
-    [
-      say(
-        "We compare several suppliers, so please send your best price first.",
-        "យើងប្រៀបធៀបអ្នកផ្គត់ផ្គង់ច្រើន ដូច្នេះសូមផ្តល់តម្លៃល្អបំផុតតាំងពីដំបូង។",
-      ),
-      list.length > 1 &&
-        say(
-          "Is it cheaper if the buyer takes all the items from you?",
-          "បើអ្នកទិញយកទំនិញទាំងអស់ពីអ្នក តើអាចចុះតម្លៃបានទេ?",
-        ),
-      say(
-        "If you do not have exactly this, or something similar costs less, please quote that too and tell us the difference.",
-        "បើមិនមានដូចនេះពិតប្រាកដ ឬមានរបស់ស្រដៀងគ្នាដែលថោកជាង សូមផ្តល់តម្លៃរបស់នោះផង ហើយប្រាប់យើងពីអ្វីដែលខុសគ្នា។",
-      ),
-    ]
-      .filter(Boolean)
-      .join(" "),
-    [
-      date && say(`Please reply by ${date}.`, `សូមឆ្លើយតបត្រឹមថ្ងៃទី ${date}។`),
-      say(
-        "If you cannot supply this, please let us know. This is a price request, not an order. Thank you!",
-        "បើអ្នកមិនអាចផ្គត់ផ្គង់បាន សូមប្រាប់យើងផង។ នេះគ្រាន់តែជាការសួរតម្លៃ មិនមែនជាការបញ្ជាទិញទេ។ សូមអរគុណ!",
-      ),
-    ]
-      .filter(Boolean)
-      .join(" "),
-  ]
-    .filter(Boolean)
-    .join("\n\n");
+    km
+      ? "សួស្តីបង! ខ្ញុំមកពី Keoyet សុំសួរតម្លៃជូនអ្នកទិញ៖"
+      : `Hi ${lead.supplier}! This is Keoyet, asking prices for a buyer:`,
+    ...list.flatMap((g, n) => {
+      const logo = brief?.items.some(
+        (x) =>
+          x.artwork === "Have it" &&
+          g.items.some(({ name }) => name === x.item),
+      );
+      return [
+        lines[n],
+        [g.specs, logo && (km ? "មានបោះពុម្ពឡូហ្គោ។" : "With logo printing.")]
+          .filter(Boolean)
+          .join(" "),
+      ].filter(Boolean);
+    }),
+    // Buyers' photos are often of a similar product in another color.
+    ...(pictures
+      ? [km ? "រូបភាពបង្ហាញតែរាងប៉ុណ្ណោះ។" : "The photo only shows the shape."]
+      : []),
+    "",
+    askPrice[language],
+    onlyPrice[language],
+  ].join("\n");
 }
+// The same question again, when no price has come back.
+export const priceReminder = (
+  list: Goods[],
+  language: "en" | "km",
+  answered: boolean,
+) =>
+  [
+    language === "km"
+      ? answered
+        ? "អរគុណបង! ខ្ញុំសុំសួរតម្លៃ៖"
+        : "សួស្តីបង! ខ្ញុំសូមសួរម្តងទៀតអំពីតម្លៃ៖"
+      : answered
+        ? "Thank you for your reply! We would like a price for:"
+        : "Hi! Following up on our price request for:",
+    ...priceLines(list, language),
+    "",
+    askPrice[language],
+    onlyPrice[language],
+  ].join("\n");

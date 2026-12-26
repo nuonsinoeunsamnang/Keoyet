@@ -149,17 +149,17 @@ test("a request is ready to quote only when every answer is in", () => {
   assert.equal(readiness(empty, [brief("KY-1", 1)]).ready, false);
 });
 
-test("the quote request carries the answers and never the buyer", () => {
+test("the first message is short and never names the buyer", () => {
   const r = request("KY-1");
   for (const lang of ["en", "km"]) {
     const text = draftInquiry(lead, r.research.items, lang, {
       brief: answers,
     });
-    assert.match(text, /30 days after delivery/);
+    assert.ok(text.length < 330, text);
+    assert.doesNotMatch(text, /30 days|Phnom Penh|VAT|QR/);
     assert.match(text, lang === "km" ? /ឡូហ្គោ/ : /logo printing/);
     assert.doesNotMatch(text, /Secret NGO|Dara/);
   }
-  assert.doesNotMatch(draftInquiry(lead, r.research.items, "en"), /Deliver to/);
 });
 
 test("supplier memory counts replies across requests", () => {
@@ -245,7 +245,9 @@ test("follow-up shows whose turn it is until the quote is complete", () => {
   assert.equal(state(log("KY-1", "Shop", 9, sent)).state, "Waiting");
   const late = state(log("KY-1", "Shop", 8, sent));
   assert.equal(late.state, "Follow up now");
-  assert.match(followUpMessage(late, "km"), /ដបទឹក[\s\S]*ប៉ាតង់/);
+  // Without a price, ask for the price and nothing else.
+  assert.match(followUpMessage(late, "km"), /ដបទឹក៖ 100 ដប[\s\S]*តម្លៃប៉ុន្មាន/);
+  assert.doesNotMatch(followUpMessage(late, "km"), /ប៉ាតង់|VAT/);
   const partial = state(
     log("KY-1", "Shop", 1, sent),
     ...allPapers("KY-1", "Shop", 2),
@@ -257,6 +259,23 @@ test("follow-up shows whose turn it is until the quote is complete", () => {
     ["Price not in writing", "Payment terms unknown"],
   );
   assert.match(followUpMessage(partial, "en"), /Your payment terms/);
+  // The price is in, so one message asks for everything still missing.
+  const priced = followUps(
+    r,
+    [
+      brief("KY-1", 1),
+      log("KY-1", "Shop", 1, sent),
+      offer("KY-1", "Shop", 3, { payment: "", delivery: "", vat: "Unknown" }),
+    ],
+    now,
+  )[0];
+  const rest = followUpMessage(priced, "en");
+  assert.match(
+    rest,
+    /1\. Whether the price includes VAT\n2\. Delivery cost.*to: Phnom Penh\n3\. Your payment.*\n4\. Certificate photos: business registration.*patent tax, VAT/,
+  );
+  assert.match(rest, /Needed by: 10 February/);
+  assert.doesNotMatch(rest, /5\.|Secret NGO|Dara/);
   assert.match(
     confirmation(partial, "en"),
     /100 pcs × USD 5\.00 = USD 500\.00/,
@@ -281,7 +300,16 @@ test("follow-up shows whose turn it is until the quote is complete", () => {
     }),
   );
   assert.ok(none.missing.some((g) => g.en === "Patent tax not available"));
-  assert.doesNotMatch(followUpMessage(none, "en"), /patent/i);
+  const noPatent = state(
+    log("KY-1", "Shop", 1, sent),
+    log("KY-1", "Shop", 2, {
+      stage: "Paper",
+      paper: { kind: "Patent tax", status: "None" },
+    }),
+    offer("KY-1", "Shop", 3),
+  );
+  assert.match(followUpMessage(noPatent, "en"), /business registration/);
+  assert.doesNotMatch(followUpMessage(noPatent, "en"), /patent/i);
 });
 
 test("the buyer record holds written offers only and no private notes", () => {
@@ -351,35 +379,28 @@ test("one list holds every supplier, with the next message for each", () => {
   assert.deepEqual(find("Shop", [match("Shop", [])]).lines, []);
 
   // Ask for the price first time, even before the buyer has answered.
-  assert.equal(nextMessage(r, [], find("Shop", [])), "quote");
+  assert.equal(nextMessage(find("Shop", [])), "quote");
   const ready = [brief("KY-1", 1)];
   const shop = find("Shop", ready);
-  assert.equal(nextMessage(r, ready, shop), "quote");
-  // One message asks for the price and the papers, and never names the buyer.
-  const text = messageText("quote", r, ready, shop, "en", now);
-  assert.match(
-    text,
-    /Bottle: 100 pcs[\s\S]*unit price[\s\S]*certificates[\s\S]*Please reply by/,
-  );
-  assert.doesNotMatch(text, /Secret NGO|Dara/);
-  const held = [...ready, ...allPapers("KY-1", "Shop", 1)];
-  assert.doesNotMatch(
-    messageText("quote", r, held, find("Shop", held), "en", now),
-    /certificates/,
-  );
+  assert.equal(nextMessage(shop), "quote");
+  const text = messageText("quote", r, ready, shop, "en");
+  assert.match(text, /Bottle: 100 pcs[\s\S]*How much is one/);
+  assert.doesNotMatch(text, /Secret NGO|Dara|certificate/i);
 
-  // After the quote request, ask only for what is missing.
-  const asked = (message) =>
-    log("KY-1", "Shop", 9, { ...sent, sent: { ...sent.sent, message } });
-  const checked = [...ready, asked("check")];
-  assert.equal(nextMessage(r, checked, find("Shop", checked)), "quote");
-  const quoted = [...ready, asked("quote")];
-  assert.equal(nextMessage(r, quoted, find("Shop", quoted)), "follow");
+  // After any first message, follow up.
+  const quoted = [
+    ...ready,
+    log("KY-1", "Shop", 9, {
+      ...sent,
+      sent: { ...sent.sent, message: "quote" },
+    }),
+  ];
+  assert.equal(nextMessage(find("Shop", quoted)), "follow");
   assert.equal(find("Shop", quoted).state, "Waiting");
   // Only a price that is not in writing yet needs confirming.
   for (const written of [true, false]) {
     const h = [...quoted, offer("KY-1", "Shop", 9.5, { written })];
-    const draft = messageText("confirm", r, h, find("Shop", h), "en", now);
+    const draft = messageText("confirm", r, h, find("Shop", h), "en");
     assert.equal(draft === "", written);
   }
 });

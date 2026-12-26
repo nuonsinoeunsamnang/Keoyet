@@ -15,7 +15,7 @@ type Paper = NonNullable<Entry["paper"]>;
 export type Text = { en: string; km: string };
 // What is missing, and how to ask the supplier for it. Nothing to ask when the
 // supplier already said they do not have the paper.
-export type Gap = Text & { ask?: Text };
+export type Gap = Text & { ask?: Text; paper?: true };
 export const target = 3;
 
 export const newest = (updates: Update[]) =>
@@ -68,20 +68,15 @@ export function paperHistory(
     : mine;
 }
 
+// Short names, because the message asks for every missing paper in one line.
 const paperAsk: Record<Kind, Text> = {
   Registration: {
-    en: "A photo of your business registration certificate, with the QR code visible",
-    km: "រូបថតវិញ្ញាបនបត្រចុះបញ្ជីអាជីវកម្ម ដែលឃើញ QR កូដច្បាស់",
+    en: "business registration (QR code visible)",
+    km: "ចុះបញ្ជីអាជីវកម្ម (ឃើញ QR កូដ)",
   },
-  "Patent tax": {
-    en: "A photo of your current patent tax certificate",
-    km: "រូបថតវិញ្ញាបនបត្រប៉ាតង់ដែលនៅមានសុពលភាព",
-  },
-  VAT: {
-    en: "Whether you are registered for VAT, with a photo of the certificate if so",
-    km: "តើអ្នកបានចុះបញ្ជី VAT ទេ? បើមាន សូមផ្ញើរូបថតវិញ្ញាបនបត្រ",
-  },
-  "Sample invoice": { en: "A sample invoice", km: "វិក្កយបត្រគំរូ" },
+  "Patent tax": { en: "this year's patent tax", km: "ប៉ាតង់ឆ្នាំនេះ" },
+  VAT: { en: "VAT if you have one", km: "VAT បើមាន" },
+  "Sample invoice": { en: "a sample invoice", km: "វិក្កយបត្រគំរូ" },
 };
 const kindKm: Record<Kind, string> = {
   Registration: "ការចុះបញ្ជី",
@@ -151,6 +146,7 @@ export function paperGaps(held: Update[], supplier: string, day: string) {
       return [
         {
           ...state.label,
+          paper: true,
           ask: p.paper?.status === "None" ? undefined : paperAsk[p.kind],
         },
       ];
@@ -214,8 +210,8 @@ export function shortlist(r: Inquiry, updates: Update[], now = Date.now()) {
         km: "ថ្លៃដឹកជញ្ជូន និងរយៈពេលប៉ុន្មានថ្ងៃ",
       });
       gap(!o.payment, "Payment terms unknown", "មិនទាន់ដឹងលក្ខខណ្ឌទូទាត់", {
-        en: "Your payment terms",
-        km: "លក្ខខណ្ឌទូទាត់ប្រាក់",
+        en: "Your payment terms, and any warranty",
+        km: "លក្ខខណ្ឌបង់ប្រាក់ និងការធានា",
       });
       gap(
         !!o.validUntil && o.validUntil < day,

@@ -20,8 +20,8 @@ import {
 } from "./shortlist.ts";
 import {
   draftInquiry,
-  firstInquiry,
   goods,
+  priceReminder,
   rankedLeads,
   type Research,
 } from "./research.ts";
@@ -414,6 +414,25 @@ export const followUpStates = [
   "Declined",
 ] as const;
 
+// Name the place, because the first message leaves it out.
+function deliveryAsk(
+  list: (lang: Language) => ReturnType<typeof goods>,
+  delivery: string,
+): Text {
+  const to = (lang: Language) => {
+    const all = list(lang);
+    const places = all.length === 1 && all[0].places;
+    return places
+      ? places.map((p) => [p.name, p.quantity ?? "?"].join(" ")).join(" · ")
+      : delivery;
+  };
+  const [en, km] = [to("en"), to("km")];
+  return {
+    en: "Delivery cost and number of days" + (en && ", to: " + en),
+    km: "ថ្លៃដឹក និងចំនួនថ្ងៃ" + (km && " ទៅ៖ " + km),
+  };
+}
+
 export function followUps(
   r: Inquiry,
   updates: Update[],
@@ -422,6 +441,7 @@ export function followUps(
 ) {
   const mine = newest(updates.filter((u) => u.reference === r.reference));
   const lines = shortlist(r, updates, now);
+  const { brief } = readiness(r, updates);
   const groups = new Map<string, Update[]>();
   for (const u of mine) {
     if (["Shared", "Brief"].includes(u.entry.stage)) continue;
@@ -442,25 +462,18 @@ export function followUps(
       const wanted = [...new Set(lead?.matches.map((m) => m.line))].map(
         (n) => lines[n - 1].item,
       );
-      const names = (km: boolean) =>
-        goods(wanted, km ? "km" : "en", placesFor(r, updates))
-          .map((g) => g.name)
-          .join(", ");
+      const list = (lang: Language) =>
+        goods(wanted, lang, placesFor(r, updates));
       const all: Gap[] = offers.length
-        ? offers.flatMap((o) => o.gaps)
+        ? offers
+            .flatMap((o) => o.gaps)
+            .map((g) =>
+              g.en === "Delivery unknown"
+                ? { ...g, ask: deliveryAsk(list, brief.delivery) }
+                : g,
+            )
         : [
-            {
-              en: "Price",
-              km: "តម្លៃ",
-              ask: {
-                en:
-                  "Your unit price for the full quantity" +
-                  (wanted.length ? ": " + names(false) : ""),
-                km:
-                  "តម្លៃក្នុងមួយឯកតាសម្រាប់ចំនួនសរុប" +
-                  (wanted.length ? "៖ " + names(true) : ""),
-              },
-            },
+            { en: "Price", km: "តម្លៃ" },
             ...paperGaps(
               paperHistory(r.reference, updates, supplier),
               supplier,
@@ -487,6 +500,8 @@ export function followUps(
           state,
           missing,
           offers,
+          list,
+          brief,
           since: answered ? talk.lastReply! : talk.lastAsk!,
           answered,
         },
@@ -500,24 +515,44 @@ export function followUps(
 }
 export type FollowUp = ReturnType<typeof followUps>[number];
 
+// Until a price arrives, ask only for the price. Then ask for the rest at once.
 export function followUpMessage(f: FollowUp, lang: Language) {
   const km = lang === "km";
-  const asks = f.missing.flatMap((g) => (g.ask ? [g.ask[lang]] : []));
+  if (!f.offers.length)
+    return f.list(lang).length
+      ? priceReminder(f.list(lang), lang, f.answered)
+      : "";
+  const ask = (gaps: Gap[]) => gaps.flatMap((g) => g.ask?.[lang] ?? []);
+  const papers = ask(f.missing.filter((g) => g.paper));
+  const asks = [
+    ...ask(f.missing.filter((g) => !g.paper)),
+    ...(papers.length
+      ? [(km ? "រូបថតវិញ្ញាបនបត្រ៖ " : "Certificate photos: ") + papers.join(", ")]
+      : []),
+  ];
   if (!asks.length) return "";
+  const terms = (
+    [
+      ["Needed by", "ត្រូវការត្រឹម", f.brief.neededBy],
+      ["Payment", "ការទូទាត់", f.brief.payment],
+      ["Invoice to", "ចេញវិក្កយបត្រជូន", f.brief.invoice],
+    ] as const
+  ).flatMap(([en, kh, value]) =>
+    value ? [km ? kh + "៖ " + value : en + ": " + value] : [],
+  );
   return [
-    greeting(f.supplier, lang),
-    f.answered
-      ? km
-        ? "សូមអរគុណសម្រាប់ចម្លើយរបស់អ្នក។ យើងនៅត្រូវការព័ត៌មានខាងក្រោម៖"
-        : "Thank you for your reply. We still need:"
-      : km
-        ? "យើងសូមសួរបន្តអំពីសំណើសុំតម្លៃដែលបានផ្ញើមុននេះ។ សូមជួយផ្ញើ៖"
-        : "We are following up on our price request. Could you send:",
-    asks.map((a, n) => n + 1 + ". " + a).join("\n"),
     km
-      ? "បើអ្នកមិនអាចផ្គត់ផ្គង់បាន សូមប្រាប់យើងផង។ សូមអរគុណ!"
-      : "If you cannot supply this, please let us know. Thank you!",
-  ].join("\n\n");
+      ? "អរគុណបងសម្រាប់តម្លៃ! សូមជួយប្រាប់បន្ថែម៖"
+      : "Thank you for the price! Could you also tell us:",
+    ...asks.map((a, n) => n + 1 + ". " + a),
+    ...(terms.length
+      ? ["", km ? "អ្នកទិញស្នើ៖" : "The buyer asks for:", ...terms]
+      : []),
+    "",
+    km
+      ? "នេះមិនទាន់ជាការបញ្ជាទិញទេ។ អរគុណបង!"
+      : "This is not an order yet. Thank you!",
+  ].join("\n");
 }
 
 // 4. The one supplier list the desk works from, and the next message to send.
@@ -588,33 +623,16 @@ export function deskSuppliers(
 export type DeskSupplier = ReturnType<typeof deskSuppliers>[number];
 
 export const messageKinds = {
-  check: "Ask if they fit",
   quote: "Ask for a price",
   follow: "Ask for what is missing",
   confirm: "Confirm the price in writing",
 };
 export type MessageKind = keyof typeof messageKinds;
 
-// The full request goes out once the buyer's answers are in, with the papers in
-// the same message. Before that, only ask whether the supplier fits.
-export function nextMessage(
-  r: Inquiry,
-  updates: Update[],
-  s: DeskSupplier,
-): MessageKind {
-  const priced =
-    !!s.talk?.offers.length ||
-    updates.some(
-      (u) =>
-        u.reference === r.reference &&
-        supplierKey(u.entry.supplier) === s.key &&
-        u.entry.sent?.message === "quote",
-    );
-  if (priced) return "follow";
-  // Ask for the price first time. Waiting for the buyer's answers costs days,
-  // and suppliers can quote the closest thing they have.
-  return !s.talk || readiness(r, updates).ready ? "quote" : "follow";
-}
+// A short price question first. Everything after that is a follow-up, which
+// knows whether a price has arrived.
+export const nextMessage = (s: DeskSupplier): MessageKind =>
+  s.talk ? "follow" : "quote";
 
 export function messageText(
   kind: MessageKind,
@@ -622,7 +640,6 @@ export function messageText(
   updates: Update[],
   s: DeskSupplier,
   lang: Language,
-  now = Date.now(),
 ) {
   const items = r.research?.items ?? [];
   if (kind === "follow") return s.talk ? followUpMessage(s.talk, lang) : "";
@@ -631,16 +648,10 @@ export function messageText(
       ? confirmation(s.talk, lang)
       : "";
   if (!s.lines.length) return "";
-  const places = placesFor(r, updates);
-  if (kind === "check") return firstInquiry(s.lead, items, lang, places);
-  const held = paperHistory(r.reference, updates, s.supplier);
   return draftInquiry(s.lead, items, lang, {
     brief: readiness(r, updates).brief,
-    places,
-    papers: paperGaps(held, s.supplier, today(now)).length > 0,
+    places: placesFor(r, updates),
     pictures: !!r.research?.photos?.some((p) => s.lines.includes(p.line)),
-    // The reminder is due the same day.
-    replyBy: new Date(now + followUpDays * day),
   });
 }
 
