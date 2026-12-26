@@ -22,8 +22,8 @@ const types = {
 
 function asset(pathname) {
   const path = normalize(
-    pathname === "/pilot"
-      ? "/pilot.html"
+    pathname === "/pilot" || pathname === "/buyer"
+      ? pathname + ".html"
       : pathname === "/"
         ? "/index.html"
         : pathname,

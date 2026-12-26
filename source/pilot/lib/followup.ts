@@ -1,5 +1,6 @@
 import {
   closure,
+  isBuyerEntry,
   misfit,
   correctionFor,
   supplierKey,
@@ -215,7 +216,7 @@ export function leadsFor(r: Inquiry, updates: Update[]) {
   const mine = newest(updates).filter(
     (u) =>
       u.reference === r.reference &&
-      !["Shared", "Brief"].includes(u.entry.stage),
+      !isBuyerEntry(u.entry),
   );
   const names = new Map<string, string>();
   for (const l of r.research?.leads ?? [])
@@ -446,7 +447,7 @@ export function followUps(
   const { brief } = readiness(r, updates);
   const groups = new Map<string, Update[]>();
   for (const u of mine) {
-    if (["Shared", "Brief"].includes(u.entry.stage)) continue;
+    if (isBuyerEntry(u.entry)) continue;
     const key = supplierKey(u.entry.supplier);
     groups.set(key, [...(groups.get(key) ?? []), u]);
   }

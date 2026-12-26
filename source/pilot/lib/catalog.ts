@@ -1,4 +1,4 @@
-import type { Inquiry, Update } from "./pilot";
+import { isBuyerEntry, type Inquiry, type Update } from "./pilot.ts";
 
 export type RecordLine = {
   supplier: string;
@@ -73,11 +73,10 @@ export function catalog(inbox: Inquiry[], history: Update[], query = "") {
         p = e.price,
         o = e.offer;
       if (
+        isBuyerEntry(e) ||
         [
           "Registration",
           "Paper",
-          "Shared",
-          "Brief",
           "Reuse",
           "Match",
           "Closed",

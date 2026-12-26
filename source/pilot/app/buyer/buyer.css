@@ -1,0 +1,176 @@
+.buyer {
+  width: min(640px, 100%);
+  margin: auto;
+  padding: 20px 18px 56px;
+  display: grid;
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+.buyer[lang="km"],
+.buyer [lang="km"] {
+  line-height: 1.8;
+  letter-spacing: normal;
+}
+.buyer .top,
+.buyer .progress li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+}
+.buyer img {
+  max-width: 100%;
+}
+.buyer h1 {
+  font-size: 1.6rem;
+  line-height: 1.35;
+  font-weight: 650;
+}
+.buyer h2,
+.buyer legend {
+  font-size: 1.1rem;
+  font-weight: 650;
+}
+.buyer p,
+.buyer footer,
+.buyer legend small,
+.buyer figcaption {
+  color: var(--sub);
+}
+.buyer form,
+.buyer .card {
+  display: grid;
+  gap: 14px;
+}
+.buyer .card {
+  margin: 0;
+  padding: 16px;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: white;
+}
+.buyer .card legend {
+  float: left;
+  width: 100%;
+}
+.buyer .photos {
+  display: flex;
+  gap: 12px;
+}
+.buyer figure {
+  flex: 0 1 50%;
+  text-align: center;
+}
+.buyer figure img {
+  width: 100%;
+  height: 130px;
+  object-fit: contain;
+}
+.buyer figcaption,
+.buyer footer {
+  font-size: 0.85rem;
+}
+.buyer legend small {
+  display: block;
+  font-weight: 500;
+}
+.buyer li b[data-ready="true"] {
+  color: #12703f;
+}
+.buyer button {
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: 10px;
+  font: inherit;
+  cursor: pointer;
+}
+.buyer .option {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 48px;
+  padding: 8px 14px;
+  border: 1px solid #c9d3e2;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.buyer .option:has(:checked) {
+  background: #e6efff;
+  border-color: var(--blue);
+}
+.buyer .option span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+}
+.buyer .option input {
+  margin: 0;
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+.buyer .option em {
+  padding: 0 8px;
+  border-radius: 6px;
+  background: #dcf5e6;
+  color: #11603a;
+  font-size: 0.8rem;
+  font-style: normal;
+}
+.buyer [aria-pressed="true"] {
+  background: #e6efff;
+  color: #143b93;
+  font-weight: 600;
+}
+.buyer textarea {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 10px 12px;
+  border: 1px solid #c9d3e2;
+  border-radius: 10px;
+  font: inherit;
+  resize: vertical;
+}
+.buyer .send {
+  min-height: 52px;
+  background: var(--blue);
+  color: white;
+  font-weight: 600;
+}
+.buyer .send:disabled {
+  opacity: 0.55;
+}
+.buyer [role="status"]:empty {
+  display: none;
+}
+.buyer [data-state="sent"] {
+  color: #12703f;
+}
+.buyer [data-state="failed"] {
+  color: #a32020;
+}
+.buyer .assumed {
+  padding-left: 20px;
+  list-style: disc;
+  color: var(--sub);
+}
+.buyer .progress {
+  margin-top: 10px;
+}
+.buyer .progress li {
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+.buyer li b {
+  flex: none;
+  max-width: 50%;
+  text-align: right;
+  font-weight: 600;
+}
+.buyer footer {
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+}

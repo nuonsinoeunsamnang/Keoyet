@@ -859,3 +859,29 @@
     grid-column: 1 / -1;
   }
 }
+
+/* The buyer's page: its link, its answers and a look before sharing. */
+.kyops .ready .line {
+  margin-top: 10px;
+}
+.kyops .ready .line input {
+  flex: 1 1 220px;
+  min-width: 0;
+  padding: 9px 11px;
+  border: 1px solid #c9d3e2;
+  border-radius: 8px;
+}
+.kyops .answer {
+  margin-top: 12px;
+  padding: 14px;
+  border-radius: 10px;
+  background: #e9f7ef;
+}
+.kyops .ready iframe {
+  display: block;
+  width: min(390px, 100%);
+  height: 640px;
+  margin: 12px auto 0;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+}

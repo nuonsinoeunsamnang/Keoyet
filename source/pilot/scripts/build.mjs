@@ -24,6 +24,11 @@ await build({
 });
 await build({
   ...shared,
+  entryPoints: ["app/buyer/main.tsx"],
+  outfile: "dist/client/buyer.js",
+});
+await build({
+  ...shared,
   entryPoints: ["worker.ts"],
   outfile: "dist/server/index.js",
   platform: "neutral",
@@ -34,6 +39,8 @@ await build({
 for (const [from, to] of [
   ["static", ""],
   ["app/pilot/pilot.css", "pilot.css"],
+  ["app/buyer/buyer.css", "buyer.css"],
+  ["../../site/logo.svg", "logo.svg"],
   ["../app/globals.css", "globals.css"],
   ["../../site/favicon.svg", "favicon.svg"],
   ["../../site/fonts", "fonts"],
