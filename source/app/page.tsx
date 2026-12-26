@@ -16,8 +16,8 @@ const clients = [
   {
     name: "Klem Learning Center",
     url: "https://nuonsinoeunsamnang.github.io/klem-learning-center/",
-    logo: "/clients/klem.png",
-    width: 98,
+    logo: "/clients/klem.webp",
+    width: 88,
     height: 88,
   },
   {
