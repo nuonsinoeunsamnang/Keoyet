@@ -13,6 +13,7 @@ import {
   onRegister,
   paperGaps,
   paperHistory,
+  vatOutlook,
   papers,
   shortlist,
   today,
@@ -600,6 +601,13 @@ export function deskSuppliers(
       standing:
         (correction?.entry ?? lead).registration?.status ??
         ("unchecked" as const),
+      vat: vatOutlook(
+        lead,
+        correction?.entry.registration,
+        papers(paperHistory(r.reference, updates, key), key).find(
+          (p) => p.kind === "VAT",
+        )?.paper,
+      ),
       talk,
       state: closure(updates, key)
         ? ("Closed" as const)

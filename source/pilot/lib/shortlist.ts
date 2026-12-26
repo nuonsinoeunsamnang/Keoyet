@@ -9,7 +9,7 @@ import {
   type Inquiry,
   type Update,
 } from "./pilot.ts";
-import { plainUnit, soldInPairs } from "./research.ts";
+import { plainUnit, soldInPairs, type Research } from "./research.ts";
 
 export type Kind = (typeof paperKinds)[number];
 type Paper = NonNullable<Entry["paper"]>;
@@ -152,6 +152,31 @@ const registerLabel = (number?: string): Text => ({
   en: "On the commerce register" + (number ? ", no. " + number : ""),
   km: "មានក្នុងបញ្ជីពាណិជ្ជកម្ម" + (number ? " លេខ " + number : ""),
 });
+
+// Who can likely give a VAT invoice, before asking. No public list exists. A
+// company must register for VAT whatever its size, and its registered name ends
+// in Co., Ltd. or similar. A sole owner may be a small taxpayer, who cannot
+// give one. A certificate, once seen, replaces the guess.
+export function vatOutlook(
+  lead: Research["leads"][number],
+  correction: Entry["registration"],
+  vat: Paper | undefined,
+) {
+  if (vat?.status === "None") return "No VAT invoice";
+  if (vat?.status === "Received" || vat?.status === "Checked")
+    return "VAT certificate " + vat.status.toLowerCase();
+  const found = lead.registration;
+  const known = correction ?? found;
+  const same =
+    (!correction?.number || correction.number === found?.number) &&
+    (!correction?.url || correction.url === found?.url);
+  return !vat &&
+    known?.status === "confirmed" &&
+    same &&
+    /\b(ltd|limited|plc)\b/i.test((found?.name ?? "").replace(/\./g, ""))
+    ? "VAT invoice likely"
+    : "Ask about VAT";
+}
 
 // A supplier already on the register is not asked for certificates. What is
 // not known about its tax papers still shows as a gap.

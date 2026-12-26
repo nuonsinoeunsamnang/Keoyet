@@ -198,7 +198,8 @@ export default function SuppliersPanel({
               >
                 <b>{s.supplier}</b>
                 <small>
-                  {s.standing === "confirmed" && "✓ Registered · "}
+                  {s.standing === "confirmed" &&
+                    "✓ Registered · " + (s.talk ? "" : s.vat + " · ")}
                   {status(s) ||
                     s.lines.map((n) => items[n - 1].name).join(", ") ||
                     "No items chosen"}
@@ -425,7 +426,7 @@ function Supplier({
           {s.correction && " · set by you"}
         </em>
       </h3>
-      <p>{[status(s), memory].filter(Boolean).join(" · ")}</p>
+      <p>{[status(s), s.vat, memory].filter(Boolean).join(" · ")}</p>
       {s.lines.length > 0 && (
         <p>{s.lines.map((n) => summary(items[n - 1])).join(", ")}</p>
       )}
