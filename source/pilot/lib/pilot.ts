@@ -85,6 +85,74 @@ const brief = z
       .max(100),
   })
   .strict();
+const words = z
+  .object({
+    en: z.string().trim().min(1).max(700),
+    km: z.string().trim().min(1).max(700),
+  })
+  .strict();
+// The buyer's private page: a few questions, each with our guess marked.
+// Whoever holds the token can open it, until a newer entry switches it off.
+export const page = z
+  .object({
+    token: z.string().regex(/^[a-f0-9]{64}$/),
+    on: z.boolean(),
+    title: words,
+    intro: words,
+    questions: z
+      .array(
+        z
+          .object({
+            name: words,
+            ask: words,
+            why: words,
+            // Which of the entry's files, and whose picture it is.
+            photos: z
+              .array(
+                z
+                  .object({
+                    file: z.number().int().min(0).max(19),
+                    from: z.enum(["buyer", "supplier"]),
+                  })
+                  .strict(),
+              )
+              .max(2),
+            // The first option is our guess. A prompt opens a text box.
+            options: z
+              .array(
+                z.object({ label: words, prompt: words.optional() }).strict(),
+              )
+              .min(2)
+              .max(5),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(12),
+    assumed: z.array(words).max(12),
+    footer: words,
+  })
+  .strict();
+// What the buyer sent back. A question missing here was skipped: our guess
+// stands, but the buyer never confirmed it.
+export const answer = z
+  .object({
+    page: z.string().uuid(),
+    needed: z.boolean(),
+    picks: z
+      .array(
+        z
+          .object({
+            question: z.number().int().min(0),
+            option: z.number().int().min(0),
+            text: z.string().trim().max(500),
+          })
+          .strict(),
+      )
+      .max(12),
+    note: z.string().trim().max(1000),
+  })
+  .strict();
 // Why the owner ruled a supplier out. Research reads these before it suggests one.
 export const misfitReasons = [
   "Wrong product",
@@ -100,11 +168,16 @@ const records = [
   "Offer",
   "Shared",
   "Brief",
+  "Page",
+  "Answer",
   "Reuse",
   "Match",
   "Closed",
   "Fit",
 ] as const;
+// Entries about the buyer, which name no supplier.
+export const isBuyerEntry = (e: Pick<Entry, "stage">) =>
+  ["Shared", "Brief", "Page", "Answer"].includes(e.stage);
 export const entry = z
   .object({
     supplier: z.string().trim().min(1).max(120),
@@ -189,6 +262,8 @@ export const entry = z
     paper: paper.optional(),
     offer: offer.optional(),
     brief: brief.optional(),
+    page: page.optional(),
+    answer: answer.optional(),
   })
   .strict()
   .refine((e) =>
@@ -206,6 +281,8 @@ export const entry = z
   .refine((e) => (e.stage === "Paper") === !!e.paper)
   .refine((e) => (e.stage === "Offer") === !!e.offer)
   .refine((e) => (e.stage === "Brief") === !!e.brief)
+  .refine((e) => (e.stage === "Page") === !!e.page)
+  .refine((e) => (e.stage === "Answer") === !!e.answer)
   .refine((e) => ["Match", "Fit"].includes(e.stage) === !!e.items)
   .refine((e) => (e.stage === "Fit") === (e.fit !== undefined))
   .refine((e) => !e.reason || e.fit === false)
@@ -218,6 +295,8 @@ export const entry = z
         "Offer",
         "Shared",
         "Brief",
+        "Page",
+        "Answer",
         "Reuse",
         "Match",
         "Closed",

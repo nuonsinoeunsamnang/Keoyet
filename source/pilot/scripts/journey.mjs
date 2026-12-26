@@ -1,5 +1,5 @@
 // One real browser goes through the product: a buyer sends a request, and the
-// signed-in owner asks a supplier, saves the reply and opens the buyer's page.
+// signed-in owner asks a supplier, saves the reply and shares the buyer's page.
 // Set SHOTS to a folder to keep a screenshot of each step.
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -168,9 +168,79 @@ try {
   for (const name of ["Supplier C", "Supplier D", "Supplier E"])
     await desk.getByText(name).filter({ visible: true }).first().waitFor();
   await shot(desk, "3-buyer");
+
+  // The owner checks the buyer's page before it is live. The buyer opens the
+  // link with no sign-in, answers one question, and the owner sees it.
+  const say = (en) => ({ en, km: "ទំនិញ" });
+  await desk.locator('input[type="file"][accept=".json"]').setInputFiles({
+    name: "page.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      JSON.stringify({
+        title: say("2 quick questions"),
+        intro: say("Tap one answer for each."),
+        questions: [
+          {
+            name: say("Water dispensers"),
+            ask: say("Which type?"),
+            why: say("The request does not say."),
+            options: [
+              { label: say("Floor standing") },
+              { label: say("Another type"), prompt: say("Which type is it?") },
+            ],
+          },
+          {
+            name: say("Delivery"),
+            ask: say("When do you need them?"),
+            why: say("No date was given."),
+            options: [
+              { label: say("Within 30 days") },
+              { label: say("Later") },
+            ],
+          },
+        ],
+        assumed: [say("Delivery to Phnom Penh.")],
+        footer: say("These are price requests only, not an order."),
+      }),
+    ),
+  });
+  await desk.getByRole("heading", { name: "Check it first" }).waitFor();
+  await shot(desk, "6-check-page");
+  await desk.getByRole("button", { name: "Make it live" }).click();
+  await desk.getByText("The page is live.").waitFor();
+  const link = await desk.getByLabel("Link for the buyer").inputValue();
+  const buyer = await open(link.slice(origin.length));
+  await buyer.getByRole("button", { name: "English" }).click();
+  await buyer.getByLabel("Another type").check();
+  await buyer.getByLabel("Which type is it?").fill("Table top");
+  await fits(buyer, "buyer");
+  // Unsent taps survive a closed page. Sent ones come back from the server.
+  await buyer.reload();
+  await buyer.getByRole("button", { name: "English" }).click();
+  const typed = buyer.getByLabel("Which type is it?");
+  assert.equal(await typed.inputValue(), "Table top");
+  await buyer.getByRole("button", { name: "use your guesses" }).click();
+  await buyer.getByText("Thank you, we have your answers.").waitFor();
+  await shot(buyer, "7-buyer-sent");
+  await buyer.evaluate(() => localStorage.clear());
+  await buyer.reload();
+  await buyer.getByRole("button", { name: "English" }).click();
+  assert.equal(await typed.inputValue(), "Table top");
+  await desk.reload();
+  await requests.selectOption({
+    label: labels.find((l) => l.startsWith("Pilot rehearsal")),
+  });
+  await step("3. Buyer");
+  await desk.getByText("Another type: Table top").waitFor();
+  await desk.getByText("Within 30 days (our guess, not confirmed)").waitFor();
+  await shot(desk, "8-buyer-answered");
+  await desk.getByRole("button", { name: "Switch off" }).click();
+  await desk.getByText("Switched off.").waitFor();
   assert.deepEqual(problems, []);
+  await buyer.reload();
+  await buyer.getByText("This link no longer works.").waitFor();
   console.log(
-    "PASS: buyer sends a request; owner asks, saves the reply, compares",
+    "PASS: buyer sends a request; owner asks, saves the reply, compares; buyer answers on a private page",
   );
 } finally {
   await browser.close();

@@ -5,6 +5,7 @@ One Cloudflare Worker serves the buyer intake API, the private supplier desk and
 | Path                                        | Who can use it                             |
 | ------------------------------------------- | ------------------------------------------ |
 | `POST /api/requests`                        | Anyone, limited to 10 a minute per address |
+| `/buyer`, `/api/buyer`                      | Holder of one buyer page's private link    |
 | `/pilot`, `/api/pilot`, `/api/attachment/*` | The owner, after signing in                |
 | `GET /api/research`                         | The research job, with `RESEARCH_TOKEN`    |
 | `POST /api/research`                        | Holder of a request's one-use key          |
@@ -54,6 +55,15 @@ Most small shops publish only a phone number. "Call" dials it, and "Telegram" op
 A voice note attached to a reply can be played and turned into Khmer text on the device ("Write it down", `app/pilot/listen.tsx` and `lib/speech/listen.mjs`). The text is a draft: in our test on clear public recordings about 3 numbers in 10 were wrong, mostly dropped zeros. So the desk never fills a price from it, marks the price as spoken, and saves the recording with the reply. Ask for the price in writing. It uses Kiri ASR Small (Apache 2.0). Kiri ASR Medium is non-commercial, so do not switch without a licence.
 
 "Add their reply" saves the words, files, prices and papers in one `POST /api/pilot`. The extra entries go in `also`, and all are saved or none. The desk no longer writes `Price record` or `For review` entries, but old ones stay valid and show in the history and in All suppliers.
+
+## The buyer's page
+
+A buyer answers a few questions on one private link, with no sign-in. Rules are in `lib/buyer.ts`, screens in `app/buyer`.
+
+- **Making it.** In step 3 the owner opens a page file, sees the page as the buyer will, and presses "Make it live". The file is JSON in the shape of `pageFile`: words in Khmer and English, and photos as JPEG data. In each question the first option is our guess. The words and photos are the buyer's private data, so page files never go in Git.
+- **The link.** 244 random bits after the `#`, so the key stays out of server logs, link previews and other sites. Whoever has the link can read and answer. "Replace it" keeps the link. "Switch off" closes it for good; a new page gets a new one.
+- **What it shows.** Only the fields `buyerView` picks, plus a count for each item: suppliers found, asked, or prices ready under the same rule as the buyer document. Never a supplier's name, a price or a note.
+- **Answers.** Each send is one `Answer` entry, written only by the buyer's page. The newest wins. A skipped question keeps our guess and says it is not confirmed. An answer belongs to the page it was given on, so replacing the page asks again. Answers do not change the request or its items. The owner does that.
 
 ## Supplier papers, offers and the buyer document
 

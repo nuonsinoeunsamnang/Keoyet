@@ -9,11 +9,13 @@ import {
   supplierMemory,
   type Known,
 } from "@/lib/followup";
+import { latestAnswer } from "@/lib/buyer";
 import { shortlist, target } from "@/lib/shortlist";
 import Catalog from "./catalog";
 import { QuoteReady } from "./followup";
 import ItemsPanel from "./research";
 import { sample, examples } from "./sample";
+import SharePage from "./share";
 import BuyerPanel from "./shortlist";
 import SuppliersPanel, { type Save } from "./suppliers";
 
@@ -271,12 +273,13 @@ function Case({
     ],
     [
       "Buyer",
-      lines.length
-        ? lines.filter((l) => l.ready >= target).length +
-          " of " +
-          lines.length +
-          " items ready"
-        : "",
+      (latestAnswer(r, mine) ? "Answered · " : "") +
+        (lines.length
+          ? lines.filter((l) => l.ready >= target).length +
+            " of " +
+            lines.length +
+            " items ready"
+          : ""),
     ],
   ];
   const save: Save = async (entries, files = []) => {
@@ -398,7 +401,10 @@ function Case({
         />
       </div>
       {view === "Buyer" && (
-        <BuyerPanel request={r} history={history} save={(e) => save([e])} />
+        <>
+          <SharePage request={r} history={history} save={save} />
+          <BuyerPanel request={r} history={history} save={(e) => save([e])} />
+        </>
       )}
     </section>
   );

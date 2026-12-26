@@ -130,6 +130,9 @@ export async function POST(req: Request) {
     return synthesize(payload, speech);
   const body = input.safeParse(payload);
   if (!body.success) return json(null, 400);
+  // Only the buyer's own page may record what the buyer answered.
+  if ([body.data, ...body.data.also].some((u) => u.entry.answer))
+    return json(null, 400);
   const db = getDb();
   const row = await db
     .select({ ref: requests.reference })

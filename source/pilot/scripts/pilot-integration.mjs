@@ -807,6 +807,155 @@ try {
   console.log(
     "PASS: legacy upgrade once, private image download, corrections clear stale translations and pictures",
   );
+  {
+    // The buyer's page opens with its link alone, and shows nothing private.
+    const buyerUrl = origin + "/api/buyer";
+    const token = "a1".repeat(32);
+    const said = (en) => ({ en, km: "ខ្មែរ " + en });
+    const page = {
+      token,
+      on: true,
+      title: said("Check"),
+      intro: said("Intro"),
+      footer: said("Footer"),
+      assumed: [said("Assumed")],
+      questions: [
+        {
+          name: said("Shop chairs"),
+          ask: said("Which color?"),
+          why: said("Why"),
+          photos: [{ file: 0, from: "buyer" }],
+          options: [
+            { label: said("Green") },
+            { label: said("Other"), prompt: said("Which?") },
+          ],
+        },
+      ],
+    };
+    const savePage = async (entry, status = 201, photo = false) => {
+      const update = JSON.stringify({
+        reference,
+        id: crypto.randomUUID(),
+        entry: {
+          supplier: "Buyer",
+          note: "secret owner note",
+          total: "",
+          next: "",
+          verified: false,
+          ...entry,
+        },
+      });
+      const sent = new FormData();
+      sent.set("update", update);
+      if (photo) sent.append("file", new Blob(["photo"]), "secret-name.jpg");
+      const encoded = new Response(sent);
+      return (
+        await check(
+          url,
+          {
+            method: "POST",
+            headers: {
+              ...headers,
+              origin,
+              "Content-Type": photo
+                ? encoded.headers.get("content-type")
+                : "application/json",
+            },
+            body: photo ? await encoded.arrayBuffer() : update,
+          },
+          status,
+        )
+      ).json();
+    };
+    const pass = { "x-page-key": token };
+    await check(buyerUrl, { headers: pass }, 404);
+    await savePage({ stage: "Page", page: { ...page, token: "short" } }, 400);
+    const { id: pageId } = await savePage({ stage: "Page", page }, 201, true);
+    const anyone = await check(buyerUrl, { headers: pass }, 200);
+    assert.match(anyone.headers.get("cache-control"), /no-store/);
+    const seen = await anyone.json();
+    assert.deepEqual(Object.keys(seen).sort(), [
+      "assumed",
+      "footer",
+      "id",
+      "intro",
+      "locale",
+      "progress",
+      "questions",
+      "title",
+    ]);
+    assert.equal(
+      seen.questions[0].photos[0].src,
+      "data:image/jpeg;base64," + Buffer.from("photo").toString("base64"),
+    );
+    for (const hidden of [token, reference, owner, "secret", "/api/"])
+      assert.ok(!JSON.stringify(seen).includes(hidden), hidden + " leaked");
+    // The link opens this page and nothing else.
+    for (const wrong of ["", "b2".repeat(32), reference, "%"])
+      await check(buyerUrl, { headers: { "x-page-key": wrong } }, 404);
+    await check(buyerUrl, {}, 404);
+    await check(url, { headers: pass }, 401);
+    await check(endpoint, { headers: pass }, 401);
+    const respond = (
+      over = {},
+      status = 201,
+      from = {},
+      id = crypto.randomUUID(),
+    ) =>
+      check(
+        buyerUrl,
+        {
+          method: "POST",
+          headers: {
+            ...pass,
+            origin,
+            "Content-Type": "application/json",
+            ...from,
+          },
+          body: JSON.stringify({
+            id,
+            answer: {
+              page: pageId,
+              needed: true,
+              picks: [{ question: 0, option: 1, text: "Blue" }],
+              note: "",
+              ...over,
+            },
+          }),
+        },
+        status,
+      );
+    await respond({}, 404, { "x-page-key": "b2".repeat(32) });
+    await respond({}, 403, { origin: "https://evil.test" });
+    await respond({ page: crypto.randomUUID() }, 409);
+    const pick = { question: 0, option: 1, text: "" };
+    for (const picks of [
+      [{ ...pick, question: 1 }],
+      [{ ...pick, option: 2 }],
+      [{ ...pick, text: "x".repeat(501) }],
+      [pick, pick],
+    ])
+      await respond({ picks }, 400);
+    await respond({ extra: 1 }, 400);
+    await respond({ note: "x".repeat(70000) }, 413);
+    const once = crypto.randomUUID();
+    await respond({}, 201, {}, once);
+    await respond({}, 201, {}, once);
+    const answers = (await fetchData()).history.filter((u) => u.entry.answer);
+    assert.equal(answers.length, 1);
+    assert.equal(answers[0].reference, reference);
+    assert.equal(answers[0].entry.answer.picks[0].text, "Blue");
+    // Not even the owner's desk can write words in the buyer's name.
+    await savePage({ stage: "Answer", answer: answers[0].entry.answer }, 400);
+    const back = await (await check(buyerUrl, { headers: pass }, 200)).json();
+    assert.equal(back.answer.picks[0].text, "Blue");
+    await savePage({ stage: "Page", page: { ...page, on: false } });
+    await check(buyerUrl, { headers: pass }, 404);
+    await respond({}, 404);
+    console.log(
+      "PASS: the buyer's link opens one page, saves answers once, hides private data and can be switched off",
+    );
+  }
   assert.equal((await fetchData()).inbox[0].research.items[0].quantity, 7);
   assert.notEqual((await job()).write_key, key);
   console.log(

@@ -1,6 +1,7 @@
-// The whole back end: public intake, the owner's private API and research access.
+// The whole back end: public intake, the buyer's private page, the owner's private API and research access.
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import * as attachment from "./app/api/attachment/[key]/route";
+import * as buyer from "./app/api/buyer/route";
 import * as pilot from "./app/api/pilot/route";
 import * as requests from "./app/api/requests/route";
 import * as research from "./app/api/research/route";
@@ -8,6 +9,7 @@ import { ownerHeader } from "./lib/operator";
 
 type Handler = (req: Request) => Promise<Response>;
 const routes: Record<string, Partial<Record<string, Handler>>> = {
+  "/api/buyer": buyer,
   "/api/pilot": pilot,
   "/api/requests": requests,
   "/api/research": research,
@@ -45,8 +47,13 @@ export default {
           attachment.GET(req, { params: Promise.resolve({ key }) }))
       : routes[pathname]?.[request.method];
     if (!handler) return new Response(null, { status: 404 });
-    if (pathname === "/api/requests" && env.INTAKE_LIMIT) {
-      const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
+    // The two routes that need no sign-in.
+    if (
+      ["/api/requests", "/api/buyer"].includes(pathname) &&
+      env.INTAKE_LIMIT
+    ) {
+      const ip =
+        pathname + (request.headers.get("cf-connecting-ip") ?? "unknown");
       if (!(await env.INTAKE_LIMIT.limit({ key: ip })).success)
         return new Response(null, { status: 429 });
     }
