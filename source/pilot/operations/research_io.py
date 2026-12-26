@@ -12,11 +12,10 @@ import urllib.request
 import uuid
 import zipfile
 
+import registry
+
 ORIGIN = "https://keoyet.nuonsinoeunsamnang.workers.dev"
-# Shared mail services, where only the full address identifies a shop.
-FREE_MAIL = {"gmail.com", "yahoo.com", "hotmail.com", "outlook.com", "icloud.com", "live.com", "online.com.kh"}
 GOOGLE = "https://mcp.serpapi.com/mcp"
-REGISTER = "https://newapi-businessregistration.moc.gov.kh/front/public/search/"
 
 
 class FixedOrigin(urllib.request.HTTPRedirectHandler):
@@ -134,93 +133,28 @@ def pdf_candidates(path):
             os.path.isfile(f"{prefix}-{int(r[1]):03d}.png")]
 
 
-def phones(text):
-    """Local digits of each number, so 012 345 678 equals +855 12 345 678."""
-    digits = (re.sub(r"\D", "", p) for p in re.split(r"[/,;|]", text))
-    return {re.sub(r"^(?:00855|855|0)", "", d) for d in digits if len(d) >= 8}
-
-
-def register(client, data):
-    """Compare a shop's public contacts with the Ministry of Commerce register.
-
-    Uses the service behind the ministry's own search page. It matches only the
-    start of a name or number. Directors' names are printed to compare with the
-    people the shop itself names in public; nothing else about them is.
-    """
-    names = data["names"]
-    if not 0 < len(names) <= 6:
-        raise ValueError()
-    shop_phones = phones(" / ".join(data.get("phones", [])))
-    shop_emails = {e.strip().lower() for e in data.get("emails", [])}
-    shop_emails |= {e.split("@")[-1] for e in shop_emails} - FREE_MAIL
-
-    def read(path, body=None):
-        request = urllib.request.Request(
-            REGISTER + path, data=body and json.dumps(body).encode(),
-            headers={"Content-Type": "application/json"})
-        with client.open(request, timeout=25) as response:
-            return json.loads(response.read(2 * 1024 * 1024))["data"]
-
-    found, totals = {}, {}
-    for name in names:
-        if len(name.strip()) < 3:
-            raise ValueError()
-        # The service hangs unless every filter on the page is present.
-        result = read("entity", {
-            "txt_search": name.strip(), "company_type": "", "company_sub_type": "",
-            "marjor_share_nationality": "", "status": "", "business_objective": "",
-            "main_business_activity": "", "date_type": "registered_date",
-            "start_date": "", "date_operator": "EQ", "end_date": "", "province": "",
-            "page": 1, "limit": 30})
-        totals[name] = result["pagination"]["total"]
-        for company in result["companies"]:
-            found[company["_id"]] = company
-    companies = []
-    for key in list(found)[:30]:
-        c = read(key)
-        contact = c.get("contact") or {}
-        held = phones(" / ".join(str(contact.get(k) or "")
-                                 for k in ("phone", "mobile_phone", "telephone")))
-        email = str(contact.get("email") or "").strip().lower()
-        a = c.get("address") or {}
-        companies.append({
-            "number": c["single_id"], "name": c["name_en"], "khmer": c["name_kh"],
-            "status": c["status"], "registered": (c.get("reg_date") or "")[:10],
-            "address": [a.get("house_number"), a.get("street_number"),
-                        *((a.get(k) or {}).get("name_en")
-                          for k in ("village", "commune", "district", "province"))],
-            "url": "https://businessregistration.moc.gov.kh/en/view-instance/" + key,
-            "directors": sorted({" ".join(d.get(k) or "" for k in (
-                "last_name_en", "first_name_en", "last_name_kh", "first_name_kh")).strip()
-                for d in c.get("directors") or []}),
-            "same": [k for k, hit in (("phone", held & shop_phones),
-                                      ("email", {email, email.split("@")[-1]} & (shop_emails - {""}))) if hit]})
-    print(json.dumps({"totals": totals, "opened": len(companies),
-                      "companies": companies}, ensure_ascii=False))
-
-
-def search(client, data):
+def find(client, data):
     """Search Google in Cambodia through SerpApi. One search uses one of 250 free a month.
 
     "words" finds pages, "pictures" finds product photos on shop pages, "shops" finds
     map listings, and "similar" finds listings that look like a public listing's photo.
     """
-    kind, words = data["kind"], data.get("words", "").strip()
+    kind, text = data["kind"], data.get("words", "").strip()
     if kind == "similar":
         # Only a photo already public on the web. Buyer files are never sent.
         photo = data["photo"]
         if not photo.startswith("https://") or photo.startswith(ORIGIN):
             raise ValueError()
         params = {"engine": "google_lens", "type": "visual_matches", "country": "kh", "url": photo}
-        if words:
-            params["q"] = words
+        if text:
+            params["q"] = text
     else:
-        if not words:
+        if not text:
             raise ValueError()
         params = {"words": {"engine": "google", "gl": "kh"},
                   "pictures": {"engine": "google_images", "gl": "kh"},
                   "shops": {"engine": "google_maps", "type": "search",
-                            "ll": data.get("near", "@11.5564,104.9282,12z")}}[kind] | {"q": words}
+                            "ll": data.get("near", "@11.5564,104.9282,12z")}}[kind] | {"q": text}
     # The Claude environment adds the SerpApi key to this request.
     request = urllib.request.Request(GOOGLE, data=json.dumps({
         "jsonrpc": "2.0", "id": 1, "method": "tools/call",
@@ -243,7 +177,7 @@ def search(client, data):
         if "ly closed" in str(r.get("open_state", "")).lower():
             r["closed"] = r["open_state"]
     keep = ("title", "closed", "source", "link", "date", "snippet", "original", "phone", "address", "website")
-    print(json.dumps([{k: r[k] for k in keep if r.get(k)} for r in rows[:20]], ensure_ascii=False))
+    return [{k: r[k] for k in keep if r.get(k)} for r in rows[:20]]
 
 
 def run(data):
@@ -252,9 +186,14 @@ def run(data):
     client.addheaders = [("User-Agent", "keoyet-research")]
     action = data["action"]
     if action == "register":
-        return register(client, data)
+        print(json.dumps(registry.register(client, data), ensure_ascii=False))
+        return
     if action == "search":
-        return search(client, data)
+        print(json.dumps(find(client, data), ensure_ascii=False))
+        return
+    if action == "match":
+        print(json.dumps(registry.match(client, find, data), ensure_ascii=False))
+        return
     if action == "jobs":
         # Saved to a private file, because the keys must not reach the transcript.
         # The Claude environment adds the research token to this request.
