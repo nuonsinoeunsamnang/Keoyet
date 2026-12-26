@@ -51,7 +51,7 @@ export const registration = z
       .optional(),
     name: required.max(200).optional(),
     url: link.optional(),
-    basis: z.array(z.enum(["phone", "email", "address", "number"])).max(4),
+    basis: z.array(z.enum(["phone", "email", "address", "number", "owner"])).max(5),
     note: required.max(300).optional(),
     checkedOn: z.string().date(),
   })

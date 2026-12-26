@@ -144,7 +144,8 @@ def register(client, data):
     """Compare a shop's public contacts with the Ministry of Commerce register.
 
     Uses the service behind the ministry's own search page. It matches only the
-    start of a name or number. Directors' details are never printed.
+    start of a name or number. Directors' names are printed to compare with the
+    people the shop itself names in public; nothing else about them is.
     """
     names = data["names"]
     if not 0 < len(names) <= 6:
@@ -189,6 +190,9 @@ def register(client, data):
                         *((a.get(k) or {}).get("name_en")
                           for k in ("village", "commune", "district", "province"))],
             "url": "https://businessregistration.moc.gov.kh/en/view-instance/" + key,
+            "directors": sorted({" ".join(d.get(k) or "" for k in (
+                "last_name_en", "first_name_en", "last_name_kh", "first_name_kh")).strip()
+                for d in c.get("directors") or []}),
             "same": [k for k, hit in (("phone", held & shop_phones),
                                       ("email", {email, email.split("@")[-1]} & (shop_emails - {""}))) if hit]})
     print(json.dumps({"totals": totals, "opened": len(companies),

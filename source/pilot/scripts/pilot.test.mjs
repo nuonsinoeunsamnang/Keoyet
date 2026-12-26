@@ -150,6 +150,12 @@ test("a registration needs a company, and confirmed needs matching evidence", ()
   ])
     assert.ok(!valid(bad));
   assert.equal(registrationText(confirmed), "TEST CO., LTD. · Same phone");
+  const owner = { ...confirmed, basis: ["address", "owner"] };
+  assert.ok(valid(owner));
+  assert.equal(
+    registrationText(owner),
+    "TEST CO., LTD. · Same address, owner",
+  );
   assert.match(registrationText(likely), /^TEST CO.*confirm$/);
   assert.match(registrationText(missing), /certificate/);
 });
