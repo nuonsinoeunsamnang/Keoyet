@@ -127,7 +127,7 @@ export default function SuppliersPanel({
         stage: "Outreach",
         sent: how,
         note:
-          messageKinds[how.message!] +
+          messageKinds[how.message as MessageKind] +
           (how.channel === "Phone"
             ? " · Asked by phone"
             : " · Sent by " + how.channel),
@@ -633,7 +633,7 @@ function Message({
 }) {
   const [lang, choose] = useState<Language>("km");
   const [chosen, change] = useState<MessageKind>();
-  const kind = chosen ?? nextMessage(r, history, s);
+  const kind = chosen ?? nextMessage(s);
   const text = (k: MessageKind) => messageText(k, r, history, s, lang);
   const kinds = (Object.keys(messageKinds) as MessageKind[]).filter(
     (k) => k === kind || text(k),

@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { access } from "../lib/operator.ts";
 import { catalog } from "../lib/catalog.ts";
 import { current, entry } from "../lib/pilot.ts";
-import { firstInquiry } from "../lib/research.ts";
 import {
   buyerDocument,
   hasEvidence,
@@ -254,18 +253,6 @@ test("paper and offer records are strict and never act as supplier replies", () 
     group.map((row) => [row.kind, row.perUnit]),
     [["Quoted", 20]],
   );
-});
-
-test("the first message asks about registration before any specification", () => {
-  const lead = { supplier: "Shop", matches: [{ line: 1, check: "In stock?" }] };
-  const items = request.research.items;
-  const en = firstInquiry(lead, items);
-  assert.match(
-    en,
-    /Fan[\s\S]*registered[\s\S]*VAT[\s\S]*payment after delivery/,
-  );
-  assert.doesNotMatch(en, /Blue|10|KY-/);
-  assert.match(firstInquiry(lead, items, "km"), /កង្ហារ/);
 });
 
 test("file uploads need the owner and the same origin", () => {

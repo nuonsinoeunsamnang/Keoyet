@@ -79,7 +79,8 @@ test("one inquiry covers two lines without buyer data or a supposed quote", () =
   const text = draftInquiry(lead, data.items);
   assert.ok(text.includes("Paper") && text.includes("Pens"));
   assert.ok(!text.includes("Advertised"));
-  assert.equal(text.match(/Can you supply/g).length, 1);
+  // The question to check stays on the desk, out of a short first message.
+  assert.doesNotMatch(text, /Can you supply|VAT|deliver|regist/i);
   assert.ok(!report.safeParse({ ...data, items: [item] }).success);
   assert.ok(
     !report.safeParse({
@@ -180,7 +181,7 @@ test("bilingual inquiries keep quantity, model and seller question separate from
   const km = draftInquiry(lead, [item], "km");
   assert.match(km, /កង្ហារ F3៖ 7 គ្រឿង/);
   assert.match(km, /ពណ៌ខៀវ/);
-  assert.match(km, /តម្លៃល្អបំផុត/);
+  assert.match(km, /តម្លៃប៉ុន្មាន/);
   assert.doesNotMatch(km, /internal|private|In stock/);
   assert.match(draftInquiry(lead, [item], "en"), /Fan F3: 7 units/);
   for (const photo of [
@@ -217,15 +218,13 @@ test("one product for three places is one line with a total and a split", () => 
   };
   const places = "takeo, Kampot and Pursat";
   const en = draftInquiry(lead, items, "en", { places });
-  assert.match(
-    en,
-    /• Table: 12 units in total\nSteel, 1 m x 2 m\.\nDeliver to: Takeo 5 · Kampot 3 · Pursat 4\n/,
-  );
-  assert.match(en, /delivery cost to each place/);
-  assert.equal(en.match(/Do you make tables/g).length, 1);
+  assert.match(en, /• Table: 12 units\nSteel, 1 m x 2 m\.\n/);
   const km = draftInquiry(lead, items, "km", { places });
-  assert.match(km, /• តុ៖ សរុប 12 គ្រឿង\nអ៊ីណុក។\n/);
-  assert.match(km, /តាកែវ 5 · កំពត 3 · ពោធិ៍សាត់ 4/);
+  assert.match(km, /• តុ៖ 12 គ្រឿង\nអ៊ីណុក។\n/);
+  assert.deepEqual(
+    goods(items, "km", places)[0].places.map((p) => p.name + " " + p.quantity),
+    ["តាកែវ 5", "កំពត 3", "ពោធិ៍សាត់ 4"],
+  );
   // Colours, different specifications and unknown places are not combined.
   assert.equal(goods(items, "en").length, 3);
   const other = { ...items[1], specs: "Wood." };
@@ -418,9 +417,9 @@ test("a price request reads the way a shop talks", () => {
   assert.equal(summary(item), "Heavy duty gloves: 436 units");
   assert.match(
     draftInquiry(lead, [item], "en", { pictures: true }),
-    /gloves: 436 units\nPlease give the price per pair\.\n\nThe pictures show the shape/,
+    /gloves: 436 units \(price per pair\)\nThe photo only shows the shape/,
   );
-  assert.match(draftInquiry(lead, [item], "km"), /436 គ្រឿង\nសូមផ្តល់តម្លៃក្នុងមួយគូ។/);
+  assert.match(draftInquiry(lead, [item], "km"), /436 គ្រឿង \(តម្លៃក្នុងមួយគូ\)/);
   assert.doesNotMatch(
     draftInquiry(lead, [{ ...item, unit: "pairs" }], "en"),
     /per pair/,
