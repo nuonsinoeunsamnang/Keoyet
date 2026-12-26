@@ -200,12 +200,10 @@ export function registrationText(
 ) {
   if (r.status === "not found")
     return "It may still be registered. Ask for the certificate";
-  return (
-    r.name +
-    (r.status === "confirmed"
-      ? " · Same " + r.basis.join(", ")
-      : " · Similar name only. Ask the supplier to confirm")
-  );
+  // The company may trade under another name, and it is the one that invoices.
+  return r.status === "confirmed"
+    ? "Registered as " + r.name + " · Same " + r.basis.join(", ")
+    : r.name + " · Not enough evidence yet. Ask the supplier to confirm";
 }
 export function summary(i: Research["items"][number]) {
   return (
