@@ -10,6 +10,7 @@ import {
 import {
   money,
   newest,
+  onRegister,
   paperGaps,
   paperHistory,
   papers,
@@ -478,6 +479,7 @@ export function followUps(
               paperHistory(r.reference, updates, supplier),
               supplier,
               today(now),
+              !!onRegister(r, updates, supplier),
             ),
           ];
       const missing = [...new Map(all.map((g) => [g.en, g])).values()];
@@ -487,7 +489,8 @@ export function followUps(
       const state: (typeof followUpStates)[number] =
         latest.entry.stage === "Declined"
           ? "Declined"
-          : !missing.length
+          : // Done when nothing is left to ask, even if a paper is unseen.
+            offers.length && !missing.some((g) => g.ask)
             ? "Complete"
             : answered
               ? "Your turn"

@@ -1,5 +1,6 @@
 import {
   closure,
+  correctionFor,
   misfit,
   current,
   paperKinds,
@@ -137,9 +138,35 @@ export function paperStatus(kind: Kind, p: Paper | undefined, day: string) {
   };
 }
 
-export function paperGaps(held: Update[], supplier: string, day: string) {
+// The company this supplier was tied to on the commerce register, by research
+// with matching evidence or by the owner, whose word comes first.
+export function onRegister(r: Inquiry, updates: Update[], supplier: string) {
+  const key = supplierKey(supplier);
+  const found =
+    correctionFor(newest(updates), supplier)?.entry.registration ??
+    r.research?.leads.find((l) => supplierKey(l.supplier) === key)
+      ?.registration;
+  return found?.status === "confirmed" ? found : undefined;
+}
+const registerLabel = (number?: string): Text => ({
+  en: "On the commerce register" + (number ? ", no. " + number : ""),
+  km: "មានក្នុងបញ្ជីពាណិជ្ជកម្ម" + (number ? " លេខ " + number : ""),
+});
+
+// A supplier already on the register is not asked for certificates. What is
+// not known about its tax papers still shows as a gap.
+export function paperGaps(
+  held: Update[],
+  supplier: string,
+  day: string,
+  registered = false,
+) {
   return papers(held, supplier)
-    .filter((p) => p.kind !== "Sample invoice")
+    .filter(
+      (p) =>
+        p.kind !== "Sample invoice" &&
+        !(registered && p.kind === "Registration" && !p.paper),
+    )
     .flatMap((p): Gap[] => {
       const state = paperStatus(p.kind, p.paper, day);
       if (state.ok) return [];
@@ -147,7 +174,10 @@ export function paperGaps(held: Update[], supplier: string, day: string) {
         {
           ...state.label,
           paper: true,
-          ask: p.paper?.status === "None" ? undefined : paperAsk[p.kind],
+          ask:
+            registered || p.paper?.status === "None"
+              ? undefined
+              : paperAsk[p.kind],
         },
       ];
     });
@@ -176,11 +206,14 @@ export function shortlist(r: Inquiry, updates: Update[], now = Date.now()) {
       )
         return [];
       const source = paperHistory(r.reference, updates, u.entry.supplier);
+      const register = onRegister(r, updates, u.entry.supplier);
       const held = papers(source, u.entry.supplier).map((p) => ({
         ...p,
-        ...paperStatus(p.kind, p.paper, day),
+        ...(register && p.kind === "Registration" && !p.paper
+          ? { ok: true, label: registerLabel(register.number) }
+          : paperStatus(p.kind, p.paper, day)),
       }));
-      const gaps = paperGaps(source, u.entry.supplier, day);
+      const gaps = paperGaps(source, u.entry.supplier, day, !!register);
       const gap = (missing: boolean, en: string, km: string, ask: Text) =>
         missing && gaps.push({ en, km, ask });
       gap(!o.written, "Price not in writing", "តម្លៃមិនទាន់មានជាលាយលក្ខណ៍អក្សរ", {
@@ -202,8 +235,8 @@ export function shortlist(r: Inquiry, updates: Update[], now = Date.now()) {
         },
       );
       gap(o.vat === "Unknown", "VAT on price unknown", "មិនទាន់ដឹងអំពី VAT", {
-        en: "Whether the price includes VAT",
-        km: "តើតម្លៃរួមបញ្ចូល VAT ឬទេ?",
+        en: "Whether the price includes VAT, and if you can give a VAT invoice",
+        km: "តើតម្លៃរួមបញ្ចូល VAT ឬទេ? តើអាចចេញវិក្កយបត្រ VAT បានទេ?",
       });
       gap(!o.delivery, "Delivery unknown", "មិនទាន់ដឹងអំពីការដឹកជញ្ជូន", {
         en: "Delivery cost and how many days it takes",
@@ -230,12 +263,15 @@ export function shortlist(r: Inquiry, updates: Update[], now = Date.now()) {
           papers: held,
           gaps,
           ready: !gaps.length,
-          // The buyer sees written offers from registered suppliers only.
+          // The buyer sees written offers from registered suppliers only. For
+          // one on the register, an unseen patent is an open point, not a stop.
           share:
             o.written &&
             held.every(
               (p) =>
-                p.ok || (p.kind !== "Registration" && p.kind !== "Patent tax"),
+                p.ok ||
+                (p.kind !== "Registration" && p.kind !== "Patent tax") ||
+                (!!register && p.kind === "Patent tax" && !p.paper),
             ),
         },
       ];
