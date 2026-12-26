@@ -290,6 +290,29 @@ button:disabled {
 .offer b.gap {
   font-size: 1rem;
 }
+/* Dark, because the Bakheng logo has white lettering. */
+.clients {
+  background: var(--text);
+  color: white;
+}
+.clients .shell,
+.clients ul {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 20px clamp(32px, 6vw, 80px);
+}
+.clients .shell {
+  padding-block: 28px;
+}
+.clients h2,
+.khmer .clients h2 {
+  font-size: 1.15rem;
+  letter-spacing: 0;
+}
+.clients a:focus-visible {
+  outline-color: white;
+}
 .pain,
 .how,
 .faq {
