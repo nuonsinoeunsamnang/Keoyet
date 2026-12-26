@@ -21,6 +21,7 @@ test("the automatic and fallback routes both open the private inbox", () => {
 test("only the public site is published", () => {
   assert.deepEqual(readdirSync(new URL("../_site", import.meta.url)).sort(), [
     "CNAME",
+    "clients",
     "favicon.svg",
     "fonts",
     "index.html",

@@ -12,6 +12,22 @@ function Logo() {
     </a>
   );
 }
+const clients = [
+  {
+    name: "Klem Learning Center",
+    url: "https://nuonsinoeunsamnang.github.io/klem-learning-center/",
+    logo: "/clients/klem.png",
+    width: 98,
+    height: 88,
+  },
+  {
+    name: "Bakheng Education",
+    url: "https://www.bakheng.tech/",
+    logo: "/clients/bakheng.png",
+    width: 177,
+    height: 64,
+  },
+];
 const stepIcons = [ClipboardList, MessageCircleMore, Table2];
 export default function Home() {
   const [km, setKm] = useState(false);
@@ -103,6 +119,20 @@ export default function Home() {
               <p className="fee">{msg.fee}</p>
             </div>
             <Shortlist l={l} />
+          </div>
+        </section>
+        <section className="clients">
+          <div className="shell">
+            <h2>{l("Our clients", "អតិថិជនរបស់យើង")}</h2>
+            <ul>
+              {clients.map(({ name, url, logo, width, height }) => (
+                <li key={name}>
+                  <a href={url} target="_blank" rel="noopener">
+                    <img src={logo} width={width} height={height} alt={name} />
+                  </a>
+                </li>
+              ))}
+            </ul>
           </div>
         </section>
         <section className="pain shell">
