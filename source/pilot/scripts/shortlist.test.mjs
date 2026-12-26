@@ -9,6 +9,7 @@ import {
   papers,
   paperStatus,
   shortlist,
+  vatOutlook,
 } from "../lib/shortlist.ts";
 
 const now = Date.parse("2027-02-10T03:00:00Z");
@@ -205,6 +206,34 @@ test("a supplier on the register is shown to the buyer without certificates", ()
   assert.equal(
     only([offer("A"), bad], found(registration)).rows[0].share,
     false,
+  );
+});
+
+test("only a registered company is expected to give a VAT invoice", () => {
+  const company = {
+    status: "confirmed",
+    number: "00000000",
+    name: "A CO., LTD.",
+  };
+  const vat = (registration, own, paper) =>
+    vatOutlook({ registration }, own, paper);
+  const likely = "VAT invoice likely";
+  const ask = "Ask about VAT";
+  assert.equal(vat(company), likely);
+  assert.equal(vat({ ...company, name: "A SHOP" }), ask);
+  assert.equal(vat({ ...company, status: "likely" }), ask);
+  assert.equal(vat(undefined), ask);
+  // The owner's word counts, but not for a different company.
+  const own = { status: "confirmed", number: "00000000" };
+  assert.equal(vat({ ...company, status: "likely" }, own), likely);
+  assert.equal(vat(company, { ...own, number: "11111111" }), ask);
+  assert.equal(vat(company, { status: "not found" }), ask);
+  // A certificate replaces the guess.
+  assert.equal(vat(company, undefined, { status: "None" }), "No VAT invoice");
+  assert.equal(vat(company, undefined, { status: "Problem" }), ask);
+  assert.equal(
+    vat({ ...company, name: "A SHOP" }, undefined, { status: "Received" }),
+    "VAT certificate received",
   );
 });
 
