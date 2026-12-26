@@ -12,6 +12,7 @@ import urllib.request
 import uuid
 import zipfile
 
+import places
 import registry
 
 ORIGIN = "https://keoyet.nuonsinoeunsamnang.workers.dev"
@@ -191,8 +192,11 @@ def run(data):
     if action == "search":
         print(json.dumps(find(client, data), ensure_ascii=False))
         return
+    if action == "places":
+        print(json.dumps(places.search(data["words"]), ensure_ascii=False))
+        return
     if action == "match":
-        print(json.dumps(registry.match(client, find, data), ensure_ascii=False))
+        print(json.dumps(registry.match(client, find, data, places.listings), ensure_ascii=False))
         return
     if action == "jobs":
         # Saved to a private file, because the keys must not reach the transcript.
