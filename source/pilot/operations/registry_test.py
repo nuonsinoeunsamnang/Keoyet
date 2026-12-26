@@ -1,13 +1,14 @@
 """Offline checks of the evidence rules, with an invented register and invented shops."""
 import unittest
 
+import places
 import registry
 
 
 def entry(id, name, house="", road="", phone="", email="", people=()):
     return {"_id": id, "single_id": id, "name_en": name, "name_kh": "", "status": "APPROVED",
             "address": {"house_number": house, "street_number": road},
-            "contact": {"phone": phone, "email": email},
+            "contact": {"phone": phone, "email": email, "address": ""},
             "directors": [{"last_name_en": p.split()[0], "first_name_en": p.split()[1]} for p in people]}
 
 
@@ -34,10 +35,10 @@ class Match(unittest.TestCase):
             return {"companies": hits, "pagination": {"total": len(hits)}}
         registry.ask_register = ask
 
-    def match(self, name, **shop):
+    def match(self, name, listings=lambda shop: [], **shop):
         def find(client, q):
             return self.shops if q["kind"] == "shops" else self.pages
-        return registry.match(None, find, {"names": [name], **shop})
+        return registry.match(None, find, {"names": [name], **shop}, listings)
 
     def test_parent_company_with_another_name(self):
         self.pages = [{"title": "Speedy Wheels Bicycle Shop", "link": "https://example.org/a",
@@ -66,6 +67,36 @@ class Match(unittest.TestCase):
     def test_name_and_phone(self):
         r = self.match("Rivertown", phones=["+855 12 345 678"])
         self.assertEqual((r["status"], r["same"]), ("confirmed", {"phone": 2, "name": 1}))
+
+    def test_phone_and_email_alone_may_be_an_accountant(self):
+        r = self.match("Quick Ledger", phones=["092 000 111"], emails=["info@cambrightflame.com"],
+                       mentions=["Cam Brightflame"])
+        self.assertEqual((r["status"], r["same"]), ("likely", {"phone": 2, "email": 2}))
+
+    def test_legal_name_in_brackets(self):
+        r = self.match("RT Shop (Rivertown Trading)", phones=["012 345 678"])
+        self.assertEqual((r["status"], r["name"]), ("confirmed", "RIVERTOWN TRADING CO., LTD."))
+
+    def test_free_list_settles_it_without_google(self):
+        rows = [{"title": "Rivertown", "phone": "+85512345678", "email": "", "address": ""}]
+        r = self.match("Rivertown", listings=lambda shop: rows)
+        self.assertEqual((r["status"], r["searches"]), ("confirmed", 0))
+
+    def test_free_list_can_hold_the_legal_name(self):
+        rows = [{"title": "RT Shop (Rivertown Trading)", "phone": "+85512345678"}]
+        r = self.match("RT", phones=["012 345 678"], listings=lambda shop: rows)
+        self.assertEqual((r["status"], r["name"]), ("confirmed", "RIVERTOWN TRADING CO., LTD."))
+
+    def test_free_list_leaves_out_shops_that_only_share_a_name(self):
+        def row(phone, email=""):
+            return {"title": "Rivertown", "phone": phone, "email": email, "address": ""}
+        both = [row("+85512345678"), row("+85599999999")]
+        real = places.rows
+        self.addCleanup(setattr, places, "rows", real)
+        places.rows = lambda: both
+        shop = {"names": ["Rivertown"], "phones": set(), "emails": set(), "addresses": []}
+        self.assertEqual(places.listings(shop), [])
+        self.assertEqual(places.listings(shop | {"phones": {"99999999"}}), both[1:])
 
     def test_owner_named_shop_and_ministry_email_prove_nothing_more(self):
         self.pages = [{"title": "Lotus Paint", "link": "https://example.org/b", "snippet": "Lotus Paint"}]

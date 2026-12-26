@@ -151,6 +151,11 @@ POINTS = {"phone": 2, "email": 2, "address": 2, "number": 2, "owner": 2, "name":
 ENOUGH = 3
 
 
+def proven(same):
+    """Accountants register clients with their own phone and email, so those two alone never confirm."""
+    return sum(same.values()) >= ENOUGH and bool(set(same) - {"phone", "email"})
+
+
 def weigh(shop, c, results):
     """Which facts the shop and the company share, and where each was seen."""
     same, seen = {}, {}
@@ -204,6 +209,8 @@ def lookups(shop, mentions, text):
         plain = re.sub(r"\(.*?\)", " ", n)
         plain = re.split(r"\s*(?:,|\bCo\b\.?|\bLtd\b)", plain)[0].strip()
         names += [plain, " ".join(plain.split()[:2]), *plain.split()[:1]]
+        # "MC Services (Mony Choderos Services)" gives its legal name in brackets.
+        names += [m.strip() for m in re.findall(r"\(([^()]+)\)", n)]
     for pattern in (
             r"((?:[A-Z0-9][\w.&'’-]*\s+){1,6}?(?:\([A-Z]\w+\)\s*)?)(?:Co\b|Ltd|LTD|CO\b|Company Limited)",
             r"ក្រុមហ៊ុន\s*([\u1780-\u17d3 ]{4,40})",
@@ -212,7 +219,7 @@ def lookups(shop, mentions, text):
     return [n for n in dict.fromkeys(names) if len(n) >= 3 and set(words(n)) - COMMON - TRADES][:12]
 
 
-def match(client, find, data):
+def match(client, find, data, listings=lambda shop: []):
     """Find the company behind a shop and count the evidence, with no one opening a page.
 
     Input is what the shop shows in public: "names", and any "phones", "emails",
@@ -252,6 +259,15 @@ def match(client, find, data):
         return 2 * neighbour(c) + max(1 if full.startswith(key(n)) else difflib.SequenceMatcher(
             None, key(n), full).ratio() for n in shop["names"])
 
+    def add(listing):
+        """Take the contacts from the shop's own map listing."""
+        shop["phones"] |= phones(listing.get("phone", ""))
+        shop["emails"] |= {e for e in listing.get("email", "").lower().split(" / ") if e}
+        shop["addresses"].append(listing.get("address", ""))
+        site = urllib.parse.urlsplit(listing.get("website", "")).hostname or ""
+        if not SHARED.search(site):
+            shop["emails"].add(site.removeprefix("www."))
+
     def rank():
         """Look up what the pages so far suggest, and weigh every company opened."""
         # Contacts count only from the shop's own pages and listings. Any page that
@@ -281,20 +297,27 @@ def match(client, find, data):
         return sorted((r for r in rows if r[0]), key=lambda r: (-r[0], -r[1]))
 
     def settled(rows):
-        return bool(rows) and rows[0][0] >= ENOUGH and rows[0][4]["status"] == "APPROVED" and not (
+        return bool(rows) and proven(rows[0][2]) and rows[0][4]["status"] == "APPROVED" and not (
             len(rows) > 1 and rows[1][0] == rows[0][0])
 
     # Searches are few, so each one runs only while there is still a doubt.
     tried, traded = set(), {}
     rows = rank()
     if not settled(rows):
+        try:
+            listed_as = listings(shop)
+        except CLEAR:
+            listed_as = []
+            gaps.append("the free list of places did not open")
+        for r in listed_as:
+            add(r)
+            shop["names"].append(r["title"])
+        if listed_as:
+            rows = rank()
+    if not settled(rows):
         for r in google("shops", name):
             if same_shop(name, r.get("title", "")):
-                shop["phones"] |= phones(r.get("phone", ""))
-                shop["addresses"].append(r.get("address", ""))
-                site = urllib.parse.urlsplit(r.get("website", "")).hostname or ""
-                if not SHARED.search(site):
-                    shop["emails"].add(site.removeprefix("www."))
+                add(r)
         rows = rank()
     if not settled(rows):
         results += google("words", name + " Cambodia company")
@@ -303,8 +326,8 @@ def match(client, find, data):
         # The name leads nowhere, so ask who is behind it.
         results += google("words", name + ' Cambodia operated by "Co., Ltd"')
         rows = rank()
-    for total, _, _, _, c in rows[:2]:
-        if not settled(rows) and total < ENOUGH and c["directors"]:
+    for _, _, same, _, c in rows[:2]:
+        if not settled(rows) and not proven(same) and c["directors"]:
             people = [" ".join(w for w in p.split() if not w.isascii()) or p for p in c["directors"][:2]]
             results += google("words", " ".join([name, *people]))
             rows = rank()
