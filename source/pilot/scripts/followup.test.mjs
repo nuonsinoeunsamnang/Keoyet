@@ -162,6 +162,28 @@ test("the first message is short and never names the buyer", () => {
   }
 });
 
+test("a supplier on the register is only asked about the quote", () => {
+  const r = request("KY-1");
+  r.research = structuredClone(r.research);
+  r.research.leads[0].registration = {
+    status: "confirmed",
+    number: "00000000",
+  };
+  const state = (extra) =>
+    followUps(
+      r,
+      [log("KY-1", "Shop", 1, sent), offer("KY-1", "Shop", 3, extra)],
+      now,
+    )[0];
+  const open = state({ vat: "Unknown", payment: "" });
+  for (const lang of ["en", "km"]) {
+    const text = followUpMessage(open, lang);
+    assert.match(text, /VAT/);
+    assert.doesNotMatch(text, /ertificate|regist|patent|QR|ប៉ាតង់|ចុះបញ្ជី/);
+  }
+  assert.equal(state({}).state, "Complete");
+});
+
 test("supplier memory counts replies across requests", () => {
   const inbox = [
     request("KY-1"),
@@ -272,7 +294,7 @@ test("follow-up shows whose turn it is until the quote is complete", () => {
   const rest = followUpMessage(priced, "en");
   assert.match(
     rest,
-    /1\. Whether the price includes VAT\n2\. Delivery cost.*to: Phnom Penh\n3\. Your payment.*\n4\. Certificate photos: business registration.*patent tax, VAT/,
+    /1\. Whether the price includes VAT, and if you can give a VAT invoice\n2\. Delivery cost.*to: Phnom Penh\n3\. Your payment.*\n4\. Certificate photos: business registration.*patent tax, VAT/,
   );
   assert.match(rest, /Needed by: 10 February/);
   assert.doesNotMatch(rest, /5\.|Secret NGO|Dara/);

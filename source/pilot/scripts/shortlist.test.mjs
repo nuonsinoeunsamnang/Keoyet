@@ -159,6 +159,55 @@ test("no VAT registration is shown, not rejected; a paper problem is", () => {
   assert.equal(line.rows[0].share, false);
 });
 
+test("a supplier on the register is shown to the buyer without certificates", () => {
+  const registration = {
+    status: "confirmed",
+    number: "00000000",
+    name: "A CO., LTD.",
+    url: "https://register.example.test/a",
+    basis: ["phone"],
+    checkedOn: "2027-02-01",
+  };
+  const lead = { supplier: "A", telegram: null, email: null, matches: [] };
+  const found = (r) => ({
+    ...request,
+    research: { ...request.research, leads: [{ ...lead, registration: r }] },
+  });
+  const row = only([offer("A")], found(registration)).rows[0];
+  assert.equal(row.share, true);
+  assert.deepEqual(
+    row.gaps.map((g) => [g.en, g.ask]),
+    [
+      ["Patent tax missing", undefined],
+      ["VAT missing", undefined],
+    ],
+  );
+  const html = buyerDocument(found(registration), [offer("A")], "en", now);
+  assert.match(html, /On the commerce register, no\. 00000000/);
+  assert.match(html, /Patent tax missing/);
+  // A similar name is not enough, and the owner's word outranks research.
+  const likely = { ...registration, status: "likely", basis: [] };
+  assert.equal(only([offer("A")], found(likely)).rows[0].share, false);
+  const own = (r) => log("A", { stage: "Registration", registration: r });
+  assert.equal(
+    only([offer("A"), own(registration)], found(likely)).rows[0].share,
+    true,
+  );
+  assert.equal(
+    only([offer("A"), own(likely)], found(registration)).rows[0].share,
+    false,
+  );
+  // A paper with a problem still stops it.
+  const bad = log("A", {
+    stage: "Paper",
+    paper: { kind: "Patent tax", status: "Problem" },
+  });
+  assert.equal(
+    only([offer("A"), bad], found(registration)).rows[0].share,
+    false,
+  );
+});
+
 test("papers need a file for the same supplier, kind and year", () => {
   const saved = [paper("Shop  One", "Patent tax", { year: 2026 })];
   const claim = (supplier, year, kind = "Patent tax") => ({
