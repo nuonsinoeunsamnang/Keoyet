@@ -265,9 +265,9 @@ def run(data):
             f.write(content)
         print(json.dumps(readable(os.path.basename(f.name), name), ensure_ascii=False))
         return
-    if action == "registrations":
-        # Add register checks to finished research. The environment adds the token.
-        payload = json.dumps({k: data[k] for k in ("reference", "completed", "registrations")},
+    if action in ("registrations", "leads"):
+        # Add register checks or new suppliers to finished research. The environment adds the token.
+        payload = json.dumps({k: data[k] for k in ("reference", "completed", action)},
                              ensure_ascii=False).encode()
         request = urllib.request.Request(ORIGIN + "/api/research", data=payload,
                                          headers={"Content-Type": "application/json"})

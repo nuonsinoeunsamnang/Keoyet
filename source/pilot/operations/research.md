@@ -63,6 +63,7 @@ Pass one line of JSON on standard input, for example `echo '{"action":"jobs"}' |
 - `{"action":"register","names":["Shop","ហាង"],"phones":["012 345 678"],"emails":["shop@example.org"]}`
 - `{"action":"search","kind":"pictures","words":"កង្ហារ F3"}`. Kinds: "words", "pictures", "shops" (add `"near":"@11.99,105.46,13z"` outside Phnom Penh) and "similar", which takes `"photo"`, the https address of a public listing's picture. Never pass a buyer's file, name or request text. "pictures" and "similar" return "listings" and "sheet", one numbered picture of their photos to open.
 - `{"action":"registrations","reference":"KY-...","completed":"...","registrations":[{"supplier":"Shop","registration":{...}}]}` adds or refreshes register checks on finished research and changes nothing else. The reference, "completed" and exact supplier names come from "past" in jobs.json.
+- `{"action":"leads","reference":"KY-...","completed":"...","leads":[{...}]}` adds newly found suppliers to finished research, in the same shape as "leads" in a report. Check each one as in steps 3 and 4 first. Existing suppliers, replies, prices and corrections stay as they are. HTTP 422 means a field is wrong, or the shop is already there by name, phone, Telegram or email: look at "past" before trying again, and never rename a shop to get past it.
 
 Use an empty images array when there are no photos. The helper reads photos from its working directory. Never pass raw image data through the conversation.
 

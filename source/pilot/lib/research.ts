@@ -67,7 +67,7 @@ export const registration = z
         message: "Confirmed needs a company and matching evidence",
       });
   });
-const lead = z
+export const lead = z
   .object({
     supplier: required.max(120),
     registration: registration.optional(),

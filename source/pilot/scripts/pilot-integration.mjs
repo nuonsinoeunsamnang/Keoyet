@@ -784,6 +784,69 @@ try {
   console.log(
     "PASS: register checks need the research token, a known supplier and evidence, and change nothing else",
   );
+  {
+    const add = (
+      status,
+      leads,
+      token = researchToken,
+      completed = next.checkedAt,
+    ) =>
+      check(
+        origin + "/api/research",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(token && { authorization: "Bearer " + token }),
+          },
+          body: JSON.stringify({ reference, completed, leads }),
+        },
+        status,
+      );
+    const existing = (await fetchData()).inbox[0].research.leads[0];
+    const found = {
+      ...existing,
+      supplier: 'New "Shop" ហាង',
+      phone: "+85512999001",
+      telegram: "@new_shop_test",
+      email: null,
+      registration,
+    };
+    await attach(
+      {
+        ...base,
+        supplier: "Added by hand",
+        stage: "Contact",
+        note: "Market",
+        contact: { phone: "+85512999002", telegram: null, email: null },
+      },
+      [],
+      201,
+    );
+    const before = await fetchData();
+    await add(401, [found], null);
+    await add(422, []);
+    await add(422, [{ ...found, supplier: existing.supplier }]);
+    await add(422, [{ ...found, phone: "+85512999002" }]);
+    await add(422, [
+      { ...found, matches: [{ ...found.matches[0], line: 99 }] },
+    ]);
+    await add(409, [found], researchToken, new Date(0).toISOString());
+    assert.deepEqual(await fetchData(), before);
+    await add(204, [found]);
+    await add(422, [found]);
+    // A second addition still works after names with quotes and Khmer.
+    await add(204, [
+      { ...found, supplier: "Second", phone: null, telegram: "@second_test" },
+    ]);
+    const after = await fetchData();
+    assert.deepEqual(after.history, before.history);
+    assert.deepEqual(after.inbox[0].research.leads.splice(-2)[0], found);
+    assert.deepEqual(after.inbox, before.inbox);
+    console.log(
+      "PASS: research adds new suppliers to finished research once, and changes nothing else",
+    );
+  }
   const patch = {
     method: "PATCH",
     headers: { ...headers, origin, "Content-Type": "application/json" },
