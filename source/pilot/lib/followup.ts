@@ -9,7 +9,9 @@ import {
   type Update,
 } from "./pilot.ts";
 import {
+  artworkFor,
   money,
+  needsLogo,
   newest,
   onRegister,
   paperGaps,
@@ -58,14 +60,15 @@ export function readiness(r: Inquiry, updates: Update[]) {
     invoice: old?.invoice ?? "",
     clarified: !!old?.clarified && fresh,
     items: items.map(
-      (item, n) =>
-        old?.items.find((x) => x.item === item.name) ?? {
-          item: item.name,
-          picture: r.research?.photos?.some((p) => p.line === n + 1)
+      (item, n) => ({
+        item: item.name,
+        picture:
+          old?.items.find((x) => x.item === item.name)?.picture ??
+          (r.research?.photos?.some((p) => p.line === n + 1)
             ? "Clear"
-            : "Needed",
-          artwork: "Unknown",
-        },
+            : "Needed"),
+        artwork: artworkFor(item, old),
+      }),
     ),
   };
   const gaps: { en: string; ask: Text; lines?: number[] }[] = [];
@@ -230,8 +233,12 @@ export function leadsFor(r: Inquiry, updates: Update[]) {
         (l) => supplierKey(l.supplier) === key,
       );
       const logs = mine.filter((u) => supplierKey(u.entry.supplier) === key);
-      const picked = logs.find((u) => u.entry.stage === "Match")?.entry.items;
-      const offered = logs.flatMap((u) => u.entry.offer?.item ?? []);
+      const last = logs.findIndex((u) => u.entry.stage === "Match");
+      const picked = logs[last]?.entry.items;
+      // A price adds its item, until the owner changes the list.
+      const offered = logs
+        .slice(0, last < 0 ? undefined : last)
+        .flatMap((u) => u.entry.offer?.item ?? []);
       const matches = items.flatMap((item, n) => {
         const own = found?.matches.filter((m) => m.line === n + 1) ?? [];
         const wanted =
@@ -247,6 +254,26 @@ export function leadsFor(r: Inquiry, updates: Update[]) {
       return [key, lead] as const;
     }),
   );
+}
+
+// Items to price with a logo. "assumed" ones are our choice for this supplier
+// only, because the buyer did not ask for a logo on them.
+export function logosFor(r: Inquiry, updates: Update[], supplier: string) {
+  const items = r.research?.items ?? [];
+  const { brief } = readiness(r, updates);
+  const chosen =
+    newest(updates).find(
+      (u) =>
+        u.reference === r.reference &&
+        u.entry.stage === "Logo" &&
+        supplierKey(u.entry.supplier) === supplierKey(supplier),
+    )?.entry.items ?? [];
+  const names = (test: (i: Research["items"][number]) => boolean) =>
+    items.filter(test).map((i) => i.name);
+  const assumed = names(
+    (i) => chosen.includes(i.name) && !needsLogo(i, brief),
+  );
+  return { assumed, all: [...names((i) => needsLogo(i, brief)), ...assumed] };
 }
 
 export type Known = {
@@ -456,12 +483,14 @@ export function followUps(
       const talk = conversation(logs);
       if (talk.lastAsk === null && talk.lastReply === null) return [];
       const supplier = logs[0].entry.supplier;
+      const lead = leads.get(key);
+      const wants = (line: number) =>
+        !!lead?.matches.some((m) => m.line === line);
       const offers = lines.flatMap(({ item, rows }) =>
         rows
-          .filter((x) => supplierKey(x.supplier) === key)
+          .filter((x) => supplierKey(x.supplier) === key && wants(x.offer.line))
           .map((x) => ({ ...x, item })),
       );
-      const lead = leads.get(key);
       const wanted = [...new Set(lead?.matches.map((m) => m.line))].map(
         (n) => lines[n - 1].item,
       );
@@ -506,6 +535,7 @@ export function followUps(
           missing,
           offers,
           list,
+          logos: logosFor(r, updates, supplier).all,
           brief,
           since: answered ? talk.lastReply! : talk.lastAsk!,
           answered,
@@ -525,7 +555,7 @@ export function followUpMessage(f: FollowUp, lang: Language) {
   const km = lang === "km";
   if (!f.offers.length)
     return f.list(lang).length
-      ? priceReminder(f.list(lang), lang, f.answered)
+      ? priceReminder(f.list(lang), lang, f.answered, f.logos)
       : "";
   const ask = (gaps: Gap[]) => gaps.flatMap((g) => g.ask?.[lang] ?? []);
   const papers = ask(f.missing.filter((g) => g.paper));
@@ -634,6 +664,49 @@ export function deskSuppliers(
 }
 export type DeskSupplier = ReturnType<typeof deskSuppliers>[number];
 
+// Items this supplier once had here that the owner took off, to put back.
+export function droppedLines(r: Inquiry, updates: Update[], s: DeskSupplier) {
+  const names = updates
+    .filter(
+      (u) =>
+        u.reference === r.reference && supplierKey(u.entry.supplier) === s.key,
+    )
+    .flatMap(({ entry: e }) =>
+      e.stage === "Match" ? e.items! : (e.offer?.item ?? []),
+    );
+  const found = r.research?.leads.find(
+    (l) => supplierKey(l.supplier) === s.key,
+  );
+  return (r.research?.items ?? []).flatMap((item, n) =>
+    !s.lines.includes(n + 1) &&
+    (names.includes(item.name) || found?.matches.some((m) => m.line === n + 1))
+      ? [n + 1]
+      : [],
+  );
+}
+
+// The same supplier with only some of its items, for a message about those.
+export function onlyLines(
+  r: Inquiry,
+  updates: Update[],
+  s: DeskSupplier,
+  lines: number[],
+  now = Date.now(),
+): DeskSupplier {
+  const lead = {
+    ...s.lead,
+    matches: s.lead.matches.filter((m) => lines.includes(m.line)),
+  };
+  return {
+    ...s,
+    lead,
+    lines,
+    talk: s.talk && followUps(r, updates, now, new Map([[s.key, lead]])).find(
+      (f) => supplierKey(f.supplier) === s.key,
+    ),
+  };
+}
+
 export const messageKinds = {
   quote: "Ask for a price",
   follow: "Ask for what is missing",
@@ -661,7 +734,7 @@ export function messageText(
       : "";
   if (!s.lines.length) return "";
   return draftInquiry(s.lead, items, lang, {
-    brief: readiness(r, updates).brief,
+    logos: logosFor(r, updates, s.supplier).all,
     places: placesFor(r, updates),
     pictures: !!r.research?.photos?.some((p) => s.lines.includes(p.line)),
   });

@@ -783,6 +783,21 @@
 .kyops .price span {
   align-self: center;
 }
+.kyops .wanted {
+  margin: 14px 0;
+  border-top: 1px solid var(--border);
+}
+.kyops .wanted > div:not([role="status"]) {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.kyops .wanted [role="group"] .line {
+  margin-top: 8px;
+}
+.kyops em[data-none="true"]:not([data-ok]) {
+  color: #4a5568;
+  background: #eceff4;
+}
 .kyops .have {
   margin: 20px 0;
 }

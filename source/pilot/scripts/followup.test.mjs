@@ -9,11 +9,14 @@ import {
   buyerRecord,
   confirmation,
   deskSuppliers,
+  droppedLines,
   followUpMessage,
   followUps,
+  logosFor,
   memoryText,
   messageText,
   nextMessage,
+  onlyLines,
   readiness,
   savedLeads,
   supplierMemory,
@@ -153,7 +156,7 @@ test("the first message is short and never names the buyer", () => {
   const r = request("KY-1");
   for (const lang of ["en", "km"]) {
     const text = draftInquiry(lead, r.research.items, lang, {
-      brief: answers,
+      logos: ["Bottle"],
     });
     assert.ok(text.length < 330, text);
     assert.doesNotMatch(text, /30 days|Phnom Penh|VAT|QR/);
@@ -472,4 +475,96 @@ test("an item list is strict and is never a supplier reply", () => {
     followUps(request("KY-1"), [log("KY-1", "Shop", 1, ok)]).length,
     0,
   );
+});
+
+// One supplier, three items: only the bottle's request mentions a logo.
+const threeItems = () => {
+  const r = request("KY-1");
+  const [bottle] = r.research.items;
+  const item = (name, km, specs = "Heavy duty") => ({
+    ...bottle,
+    name,
+    khmer: { ...bottle.khmer, name: km },
+    specs,
+  });
+  r.research = {
+    ...r.research,
+    items: [
+      { ...bottle, name: "Bottle, printed" },
+      item("Hat", "មួក", "Logo printing not mentioned."),
+      item("Poncho", "អាវភ្លៀង"),
+    ],
+    leads: [
+      {
+        ...lead,
+        matches: [1, 2, 3].map((line) => ({ ...lead.matches[0], line })),
+      },
+    ],
+  };
+  return r;
+};
+
+test("each item says whether it needs a logo, and why", () => {
+  const r = threeItems();
+  const shop = (h) => deskSuppliers(r, h, new Map(), now)[0];
+  const asked = log("KY-1", "Shop", 1, sent);
+  const logo = (d, items) => log("KY-1", "Shop", d, { stage: "Logo", items });
+  assert.deepEqual(logosFor(r, [], "Shop").all, ["Bottle, printed"]);
+  // The first message and the reminder both say it, in both languages.
+  for (const [h, kind] of [
+    [[], "quote"],
+    [[asked], "follow"],
+  ]) {
+    const text = (lang) => messageText(kind, r, h, shop(h), lang);
+    assert.match(text("en"), /Bottle, printed: .*\(with logo printing\)/);
+    assert.match(text("en"), /Hat: .*\(no logo\)[^]*Poncho: .*\(no logo\)/);
+    assert.match(text("km"), /ឡូហ្គោ\)[^]*មួក៖ .*\(គ្មានឡូហ្គោ\)/);
+  }
+  // Our assumption is for one supplier, and the newest one wins.
+  const h = [asked, logo(2, ["Poncho"])];
+  assert.deepEqual(logosFor(r, h, "Shop").assumed, ["Poncho"]);
+  assert.deepEqual(logosFor(r, h, "Other").assumed, []);
+  assert.deepEqual(logosFor(r, [...h, logo(3, [])], "Shop").assumed, []);
+  assert.match(
+    messageText("follow", r, h, shop(h), "en"),
+    /Hat: .*\(no logo\)\n• Poncho: .*\(with logo printing\)/,
+  );
+  // It is not a reply, and the buyer sees what the price assumes.
+  assert.equal(shop([logo(2, ["Poncho"])]).state, "Not asked");
+  const price = offer("KY-1", "Shop", 4, { line: 3, item: "Poncho", logo: true });
+  assert.ok(entry.safeParse(price.entry).success);
+  const gaps = (extra) =>
+    shortlist(r, [...h, price, ...extra], now)[2].rows[0].gaps.map((g) => g.en);
+  const warning = "Price includes a logo the buyer did not ask for";
+  assert.ok(gaps([]).includes(warning));
+  // The buyer agrees to a logo: nothing left to flag.
+  const items = r.research.items.map((i) => ({
+    item: i.name,
+    picture: "Clear",
+    artwork: i.name === "Hat" ? "Not needed" : "Have it",
+  }));
+  assert.ok(!gaps([brief("KY-1", 5, { items })]).includes(warning));
+});
+
+test("one item can be asked about, taken off and put back alone", () => {
+  const r = threeItems();
+  const shop = (h) => deskSuppliers(r, h, new Map(), now)[0];
+  const asked = log("KY-1", "Shop", 1, sent);
+  const price = offer("KY-1", "Shop", 2, { line: 2, item: "Hat", vat: "Unknown" });
+  const about = (h, lines) =>
+    messageText("follow", r, h, onlyLines(r, h, shop(h), lines, now), "en");
+  assert.doesNotMatch(about([asked], [3]), /Bottle|Hat/);
+  // The poncho has no price yet, so it gets the price question.
+  assert.match(about([asked, price], [3]), /price for:\n• Poncho/);
+  assert.match(about([asked, price], [2]), /VAT/);
+
+  const pick = (d, items) => log("KY-1", "Shop", d, { stage: "Match", items });
+  const off = [asked, price, pick(3, ["Bottle, printed", "Poncho"])];
+  assert.deepEqual(shop(off).lines, [1, 3]);
+  assert.deepEqual(droppedLines(r, off, shop(off)), [2]);
+  assert.doesNotMatch(messageText("follow", r, off, shop(off), "en"), /Hat/);
+  assert.equal(shortlist(r, off, now)[1].rows.length, 0);
+  const back = [...off, pick(4, r.research.items.map((i) => i.name))];
+  assert.deepEqual(shop(back).lines, [1, 2, 3]);
+  assert.equal(shortlist(r, back, now)[1].rows.length, 1);
 });

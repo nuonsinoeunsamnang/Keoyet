@@ -1,5 +1,4 @@
 import { z } from "zod";
-import type { Entry } from "./pilot";
 import { phonePattern } from "./outreach.ts";
 
 const required = z.string().trim().min(1);
@@ -287,8 +286,12 @@ export function goods(
 const wantedBy = (lead: Research["leads"][number], items: Item[]) =>
   [...new Set(lead.matches.map((m) => m.line))].map((n) => items[n - 1]);
 
-const priceLines = (list: Goods[], language: "en" | "km") =>
-  list.map(
+// Says which items carry a logo. Once one does, the others say they do not, so
+// the supplier never has to guess.
+const priceLines = (list: Goods[], language: "en" | "km", logos: string[]) => {
+  const marked = (g: Goods) => g.items.some((i) => logos.includes(i.name));
+  const mixed = list.some(marked);
+  return list.map(
     (g) =>
       "• " +
       g.name +
@@ -299,8 +302,18 @@ const priceLines = (list: Goods[], language: "en" | "km") =>
         ? language === "km"
           ? " (តម្លៃក្នុងមួយគូ)"
           : " (price per pair)"
-        : ""),
+        : "") +
+      (marked(g)
+        ? language === "km"
+          ? " (មានបោះពុម្ពឡូហ្គោ)"
+          : " (with logo printing)"
+        : mixed
+          ? language === "km"
+            ? " (គ្មានឡូហ្គោ)"
+            : " (no logo)"
+          : ""),
   );
+};
 const askPrice = {
   en: "Do you have this, or can you make it? How much is one? If you only have something similar, please send its photo and price.",
   km: "តើមាន ឬធ្វើបានទេបង? មួយតម្លៃប៉ុន្មាន? បើមានម៉ូដែលស្រដៀង សូមផ្ញើរូប និងតម្លៃមក។",
@@ -316,11 +329,12 @@ export function draftInquiry(
   items: Research["items"],
   language: "en" | "km" = "en",
   {
-    brief,
-    places = brief?.delivery,
+    logos = [],
+    places,
     pictures = false,
   }: {
-    brief?: Entry["brief"];
+    // Names of the items to price with a logo.
+    logos?: string[];
     // Every delivery place named in the request, to combine split lines.
     places?: string;
     // The owner sends pictures with this message.
@@ -329,24 +343,12 @@ export function draftInquiry(
 ) {
   const km = language === "km";
   const list = goods(wantedBy(lead, items), language, places);
-  const lines = priceLines(list, language);
+  const lines = priceLines(list, language, logos);
   return [
     km
       ? "សួស្តីបង! ខ្ញុំមកពី Keoyet សុំសួរតម្លៃជូនអ្នកទិញ៖"
       : `Hi ${lead.supplier}! This is Keoyet, asking prices for a buyer:`,
-    ...list.flatMap((g, n) => {
-      const logo = brief?.items.some(
-        (x) =>
-          x.artwork === "Have it" &&
-          g.items.some(({ name }) => name === x.item),
-      );
-      return [
-        lines[n],
-        [g.specs, logo && (km ? "មានបោះពុម្ពឡូហ្គោ។" : "With logo printing.")]
-          .filter(Boolean)
-          .join(" "),
-      ].filter(Boolean);
-    }),
+    ...list.flatMap((g, n) => [lines[n], g.specs].filter(Boolean)),
     // Buyers' photos are often of a similar product in another color.
     ...(pictures
       ? [km ? "រូបភាពបង្ហាញតែរាងប៉ុណ្ណោះ។" : "The photo only shows the shape."]
@@ -361,6 +363,7 @@ export const priceReminder = (
   list: Goods[],
   language: "en" | "km",
   answered: boolean,
+  logos: string[] = [],
 ) =>
   [
     language === "km"
@@ -370,7 +373,7 @@ export const priceReminder = (
       : answered
         ? "Thank you for your reply! We would like a price for:"
         : "Hi! Following up on our price request for:",
-    ...priceLines(list, language),
+    ...priceLines(list, language, logos),
     "",
     askPrice[language],
     onlyPrice[language],

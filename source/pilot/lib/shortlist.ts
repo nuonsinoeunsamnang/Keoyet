@@ -33,6 +33,28 @@ export function hasEvidence(history: Update[], e: Entry) {
   return history.some((u) => samePaper(u.entry, e) && !!u.entry.files?.length);
 }
 
+// Whether the buyer needs a logo or printing on an item. Until the owner saves
+// an answer, the words of the request decide.
+export function artworkFor(
+  item: Research["items"][number],
+  brief: Entry["brief"],
+) {
+  const saved = brief?.items.find((x) => x.item === item.name)?.artwork;
+  if (saved && saved !== "Unknown") return saved;
+  return [item.name, ...item.specs.split(/[.;\n]/)].some(
+    (s) =>
+      /\b(?:logos?|print(?:ed|ing)|artwork|engrav(?:ed|ing)|embroider(?:ed|y))\b/i.test(
+        s,
+      ) && !/\b(?:no|not|without)\b/i.test(s),
+  )
+    ? "Needed"
+    : "Unknown";
+}
+export const needsLogo = (
+  item: Research["items"][number],
+  brief: Entry["brief"],
+) => ["Needed", "Have it"].includes(artworkFor(item, brief));
+
 export function papers(updates: Update[], supplier: string) {
   const mine = newest(updates).filter(
     (u) =>
@@ -213,6 +235,7 @@ export function shortlist(r: Inquiry, updates: Update[], now = Date.now()) {
   const mine = newest(updates.filter((u) => u.reference === r.reference));
   const items = r.research?.items ?? [];
   const replies = current(mine);
+  const brief = mine.find((u) => u.entry.brief)?.entry.brief;
   return items.map((item, index) => {
     const seen = new Set<string>();
     const rows = mine.flatMap((u) => {
@@ -223,11 +246,19 @@ export function shortlist(r: Inquiry, updates: Update[], now = Date.now()) {
       if (closure(updates, key) || misfit(updates, r.reference, key)) return [];
       // Never carry a price over to a corrected list or past a refusal.
       const reply = replies.find((x) => supplierKey(x.entry.supplier) === key);
+      const picked = mine.find(
+        ({ entry: e }) =>
+          e.stage === "Match" && supplierKey(e.supplier) === key,
+      );
       if (
         r.queued ||
         o.item !== item.name ||
         (r.checkedAt && Date.parse(u.created) < Date.parse(r.checkedAt)) ||
-        (reply?.entry.stage === "Declined" && reply.created > u.created)
+        (reply?.entry.stage === "Declined" && reply.created > u.created) ||
+        // The owner has since taken this item off the supplier.
+        (picked &&
+          picked.created > u.created &&
+          !picked.entry.items!.includes(o.item))
       )
         return [];
       const source = paperHistory(r.reference, updates, u.entry.supplier);
@@ -280,6 +311,11 @@ export function shortlist(r: Inquiry, updates: Update[], now = Date.now()) {
           km: "តើតម្លៃនៅមានសុពលភាពទេ និងរហូតដល់ថ្ងៃណា?",
         },
       );
+      if (o.logo && !needsLogo(item, brief))
+        gaps.push({
+          en: "Price includes a logo the buyer did not ask for",
+          km: "តម្លៃរួមបញ្ចូលឡូហ្គោ ដែលអ្នកទិញមិនបានស្នើ",
+        });
       return [
         {
           supplier: u.entry.supplier,
