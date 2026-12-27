@@ -138,8 +138,9 @@ def pdf_candidates(path):
 def find(client, data):
     """Search Google in Cambodia through SerpApi. One search uses one of 250 free a month.
 
-    "words" finds pages, "pictures" finds product photos on shop pages, "shops" finds
-    map listings, and "similar" finds listings that look like a public listing's photo.
+    "words" finds pages, "posts" finds public Facebook posts from the past year,
+    "pictures" finds product photos on shop pages, "shops" finds map listings, and
+    "similar" finds listings that look like a public listing's photo.
     """
     kind, text = data["kind"], data.get("words", "").strip()
     if kind == "similar":
@@ -153,7 +154,11 @@ def find(client, data):
     else:
         if not text:
             raise ValueError()
+        # Facebook refuses to be read, so "posts" asks Google for the public posts it saved.
+        if kind == "posts":
+            text = "site:facebook.com " + text
         params = {"words": {"engine": "google", "gl": "kh"},
+                  "posts": {"engine": "google", "gl": "kh", "tbs": "qdr:y"},
                   "pictures": {"engine": "google_images", "gl": "kh"},
                   "shops": {"engine": "google_maps", "type": "search",
                             "ll": data.get("near", "@11.5564,104.9282,12z")}}[kind] | {"q": text}
