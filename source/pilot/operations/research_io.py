@@ -11,6 +11,7 @@ import urllib.error
 import urllib.request
 import uuid
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 
 import places
 import registry
@@ -178,7 +179,39 @@ def find(client, data):
         if "ly closed" in str(r.get("open_state", "")).lower():
             r["closed"] = r["open_state"]
     keep = ("title", "closed", "source", "link", "date", "snippet", "original", "phone", "address", "website")
+    if kind in ("pictures", "similar"):
+        keep += ("thumbnail",)
     return [{k: r[k] for k in keep if r.get(k)} for r in rows[:20]]
+
+
+def contact_sheet(client, rows):
+    """Put the listings' photos on one numbered picture, to compare with the buyer's photo.
+
+    Google's own small copies are used, because Facebook and TikTok refuse to be read.
+    """
+    with tempfile.TemporaryDirectory() as folder:
+        def fetch(numbered):
+            n, row = numbered
+            photo = row.pop("thumbnail", "")
+            row["n"] = n
+            if not re.match(r"https://encrypted-tbn\d\.gstatic\.com/", photo):
+                return None
+            path = os.path.join(folder, f"{n:02d}.jpg")
+            try:
+                with client.open(photo, timeout=15) as response, open(path, "wb") as f:
+                    f.write(response.read(1024 * 1024))
+                return path
+            except OSError:
+                return None
+        with ThreadPoolExecutor(8) as pool:
+            photos = [p for p in pool.map(fetch, enumerate(rows, 1)) if p]
+        if not photos:
+            return None
+        sheet = "listings-" + uuid.uuid4().hex[:8] + ".jpg"
+        subprocess.run(["montage", "-label", "%t", *photos, "-tile", "5x",
+                        "-geometry", "280x280+4+4", sheet],
+                       capture_output=True, timeout=60, check=True)
+        return sheet
 
 
 def run(data):
@@ -190,7 +223,10 @@ def run(data):
         print(json.dumps(registry.register(client, data), ensure_ascii=False))
         return
     if action == "search":
-        print(json.dumps(find(client, data), ensure_ascii=False))
+        found = find(client, data)
+        if data["kind"] in ("pictures", "similar"):
+            found = {"sheet": contact_sheet(client, found), "listings": found}
+        print(json.dumps(found, ensure_ascii=False))
         return
     if action == "places":
         print(json.dumps(places.search(data["words"]), ensure_ascii=False))
