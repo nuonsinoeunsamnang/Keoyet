@@ -2,7 +2,8 @@ import { z } from "zod";
 import { and, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { requests, researchJobs as jobs, updates } from "@/db/schema";
-import { report, photo, registration } from "@/lib/research";
+import { lead, report, photo, registration } from "@/lib/research";
+import { supplierKey } from "@/lib/pilot";
 import { env } from "cloudflare:workers";
 import { access } from "@/lib/operator";
 
@@ -150,21 +151,23 @@ export async function POST(req: Request) {
     }
     return response(204);
   }
-  // Add or refresh register checks on finished research, changing nothing else.
-  // It needs no one-use key, so only the research job may call it.
-  if (body.registrations !== undefined) {
+  // Add new suppliers or register checks to finished research, changing nothing
+  // else. It needs no one-use key, so only the research job may call it.
+  if (body.registrations !== undefined || body.leads !== undefined) {
     if (!(await isResearcher(req))) return response(401);
     const input = z
       .object({
         completed: z.string().datetime(),
         registrations: z
           .array(z.object({ supplier: z.string(), registration }).strict())
-          .min(1)
-          .max(80),
+          .max(80)
+          .default([]),
+        leads: z.array(lead).max(80).default([]),
       })
+      .refine((b) => b.registrations.length + b.leads.length > 0)
       .safeParse(body);
     if (!input.success) return response(422);
-    const { completed, registrations } = input.data;
+    const { completed, registrations, leads } = input.data;
     const finished = and(
       eq(jobs.reference, reference),
       eq(jobs.completed, completed),
@@ -181,18 +184,51 @@ export async function POST(req: Request) {
     );
     const known = new Set(row.value.leads.map((l) => l.supplier));
     if ([...checks.keys()].some((s) => !known.has(s))) return response(422);
+    const value = {
+      ...row.value,
+      leads: [
+        ...row.value.leads.map((l) => ({
+          ...l,
+          registration: checks.get(l.supplier) ?? l.registration,
+        })),
+        ...leads,
+      ],
+    };
+    if (leads.length) {
+      // The report refuses a supplier it already has, by name or contact.
+      if (!report.safeParse(value).success) return response(422);
+      // So does one the owner added by hand under another name.
+      const byHand = await db
+        .select({ entry: updates.entry })
+        .from(updates)
+        .where(
+          and(
+            eq(updates.reference, reference),
+            sql`json_extract(${updates.entry}, '$.contact') IS NOT NULL`,
+          ),
+        );
+      const taken = byHand.some(({ entry: e }) =>
+        leads.some(
+          (l) =>
+            supplierKey(l.supplier) !== supplierKey(e.supplier) &&
+            (["phone", "telegram", "email"] as const).some(
+              (k) =>
+                l[k] && l[k].toLowerCase() === e.contact?.[k]?.toLowerCase(),
+            ),
+        ),
+      );
+      if (taken) return response(422);
+    }
     const saved = await db
       .update(jobs)
-      .set({
-        report: {
-          ...row.value,
-          leads: row.value.leads.map((l) => ({
-            ...l,
-            registration: checks.get(l.supplier) ?? l.registration,
-          })),
-        },
-      })
-      .where(finished)
+      .set({ report: value })
+      .where(
+        and(
+          finished,
+          // Refuse if another write changed the suppliers since they were read.
+          sql`json_extract(${jobs.report}, '$.leads') = ${JSON.stringify(row.value.leads)}`,
+        ),
+      )
       .returning({ ref: jobs.reference });
     return response(saved.length ? 204 : 409);
   }
