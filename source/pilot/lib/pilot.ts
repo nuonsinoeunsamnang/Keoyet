@@ -60,6 +60,8 @@ const offer = z
     validUntil: z.string().date().optional(),
     // The operator holds the price in writing: a message, file or photo.
     written: z.boolean(),
+    // Priced with a logo we assumed for this supplier, not one the buyer needs.
+    logo: z.literal(true).optional(),
   })
   .strict();
 // What suppliers need to know before they can price a request. The newest
@@ -172,6 +174,7 @@ const records = [
   "Answer",
   "Reuse",
   "Match",
+  "Logo",
   "Closed",
   "Fit",
 ] as const;
@@ -220,7 +223,8 @@ export const entry = z
     // Whether this supplier suits the request. "items" says for what.
     fit: z.boolean().optional(),
     reason: z.enum(misfitReasons).optional(),
-    // The owner's list of what this supplier could sell, by item name.
+    // Item names. Match: what this supplier could sell. Logo: what it prices
+    // with a logo although the buyer did not ask for one.
     items: z.array(z.string().trim().min(1).max(180)).max(100).optional(),
     note: z.string().trim().min(1).max(3000),
     total: z
@@ -283,7 +287,7 @@ export const entry = z
   .refine((e) => (e.stage === "Brief") === !!e.brief)
   .refine((e) => (e.stage === "Page") === !!e.page)
   .refine((e) => (e.stage === "Answer") === !!e.answer)
-  .refine((e) => ["Match", "Fit"].includes(e.stage) === !!e.items)
+  .refine((e) => ["Match", "Logo", "Fit"].includes(e.stage) === !!e.items)
   .refine((e) => (e.stage === "Fit") === (e.fit !== undefined))
   .refine((e) => !e.reason || e.fit === false)
   .refine((e) => (e.stage === "Closed") === (e.closed !== undefined))
@@ -299,6 +303,7 @@ export const entry = z
         "Answer",
         "Reuse",
         "Match",
+        "Logo",
         "Closed",
         "Fit",
       ].includes(e.stage) ||

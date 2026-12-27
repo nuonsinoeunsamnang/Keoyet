@@ -25,6 +25,24 @@ export const sample: Inquiry = {
         categories: ["Appliance shops", "Office equipment dealers"],
         terms: ["water dispenser", "ម៉ាស៊ីនទឹកក្តៅទឹកត្រជាក់"],
       },
+      {
+        name: "Steel water bottle, printed",
+        khmer: { name: "ដបទឹកអ៊ីណុក មានបោះពុម្ព", unit: "ដប", specs: "១ លីត្រ" },
+        quantity: 60,
+        unit: "units",
+        specs: "1 L",
+        evidence: "Practice request",
+        terms: ["printed steel bottle"],
+      },
+      {
+        name: "Rain poncho",
+        khmer: { name: "អាវភ្លៀងប៉ុងចូ", unit: "គ្រឿង", specs: "ក្រាស់" },
+        quantity: 60,
+        unit: "units",
+        specs: "Heavy duty",
+        evidence: "Practice request",
+        terms: ["rain poncho"],
+      },
     ],
     leads: [
       {
@@ -67,13 +85,26 @@ export const sample: Inquiry = {
           },
         ],
       })),
+      {
+        supplier: "Supplier G",
+        telegram: "@practice_only_4",
+        email: null,
+        matches: [2, 3].map((line) => ({
+          line,
+          basis: "shop" as const,
+          url: "https://example.org/",
+          listing: "Practice example only. No real listing.",
+          check: "Do you print logos?",
+          checkKm: "តើមានបោះពុម្ពឡូហ្គោទេ?",
+        })),
+      },
     ],
     questions: [],
   },
   checkedAt: "2026-12-19T04:00:00Z",
   neededBy: null,
   description:
-    "40 water dispensers. Confirm stock, delivery, warranty and payment after delivery.",
+    "40 water dispensers, 60 printed steel bottles and 60 rain ponchos. Confirm stock, delivery, warranty and payment after delivery.",
 };
 export const examples: Update[] = (
   [

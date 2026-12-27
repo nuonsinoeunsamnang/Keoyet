@@ -12,16 +12,19 @@ import {
   misfitReasons,
 } from "@/lib/pilot";
 import { validateFiles } from "@/lib/request";
-import { registrationBadge, summary } from "@/lib/research";
+import { plainUnit, registrationBadge } from "@/lib/research";
 import {
   deskGroups,
   deskSuppliers,
+  droppedLines,
   isOff,
   leadsFor,
+  logosFor,
   memoryText,
   messageKinds,
   messageText,
   nextMessage,
+  onlyLines,
   readiness,
   type DeskSupplier,
   type Known,
@@ -114,13 +117,12 @@ export default function SuppliersPanel({
     add(false);
     notify("");
   };
-  async function sent(s: DeskSupplier, how: Sent) {
+  async function sent(s: DeskSupplier, how: Sent, about: string) {
     // An earlier supplier joins this request with its items and contact.
     const joins =
       s.lines.length > 0 && !leadsFor(r, history).get(s.key)?.matches.length;
     const { supplier } = s;
     const note = "Known from an earlier request.";
-    const { email, telegram, phone } = s.lead;
     await save([
       {
         supplier,
@@ -130,7 +132,8 @@ export default function SuppliersPanel({
           messageKinds[how.message as MessageKind] +
           (how.channel === "Phone"
             ? " · Asked by phone"
-            : " · Sent by " + how.channel),
+            : " · Sent by " + how.channel) +
+          (about && " · Only about: " + about.slice(0, 2500)),
       },
       ...(joins
         ? [
@@ -142,16 +145,7 @@ export default function SuppliersPanel({
             },
           ]
         : []),
-      ...(joins && (email || telegram || phone)
-        ? [
-            {
-              supplier,
-              stage: "Contact" as const,
-              contact: { email, telegram, phone },
-              note,
-            },
-          ]
-        : []),
+      ...(joins ? savedContact(s) : []),
     ]);
     const next =
       s.state === "Not asked"
@@ -288,7 +282,7 @@ export default function SuppliersPanel({
               voiceReady={voiceReady}
               demo={demo}
               save={save}
-              onSent={(how) => sent(row, how)}
+              onSent={(how, about) => sent(row, how, about)}
               onOff={() => {
                 const rest = order.slice(order.indexOf(row) + 1);
                 const next = [...rest, ...order].find(
@@ -304,6 +298,21 @@ export default function SuppliersPanel({
     </div>
   );
 }
+
+// A supplier from an earlier request brings its contact when it joins this one.
+const savedContact = ({ supplier, lead }: DeskSupplier): Draft[] => {
+  const { email, telegram, phone } = lead;
+  return email || telegram || phone
+    ? [
+        {
+          supplier,
+          stage: "Contact",
+          contact: { email, telegram, phone },
+          note: "Known from an earlier request.",
+        },
+      ]
+    : [];
+};
 
 function status(s: DeskSupplier) {
   if (!s.talk || s.state === "Declined" || isOff(s)) return "";
@@ -334,7 +343,7 @@ function Supplier({
   voiceReady: boolean;
   demo: boolean;
   save: Save;
-  onSent: (how: Sent) => Promise<void>;
+  onSent: (how: Sent, about: string) => Promise<void>;
   // Taken off the list, so the next supplier opens.
   onOff: () => void;
   notify: (message: string, ruled?: Draft) => void;
@@ -350,6 +359,9 @@ function Supplier({
         : "message",
   );
   const [busy, lock] = useState(false);
+  // Items left out of the next message.
+  const [skipped, skip] = useState<number[]>([]);
+  const about = s.lines.filter((n) => !skipped.includes(n));
   const items = r.research?.items ?? [];
   const mine = history.filter(
     (u) =>
@@ -427,9 +439,15 @@ function Supplier({
         </em>
       </h3>
       <p>{[status(s), s.vat, memory].filter(Boolean).join(" · ")}</p>
-      {s.lines.length > 0 && (
-        <p>{s.lines.map((n) => summary(items[n - 1])).join(", ")}</p>
-      )}
+      <Items
+        request={r}
+        history={history}
+        s={s}
+        skipped={skipped}
+        skip={skip}
+        save={save}
+        fixed={off || s.state === "Declined"}
+      />
       {s.talk &&
         !off &&
         s.state !== "Declined" &&
@@ -486,10 +504,20 @@ function Supplier({
         <Message
           request={r}
           history={history}
-          s={s}
+          s={
+            about.length < s.lines.length ? onlyLines(r, history, s, about) : s
+          }
+          none={!about.length && s.lines.length > 0}
           voiceReady={voiceReady}
           demo={demo}
-          onSent={onSent}
+          onSent={(how) =>
+            onSent(
+              how,
+              about.length < s.lines.length
+                ? about.map((n) => items[n - 1].name).join(", ")
+                : "",
+            )
+          }
           save={save}
         />
       </div>
@@ -610,15 +638,174 @@ const labels: Partial<Record<Entry["stage"], string>> = {
   Declined: "Cannot supply",
   Offer: "Price",
   Match: "Items",
+  Logo: "Logo",
   Closed: "Trading",
   Fit: "Fit",
   Reuse: "Papers reused",
 };
 
+// One row for each item: its logo, its price, and what to do with it alone.
+function Items({
+  request: r,
+  history,
+  s,
+  skipped,
+  skip,
+  save,
+  fixed,
+}: {
+  request: Inquiry;
+  history: Update[];
+  s: DeskSupplier;
+  skipped: number[];
+  skip: (lines: number[]) => void;
+  save: Save;
+  // Ruled out, so there is nothing to change.
+  fixed: boolean;
+}) {
+  const [busy, lock] = useState(false);
+  const [message, notify] = useState("");
+  const items = r.research?.items ?? [];
+  const { brief } = readiness(r, history);
+  const { all, assumed } = logosFor(r, history, s.supplier);
+  const dropped = fixed ? [] : droppedLines(r, history, s);
+  const { supplier } = s;
+  const several = s.lines.length > 1 && !fixed;
+  async function store(...entries: Draft[]) {
+    lock(true);
+    notify("");
+    try {
+      await save(entries);
+    } catch {
+      notify(unsaved);
+    } finally {
+      lock(false);
+    }
+  }
+  const supplies = (lines: number[], note: string) =>
+    store(
+      {
+        supplier,
+        stage: "Match",
+        items: lines.map((n) => items[n - 1].name),
+        note,
+      },
+      ...(leadsFor(r, history).get(s.key)?.matches.length
+        ? []
+        : savedContact(s)),
+    );
+  const logo = (name: string, on: boolean) =>
+    store({
+      supplier,
+      stage: "Logo",
+      items: on ? [...assumed, name] : assumed.filter((x) => x !== name),
+      note:
+        (on ? "Price with a logo, our assumption: " : "Price without a logo: ") +
+        name,
+    });
+  return (
+    <div className="wanted">
+      {s.lines.map((n) => {
+        const item = items[n - 1];
+        const { artwork } = brief.items[n - 1];
+        const ours = assumed.includes(item.name);
+        const required = all.includes(item.name) && !ours;
+        const offer = s.talk?.offers.find((o) => o.offer.line === n)?.offer;
+        return (
+          <div key={n} role="group" aria-label={item.name}>
+            <label className="check">
+              {several && (
+                <input
+                  type="checkbox"
+                  aria-label={"Write about " + item.name}
+                  checked={!skipped.includes(n)}
+                  onChange={(e) =>
+                    skip(
+                      e.target.checked
+                        ? skipped.filter((x) => x !== n)
+                        : [...skipped, n],
+                    )
+                  }
+                />
+              )}
+              <span>
+                <b>{item.name}</b> ·{" "}
+                {item.quantity === null
+                  ? "quantity unknown"
+                  : item.quantity + " " + plainUnit(item.unit)}
+                {offer &&
+                  " · " +
+                    money(offer.unitPrice, offer.currency) +
+                    " each" +
+                    (offer.logo ? " with a logo" : "")}
+                {!offer && s.talk && " · No price yet"}
+              </span>
+            </label>
+            <div className="line">
+              <em data-ok={ours ? "false" : undefined} data-none={!required}>
+                {required
+                  ? "Logo or printing: buyer requires it" +
+                    (artwork === "Needed" ? ", no artwork yet" : "")
+                  : ours
+                    ? "Logo: our assumption, buyer did not ask"
+                    : artwork === "Not needed"
+                      ? "No logo: buyer did not ask"
+                      : "No logo mentioned by the buyer"}
+              </em>
+              {!fixed && !required && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => logo(item.name, !ours)}
+                >
+                  {ours ? "Price without a logo" : "Price with a logo"}
+                </button>
+              )}
+              {several && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() =>
+                    supplies(
+                      s.lines.filter((x) => x !== n),
+                      "Cannot supply: " + item.name,
+                    )
+                  }
+                >
+                  They can’t supply this
+                </button>
+              )}
+            </div>
+          </div>
+        );
+      })}
+      {dropped.map((n) => (
+        <div key={n} className="line">
+          <small>{items[n - 1].name} · Not from this supplier</small>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() =>
+              supplies(
+                [...s.lines, n].sort((a, b) => a - b),
+                "Could supply: " + items[n - 1].name,
+              )
+            }
+          >
+            Put back
+          </button>
+        </div>
+      ))}
+      <div role="status">{message}</div>
+    </div>
+  );
+}
+
 function Message({
   request: r,
   history,
   s,
+  none,
   voiceReady,
   demo,
   onSent,
@@ -627,6 +814,8 @@ function Message({
   request: Inquiry;
   history: Update[];
   s: DeskSupplier;
+  // Every item is unticked.
+  none: boolean;
   voiceReady: boolean;
   demo: boolean;
   onSent: (how: Sent) => Promise<void>;
@@ -647,6 +836,7 @@ function Message({
       : [];
   if (!r.research?.items.length)
     return <p>Drafts start once this request has a list of items.</p>;
+  if (none) return <p>Tick at least one item to write about it.</p>;
   if (!s.lines.length) return <ItemPicker request={r} s={s} save={save} open />;
   return (
     <>
@@ -811,6 +1001,7 @@ function Reply({
   done: (message: string) => void;
 }) {
   const items = r.research?.items ?? [];
+  const { assumed } = logosFor(r, history, s.supplier);
   const offers = new Map(s.talk?.offers.map((o) => [o.offer.line, o.offer]));
   const last = [...offers.values()][0];
   const [prices, price] = useState<Record<number, string>>(() =>
@@ -886,6 +1077,13 @@ function Reply({
         written: !spoken,
       };
       const old = offers.get(line);
+      // An unchanged price keeps what it was given for.
+      if (
+        old?.unitPrice === offer.unitPrice
+          ? old.logo
+          : assumed.includes(item.name)
+      )
+        offer.logo = true;
       const same =
         old &&
         (Object.keys({ ...old, ...offer }) as (keyof typeof offer)[]).every(

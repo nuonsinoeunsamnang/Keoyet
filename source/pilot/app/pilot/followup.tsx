@@ -193,7 +193,7 @@ export function QuoteReady({
                         {
                           {
                             Unknown: "Not asked yet",
-                            "Not needed": "Not needed",
+                            "Not needed": "Buyer did not ask for one",
                             Needed: "Needed, no artwork yet",
                             "Have it": "Needed, artwork held",
                           }[x]

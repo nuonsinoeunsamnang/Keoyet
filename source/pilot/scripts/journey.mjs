@@ -156,6 +156,30 @@ try {
   await desk.getByRole("button", { name: "Put back" }).click();
   await desk.getByText("Supplier F is back on your list.").waitFor();
 
+  // Several items from one supplier: each says whether it needs a logo, and
+  // can be asked about, priced with a logo or taken off alone.
+  await desk.locator(".names button", { hasText: "Supplier G" }).click();
+  const poncho = desk.getByRole("group", { name: "Rain poncho" });
+  await desk.getByRole("button", { name: "English" }).click();
+  const both = desk.getByLabel("Message to Supplier G");
+  await desk.getByText("Logo or printing: buyer requires it").waitFor();
+  await poncho.getByText("No logo mentioned by the buyer").waitFor();
+  assert.match(await both.inputValue(), /with logo printing[^]*no logo/);
+  await poncho.getByRole("button", { name: "Price with a logo" }).click();
+  await poncho.getByText("Logo: our assumption").waitFor();
+  assert.doesNotMatch(await both.inputValue(), /no logo/);
+  await fits(desk, "items");
+  await shot(desk, "9-items");
+  await desk.getByLabel("Write about Steel water bottle").uncheck();
+  assert.doesNotMatch(await both.inputValue(), /bottle/);
+  await desk.getByLabel("Write about Steel water bottle").check();
+  await poncho.getByRole("button", { name: "They can’t supply" }).click();
+  await desk.getByText("Rain poncho · Not from this supplier").waitFor();
+  assert.doesNotMatch(await both.inputValue(), /poncho/);
+  await shot(desk, "9-item-off");
+  await desk.getByRole("button", { name: "Put back" }).click();
+  await poncho.waitFor();
+
   // A fresh load proves it was stored, not only shown.
   await desk.reload();
   await requests.selectOption({
