@@ -488,6 +488,9 @@
 .kyops .outreach .choose-lang:last-child {
   margin-left: auto;
 }
+.kyops .shortlist td:nth-child(2) {
+  white-space: nowrap;
+}
 .kyops .shortlist .line button {
   margin: 0;
 }
@@ -782,6 +785,9 @@
 }
 .kyops .price span {
   align-self: center;
+}
+.kyops .price .differs {
+  grid-column: 1 / -1;
 }
 .kyops .wanted {
   margin: 14px 0;

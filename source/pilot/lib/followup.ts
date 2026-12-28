@@ -810,6 +810,9 @@ export function buyerRecord(
             offerText({ ...x, item }, lang) +
             (km ? " · កត់ត្រា " : " · Recorded ") +
             x.on +
+            (x.offer.differs
+              ? (km ? " · ខុសពីសំណើ៖ " : " · Differs: ") + x.offer.differs
+              : "") +
             (x.gaps.length
               ? (km ? " · នៅខ្វះ៖ " : " · Still open: ") +
                 x.gaps.map((g) => g[lang]).join(", ")

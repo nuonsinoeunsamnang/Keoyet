@@ -311,6 +311,11 @@ export function shortlist(r: Inquiry, updates: Update[], now = Date.now()) {
           km: "តើតម្លៃនៅមានសុពលភាពទេ និងរហូតដល់ថ្ងៃណា?",
         },
       );
+      if (o.unchecked)
+        gaps.push({
+          en: "Not checked against the original",
+          km: "មិនទាន់ផ្ទៀងផ្ទាត់នឹងឯកសារដើម",
+        });
       if (o.logo && !needsLogo(item, brief))
         gaps.push({
           en: "Price includes a logo the buyer did not ask for",
@@ -321,6 +326,15 @@ export function shortlist(r: Inquiry, updates: Update[], now = Date.now()) {
           supplier: u.entry.supplier,
           offer: o,
           on: today(Date.parse(u.created)),
+          // What the supplier last sent, to check the price against.
+          files:
+            mine.find(
+              (x) =>
+                x.entry.files?.length &&
+                !x.entry.paper &&
+                x.created <= u.created &&
+                supplierKey(x.entry.supplier) === key,
+            )?.entry.files ?? [],
           papers: held,
           gaps,
           ready: !gaps.length,
@@ -328,6 +342,7 @@ export function shortlist(r: Inquiry, updates: Update[], now = Date.now()) {
           // one on the register, an unseen patent is an open point, not a stop.
           share:
             o.written &&
+            !o.unchecked &&
             held.every(
               (p) =>
                 p.ok ||
@@ -346,6 +361,29 @@ export function shortlist(r: Inquiry, updates: Update[], now = Date.now()) {
     );
     return { item, rows, ready: rows.filter((x) => x.ready).length };
   });
+}
+
+// Where prices stand: the lowest for each item, and the items without one.
+// Only dollar prices for the full quantity compare, and what else differs is
+// for a person to judge.
+export function priceSummary(lines: ReturnType<typeof shortlist>) {
+  const lowest = lines.map(({ item, rows }) => {
+    const prices = rows
+      .map((x) => x.offer)
+      .filter((o) => o.currency === "USD" && o.quantity >= (item.quantity ?? 0))
+      .map((o) => o.unitPrice);
+    return prices.length ? Math.min(...prices) : null;
+  });
+  return {
+    lowest,
+    unpriced: lines.filter((l) => !l.rows.length).map((l) => l.item.name),
+    total: lines.reduce(
+      (sum, { item }, n) => sum + (lowest[n] ?? 0) * (item.quantity ?? 0),
+      0,
+    ),
+    unchecked: lines.flatMap((l) => l.rows).filter((x) => x.offer.unchecked)
+      .length,
+  };
 }
 
 const escape = (s: unknown) =>
@@ -423,6 +461,12 @@ export function buyerDocument(
               (vat[o.vat] ? "<br>" + vat[o.vat] : "") +
               (o.validUntil
                 ? "<br>" + t("Valid until ", "មានសុពលភាពដល់ ") + o.validUntil
+                : "") +
+              (o.differs
+                ? "<br><b>" +
+                  t("Differs: ", "ខុសពីសំណើ៖ ") +
+                  "</b>" +
+                  escape(o.differs)
                 : ""),
           ) +
           cell(

@@ -847,6 +847,88 @@ try {
       "PASS: research adds new suppliers to finished research once, and changes nothing else",
     );
   }
+  {
+    const quote = {
+      reference,
+      completed: next.checkedAt,
+      id: crypto.randomUUID(),
+      supplier: " shop ",
+      reply: "Quotation 301",
+      offers: [
+        {
+          line: 1,
+          quantity: 5,
+          unitPrice: 4.25,
+          currency: "USD",
+          vat: "Included",
+          delivery: "Phnom Penh",
+          payment: "",
+          written: true,
+          differs: "Thinner",
+        },
+      ],
+    };
+    const send = async (status, over = {}, token = researchToken, file) => {
+      const form = new FormData();
+      form.set("quote", JSON.stringify({ ...quote, ...over }));
+      form.append("file", new Blob([file ?? "%PDF quote"]), "quote.pdf");
+      const encoded = new Response(form);
+      await check(
+        origin + "/api/quotes",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": encoded.headers.get("content-type"),
+            ...(token && { authorization: "Bearer " + token }),
+          },
+          body: await encoded.arrayBuffer(),
+        },
+        status,
+      );
+    };
+    const before = await fetchData();
+    const [offer] = quote.offers;
+    await send(401, {}, null);
+    await send(401, {}, "wrong");
+    await send(409, { completed: new Date(0).toISOString() });
+    for (const over of [
+      { supplier: "Stranger" },
+      { supplier: "Buyer" },
+      { offers: [{ ...offer, line: 99 }] },
+      { offers: [offer, offer] },
+      { offers: [{ ...offer, unchecked: false }] },
+      { offers: [{ ...offer, unitPrice: 0 }] },
+      { declined: true },
+      { entry: {} },
+    ])
+      await send(422, over);
+    await send(422, {}, researchToken, "MZ program");
+    assert.deepEqual(await fetchData(), before);
+    await send(201);
+    await send(409);
+    const after = await fetchData();
+    assert.deepEqual(after.inbox, before.inbox);
+    assert.equal(after.history.length, before.history.length + 2);
+    const added = after.history.filter(
+      (u) => !before.history.some((b) => b.id === u.id),
+    );
+    const reply = added.find((u) => u.id === quote.id).entry;
+    const price = added.find((u) => u.entry.offer).entry;
+    assert.equal(reply.supplier, "Shop");
+    assert.equal(price.offer.unchecked, true);
+    assert.equal(price.offer.item, after.inbox[0].research.items[0].name);
+    await check(origin + reply.files[0].path, { headers }, 200);
+    await check(origin + reply.files[0].path, {}, 404);
+    // The token adds replies here and opens nothing else.
+    await check(
+      url,
+      { headers: { authorization: "Bearer " + researchToken } },
+      401,
+    );
+    console.log(
+      "PASS: a quote read by Claude is saved once, with its file, and waits for the owner",
+    );
+  }
   const patch = {
     method: "PATCH",
     headers: { ...headers, origin, "Content-Type": "application/json" },

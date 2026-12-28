@@ -5,22 +5,12 @@ import { requests, researchJobs as jobs, updates } from "@/db/schema";
 import { lead, report, photo, registration } from "@/lib/research";
 import { supplierKey } from "@/lib/pilot";
 import { env } from "cloudflare:workers";
-import { access } from "@/lib/operator";
+import { access, hasToken } from "@/lib/operator";
 
 const ref = z.string().regex(/^KY-[A-F0-9]{10}$/);
 const response = (status: number) =>
   new Response(null, { status, headers: { "Cache-Control": "no-store" } });
-const digest = async (s: string) =>
-  new Uint8Array(
-    await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)),
-  );
-async function isResearcher(req: Request) {
-  const secret = env.RESEARCH_TOKEN;
-  const sent = req.headers.get("authorization")?.match(/^Bearer (\S+)$/)?.[1];
-  if (!secret || secret.length < 32 || !sent) return false;
-  const [a, b] = await Promise.all([digest(secret), digest(sent)]);
-  return a.every((byte, i) => byte === b[i]);
-}
+const isResearcher = (req: Request) => hasToken(req, env.RESEARCH_TOKEN);
 
 // Waiting jobs, plus what earlier searches learned about suppliers. Buyer names,
 // contacts and organizations stay out: research does not need them.
@@ -86,6 +76,7 @@ export async function GET(req: Request) {
         paper: e.paper,
         closed: e.closed,
         registration: e.registration,
+        ...(e.stage === "Offer" && { reference }),
         ...(e.stage === "Fit" && {
           reference,
           fit: e.fit,

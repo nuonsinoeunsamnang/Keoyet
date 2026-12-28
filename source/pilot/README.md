@@ -7,7 +7,7 @@ One Cloudflare Worker serves the buyer intake API, the private supplier desk and
 | `POST /api/requests`                        | Anyone, limited to 10 a minute per address |
 | `/buyer`, `/api/buyer`                      | Holder of one buyer page's private link    |
 | `/pilot`, `/api/pilot`, `/api/attachment/*` | The owner, after signing in                |
-| `GET /api/research`                         | The research job, with `RESEARCH_TOKEN`    |
+| `GET /api/research`, `POST /api/quotes`     | Claude's own jobs, with `RESEARCH_TOKEN`   |
 | `POST /api/research`                        | Holder of a request's one-use key          |
 
 `worker.ts` verifies the signed Access token on every request and passes the email to the handlers. It drops any identity header a caller sends. Without the Access settings nobody can sign in.
@@ -57,6 +57,17 @@ Most small shops publish only a phone number. "Call" dials it, and "Telegram" op
 A voice note attached to a reply can be played and turned into Khmer text on the device ("Write it down", `app/pilot/listen.tsx` and `lib/speech/listen.mjs`). The text is a draft: in our test on clear public recordings about 3 numbers in 10 were wrong, mostly dropped zeros. So the desk never fills a price from it, marks the price as spoken, and saves the recording with the reply. Ask for the price in writing. It uses Kiri ASR Small (Apache 2.0). Kiri ASR Medium is non-commercial, so do not switch without a licence.
 
 "Add their reply" saves the words, files, prices and papers in one `POST /api/pilot`. The extra entries go in `also`, and all are saved or none. The desk no longer writes `Price record` or `For review` entries, but old ones stay valid and show in the history and in All suppliers.
+
+## Quotes Claude saves
+
+Suppliers answer in chats, PDFs and voice notes, and nobody types those into a form. So Claude reads the reply and saves it with the helper's "quote" action (`operations/quotes.md`), through `POST /api/quotes`: the words, the original files, and a price for each item.
+
+- **It can only add a reply** for a supplier already on the request. Sending the same reply again saves nothing.
+- **Every price waits for the owner.** It is marked `unchecked` and hidden from the buyer. In step 3 the owner opens the original beside it and presses "Price is right", or corrects it with "Add their reply". Saving other words does not count as a check. A newer reading waits again.
+- **What differs is part of the price.** `differs` says how the goods differ from the request, and names any other option the supplier gave. The buyer sees it beside the price.
+- **Unknown stays unknown.** A missing VAT, delivery or payment answer is a gap to ask about, never a guess or a zero.
+
+Step 3 opens with where prices stand: how many items have one, which have none, and what the lowest add up to. "Lowest" compares dollar prices for the full quantity only. It is not a recommendation.
 
 ## The buyer's page
 
