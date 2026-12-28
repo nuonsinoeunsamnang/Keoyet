@@ -129,13 +129,81 @@ test("a price Claude read waits for the owner before a buyer sees it", () => {
   assert.equal(only(checked).ready, 1);
   assert.match(
     buyerDocument(request, checked, "en", now),
-    /Differs: <\/b>Blue &lt;b&gt;only&lt;\/b&gt;, 84 cm/,
+    /Differs from the request<\/th><td>Blue &lt;b&gt;only&lt;\/b&gt;, 84 cm/,
   );
   // A newer reading replaces a checked price, so it waits again.
   assert.equal(
     only([...checked, offer("A", { unchecked: true })]).rows[0].share,
     false,
   );
+});
+
+test("one supplier's models stand side by side, and the buyer picks by code", () => {
+  const facts = (load) => "Load: " + load + "\nBattery: 80 Ah <b>";
+  const updates = [
+    ...complete("A", { unitPrice: 5 }),
+    offer("A", { model: "Small", unitPrice: 30, facts: facts("1 ton") }),
+    offer("A", { model: "Large", unitPrice: 40, facts: "load: 2 tons" }),
+    ...complete("B", { unitPrice: 35 }),
+  ];
+  const names = (line) => line.rows.map((x) => x.offer.model ?? x.supplier);
+  // Naming the models replaces the older price without a name.
+  assert.deepEqual(names(only(updates)), ["Small", "B", "Large"]);
+  assert.equal(only(updates).ready, 2);
+  const html = buyerDocument(request, updates, "en", now);
+  // One supplier's models stay together.
+  assert.match(html, /1A\. A<br>Small.*1B\. A<br>Large.*1C\. B/);
+  assert.match(
+    html,
+    /Load<\/th><td>1 ton<\/td><td>2 tons<\/td><td>Not stated<\/td>/,
+  );
+  assert.doesNotMatch(html, /80 Ah <b>/);
+  assert.match(html, /2 of 3 registered/);
+  // A new price replaces only the model with that name.
+  const again = [...updates, offer("A", { model: "small ", unitPrice: 50 })];
+  assert.deepEqual(
+    only(again).rows.map((x) => x.offer.unitPrice),
+    [35, 40, 50],
+  );
+  // A price without a name replaces them all.
+  assert.deepEqual(names(only([...again, offer("A", { unitPrice: 9 })])), [
+    "A",
+    "B",
+  ]);
+});
+
+test("the newest suggestion stands, and an option left out stays private", () => {
+  const model = (name, extra) => offer("A", { model: name, ...extra });
+  const updates = [
+    ...complete("A").slice(0, 3),
+    model("Small", { pick: "Fits narrow roads", unitPrice: 10 }),
+    model("Large", { pick: "Carries more", unitPrice: 20 }),
+  ];
+  const picks = (list) =>
+    only(list).rows.map((x) => [x.offer.model, x.offer.pick]);
+  assert.deepEqual(picks(updates), [
+    ["Small", undefined],
+    ["Large", "Carries more"],
+  ]);
+  const html = buyerDocument(request, updates, "en", now);
+  assert.match(html, /Our suggestion: Carries more/);
+  assert.doesNotMatch(html, /narrow roads/);
+  const less = [...updates, model("Small", { out: true, unitPrice: 10 })];
+  assert.equal(only(less).rows.length, 2);
+  assert.doesNotMatch(buyerDocument(request, less, "en", now), /Small/);
+  assert.deepEqual(priceSummary(shortlist(request, less, now)).lowest, [20]);
+});
+
+test("more than five options continue in a second table", () => {
+  const updates = [
+    ...complete("A").slice(0, 3),
+    ...[1, 2, 3, 4, 5, 6].map((n) =>
+      offer("A", { model: "M" + n, unitPrice: n }),
+    ),
+  ];
+  const html = buyerDocument(request, updates, "en", now);
+  assert.equal(html.match(/<table>/g).length, 2);
+  assert.match(html, /1F\. A<br>M6/);
 });
 
 test("a price links to what the supplier last sent, never to a certificate", () => {
@@ -379,6 +447,11 @@ test("paper and offer records are strict and never act as supplier replies", () 
   assert.ok(!ok({ stage: "Lead", paper: p }));
   assert.ok(ok({ stage: "Offer", offer: terms }));
   assert.ok(!ok({ stage: "Offer", offer: terms, total: "5" }));
+  const facts = (text) =>
+    ok({ stage: "Offer", offer: { ...terms, facts: text } });
+  assert.ok(facts("Load: 1.5 tons\nRange: 120 km"));
+  assert.ok(!facts("Carries a lot"));
+  assert.ok(!facts(Array(9).fill("Load: 1").join("\n")));
   assert.ok(!ok({ stage: "Offer", offer: terms, files: file }));
   const updates = [...complete("A"), log("Buyer", { stage: "Shared" })];
   assert.equal(current(updates).length, 0);

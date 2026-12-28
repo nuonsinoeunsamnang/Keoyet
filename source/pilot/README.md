@@ -64,7 +64,9 @@ Suppliers answer in chats, PDFs and voice notes, and nobody types those into a f
 
 - **It can only add a reply** for a supplier already on the request. Sending the same reply again saves nothing.
 - **Every price waits for the owner.** It is marked `unchecked` and hidden from the buyer. In step 3 the owner opens the original beside it and presses "Price is right", or corrects it with "Add their reply". Saving other words does not count as a check. A newer reading waits again.
-- **What differs is part of the price.** `differs` says how the goods differ from the request, and names any other option the supplier gave. The buyer sees it beside the price.
+- **What differs is part of the price.** `differs` says how the goods differ from the request. The buyer sees it beside the price.
+- **A supplier can price several models of one item.** Each model is its own `Offer` entry with a `model` name, and the newest price of each counts. A price without a model stands for all the supplier has for that item, so a newer price, with or without a model, replaces it. `facts` holds up to 8 "Name: value" lines. The same names line up side by side, and a missing one shows as "Not stated".
+- **The buyer chooses by code.** The document has one table for each item: a column for each option (4A, 4B), five across at most, and a row for each fact. `pick` is our suggestion and why; the newest one for an item stands. "Leave out" keeps one model from the buyer. Several models from one shop still count as one supplier.
 - **Unknown stays unknown.** A missing VAT, delivery or payment answer is a gap to ask about, never a guess or a zero.
 
 Step 3 opens with where prices stand: how many items have one, which have none, and what the lowest add up to. "Lowest" compares dollar prices for the full quantity only. It is not a recommendation.

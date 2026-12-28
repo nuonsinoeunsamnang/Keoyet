@@ -4,7 +4,13 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { researchJobs as jobs, updates } from "@/db/schema";
 import { hasToken } from "@/lib/operator";
-import { isBuyerEntry, offer, supplierKey, type Entry } from "@/lib/pilot";
+import {
+  isBuyerEntry,
+  modelKey,
+  offer,
+  supplierKey,
+  type Entry,
+} from "@/lib/pilot";
 import { readReply, saveReply } from "../reply";
 
 const input = z
@@ -18,13 +24,19 @@ const input = z
     reply: z.string().trim().min(1).max(3000),
     declined: z.boolean().default(false),
     offers: z
-      .array(offer.omit({ item: true, unit: true, unchecked: true }))
+      .array(offer.omit({ item: true, unit: true, unchecked: true, out: true }))
       .max(20)
       .default([]),
   })
   .strict()
   .refine((b) => !b.declined || !b.offers.length)
-  .refine((b) => new Set(b.offers.map((o) => o.line)).size === b.offers.length);
+  .refine((b) => new Set(b.offers.map(modelKey)).size === b.offers.length)
+  // Two prices for one item need a name each, to tell them apart.
+  .refine((b) =>
+    b.offers.every(
+      (o) => o.model || b.offers.filter((x) => x.line === o.line).length === 1,
+    ),
+  );
 
 // Claude saves what a supplier answered: the words, the original files and the
 // price for each item. It can add a reply and nothing else, and the owner
@@ -48,7 +60,9 @@ export async function POST(req: Request) {
   const key = supplierKey(body.data.supplier);
   const supplier = [
     ...job.report.leads.map((l) => l.supplier),
-    ...history.filter((u) => !isBuyerEntry(u.entry)).map((u) => u.entry.supplier),
+    ...history
+      .filter((u) => !isBuyerEntry(u.entry))
+      .map((u) => u.entry.supplier),
   ].find((name) => supplierKey(name) === key);
   const { items } = job.report;
   if (!supplier || offers.some((o) => !items[o.line - 1])) return response(422);

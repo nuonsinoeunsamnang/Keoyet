@@ -60,10 +60,22 @@ export const offer = z
     validUntil: z.string().date().optional(),
     // The operator holds the price in writing: a message, file or photo.
     written: z.boolean(),
+    // Which of the supplier's models this is, when it offers more than one.
+    model: z.string().trim().min(1).max(60).optional(),
+    // What sets the goods apart, one "Name: value" on each line. The buyer
+    // compares the same names side by side.
+    facts: z
+      .string()
+      .trim()
+      .regex(/^[^:\n]{1,40}: [^\n]{1,80}(?:\n[^:\n]{1,40}: [^\n]{1,80}){0,7}$/)
+      .optional(),
+    // Why we suggest this one. The newest suggestion for an item wins.
+    pick: z.string().trim().min(1).max(160).optional(),
+    // The owner keeps this one from the buyer.
+    out: z.literal(true).optional(),
     // Priced with a logo we assumed for this supplier, not one the buyer needs.
     logo: z.literal(true).optional(),
-    // How the goods differ from the request, and any other option they gave.
-    // The buyer sees it.
+    // How the goods differ from the request. The buyer sees it.
     differs: z.string().trim().max(400).optional(),
     // Claude read this price. It stays hidden from the buyer until the owner
     // compares it with the original.
@@ -359,6 +371,9 @@ export function matchesQuote(quote: Entry, paid: Entry) {
     ] as const
   ).every((key) => (a[key] ?? "") === (b[key] ?? ""));
 }
+// One supplier can price several models of one item.
+export const modelKey = (o: { line: number; model?: string }) =>
+  o.line + " " + supplierKey(o.model ?? "");
 export const supplierKey = (s: string) =>
   s.normalize("NFKC").toLowerCase().trim().replace(/\s+/gu, " ");
 // The newest finding for this supplier name, from any request.

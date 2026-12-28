@@ -1,14 +1,16 @@
 "use client";
 import { useRef, useState } from "react";
 import { Paperclip } from "lucide-react";
-import type { Entry, Inquiry, Update } from "@/lib/pilot";
+import { modelKey, type Entry, type Inquiry, type Update } from "@/lib/pilot";
 import type { StoredFile } from "@/lib/files";
 import type { Language } from "@/lib/outreach";
 import { buyerRecord } from "@/lib/followup";
 import {
   buyerDocument,
+  buyerOptions,
   money,
   priceSummary,
+  readFacts,
   shortlist,
   target,
 } from "@/lib/shortlist";
@@ -59,6 +61,7 @@ export default function BuyerPanel({
   const [lang, choose] = useState<Language>(r.locale === "km" ? "km" : "en");
   const [busy, lock] = useState(false);
   const [message, notify] = useState("");
+  const [suggesting, suggest] = useState("");
   const frame = useRef<HTMLIFrameElement>(null);
   const lines = shortlist(r, history);
   if (!lines.length)
@@ -93,17 +96,21 @@ export default function BuyerPanel({
       lock(false);
     }
   }
-  async function confirm(supplier: string, offer: NonNullable<Entry["offer"]>) {
+  async function change(
+    supplier: string,
+    offer: NonNullable<Entry["offer"]>,
+    what: string,
+  ) {
     lock(true);
     try {
-      const { unchecked: _, ...checked } = offer;
       await save({
         supplier,
         stage: "Offer",
-        note: "Price for " + offer.item + ", checked against the original",
-        offer: checked,
+        note: "Price for " + offer.item + ", " + what,
+        offer,
       });
-      notify("Price checked: " + supplier + ".");
+      suggest("");
+      notify([supplier, offer.model, what].filter(Boolean).join(" · "));
     } catch {
       notify("Save could not be confirmed. Reload before retrying.");
     } finally {
@@ -142,62 +149,152 @@ export default function BuyerPanel({
               <th>Differences and gaps</th>
             </tr>
           </thead>
-          {lines.map(({ item, rows, ready }, n) => (
-            <tbody key={n}>
-              <tr>
-                <th colSpan={4} scope="rowgroup">
-                  {item.name} · {item.quantity ?? "?"} {item.unit}{" "}
-                  <em data-ok={ready >= target}>
-                    {ready} of {target}
-                  </em>
-                </th>
-              </tr>
-              {rows.map(({ supplier, offer: o, gaps, share, files }) => (
-                <tr key={supplier}>
-                  <td>
-                    <b>{supplier}</b>
-                    {!share && <small>Hidden from the buyer</small>}
-                    <FileLinks files={files} />
-                  </td>
-                  <td>
-                    <b>{money(o.unitPrice, o.currency)}</b>{" "}
-                    {rows.length > 1 &&
-                      o.currency === "USD" &&
-                      o.unitPrice === lowest[n] && (
-                        <em data-ok="true">Lowest</em>
-                      )}
-                    <small>
-                      {o.quantity} {o.unit} ·{" "}
-                      {money(o.unitPrice * o.quantity, o.currency)}
-                    </small>
-                  </td>
-                  <td>
-                    {[o.delivery, o.payment].filter(Boolean).join(" · ") || "–"}
-                  </td>
-                  <td>
-                    {o.differs && <b>{o.differs}</b>}
-                    <small>
-                      {gaps.map((g) => g.en).join(" · ") || "Nothing missing"}
-                    </small>
-                    {o.unchecked && (
-                      <button
-                        className="channel"
-                        disabled={busy}
-                        onClick={() => confirm(supplier, o)}
-                      >
-                        Price is right
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-              {!rows.length && (
+          {lines.map(({ item, rows, ready }, n) => {
+            const codes = new Map(
+              buyerOptions(rows, n).map((x) => [
+                x.supplier + modelKey(x.offer),
+                x.code,
+              ]),
+            );
+            return (
+              <tbody key={n}>
                 <tr>
-                  <td colSpan={4}>No price yet</td>
+                  <th colSpan={4} scope="rowgroup">
+                    {item.name} · {item.quantity ?? "?"} {item.unit}{" "}
+                    <em data-ok={ready >= target}>
+                      {ready} of {target}
+                    </em>
+                  </th>
                 </tr>
-              )}
-            </tbody>
-          ))}
+                {rows.map(({ supplier, offer: o, gaps, share, files }) => (
+                  <tr key={supplier + modelKey(o)} data-out={o.out}>
+                    <td>
+                      <b>{supplier}</b>
+                      {o.model && <b className="model">{o.model}</b>}
+                      <small>
+                        {share
+                          ? "Buyer sees it as " +
+                            codes.get(supplier + modelKey(o))
+                          : o.out
+                            ? "You left this out"
+                            : "Hidden from the buyer"}
+                      </small>
+                      <FileLinks files={files} />
+                    </td>
+                    <td>
+                      <b>{money(o.unitPrice, o.currency)}</b>{" "}
+                      {rows.length > 1 &&
+                        !o.out &&
+                        o.currency === "USD" &&
+                        o.unitPrice === lowest[n] && (
+                          <em data-ok="true">Lowest</em>
+                        )}
+                      <small>
+                        {o.quantity} {o.unit} ·{" "}
+                        {money(o.unitPrice * o.quantity, o.currency)}
+                      </small>
+                    </td>
+                    <td>
+                      {[o.delivery, o.payment].filter(Boolean).join(" · ") ||
+                        "–"}
+                    </td>
+                    <td>
+                      {readFacts(o.facts).map((f) => (
+                        <small key={f.name}>
+                          {f.name}: {f.value}
+                        </small>
+                      ))}
+                      {o.differs && <b>{o.differs}</b>}
+                      {o.pick && <small>We suggest this: {o.pick}</small>}
+                      <small>
+                        {gaps.map((g) => g.en).join(" · ") || "Nothing missing"}
+                      </small>
+                      <div className="line">
+                        {o.unchecked && !o.out && (
+                          <button
+                            className="channel"
+                            disabled={busy}
+                            onClick={() =>
+                              change(
+                                supplier,
+                                { ...o, unchecked: undefined },
+                                "checked against the original",
+                              )
+                            }
+                          >
+                            Price is right
+                          </button>
+                        )}
+                        {rows.length > 1 && !o.out && !o.pick && (
+                          <button
+                            className="channel"
+                            disabled={busy}
+                            onClick={() =>
+                              suggest(
+                                suggesting === supplier + modelKey(o)
+                                  ? ""
+                                  : supplier + modelKey(o),
+                              )
+                            }
+                          >
+                            Suggest this one
+                          </button>
+                        )}
+                        {(rows.length > 1 || o.out) && (
+                          <button
+                            className="channel"
+                            disabled={busy}
+                            onClick={() =>
+                              change(
+                                supplier,
+                                { ...o, out: o.out ? undefined : true },
+                                o.out ? "put back" : "left out",
+                              )
+                            }
+                          >
+                            {o.out ? "Put back" : "Leave out"}
+                          </button>
+                        )}
+                      </div>
+                      {suggesting === supplier + modelKey(o) && (
+                        <form
+                          className="line"
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            const why = String(
+                              new FormData(e.currentTarget).get("why"),
+                            ).trim();
+                            if (why)
+                              change(
+                                supplier,
+                                { ...o, pick: why },
+                                "suggested",
+                              );
+                          }}
+                        >
+                          <input
+                            name="why"
+                            required
+                            maxLength={160}
+                            aria-label="Why you suggest it"
+                            placeholder="Why, in a few words. The buyer sees this."
+                          />
+                          <button className="channel" disabled={busy}>
+                            Save
+                          </button>
+                        </form>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+                {!rows.length && (
+                  <tr>
+                    <td colSpan={4}>No price yet</td>
+                  </tr>
+                )}
+              </tbody>
+            );
+          })}
         </table>
       </div>
       <small role="status">{message}</small>

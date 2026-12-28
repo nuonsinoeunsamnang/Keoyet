@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { deskSuppliers, isOff } from "./followup.ts";
 import { page, type Entry, type Inquiry, type Update } from "./pilot.ts";
-import { newest, shortlist } from "./shortlist.ts";
+import { newest, shortlist, supplierCount } from "./shortlist.ts";
 
 type Page = NonNullable<Entry["page"]>;
 export type Answer = Omit<NonNullable<Entry["answer"]>, "page">;
@@ -45,7 +45,7 @@ export function progress(r: Inquiry, updates: Update[]) {
       quantity: item.quantity,
       found: able.length,
       asked: able.filter((s) => s.talk).length,
-      prices: rows.filter((x) => x.share).length,
+      prices: supplierCount(rows.filter((x) => x.share)),
     };
   });
 }

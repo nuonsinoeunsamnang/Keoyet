@@ -2,6 +2,8 @@
 import { useRef, useState } from "react";
 import { ArrowLeft, Plus } from "lucide-react";
 import {
+  modelKey,
+  offer as offerShape,
   paperKinds,
   paperStatuses,
   supplierKey,
@@ -36,6 +38,7 @@ import {
   paperHistory,
   papers,
   paperStatus,
+  readFacts,
   shortlist,
   target,
   today,
@@ -538,13 +541,14 @@ function Supplier({
         <div className="have">
           <h4>What you have</h4>
           {s.talk?.offers.map(({ offer: o, item }) => (
-            <div key={o.line}>
+            <div key={modelKey(o)}>
               <b>
                 {money(o.unitPrice, o.currency)} / {o.unit}
               </b>{" "}
-              · {item.name} · {o.quantity} {o.unit}
+              · {item.name} · {o.model && o.model + " · "} {o.quantity} {o.unit}
               <small>
                 {[
+                  ...readFacts(o.facts).map((f) => f.name + ": " + f.value),
                   "VAT: " + o.vat.toLowerCase(),
                   o.delivery,
                   o.payment,
@@ -621,7 +625,8 @@ function Supplier({
                   " · " +
                     money(e.offer.unitPrice, e.offer.currency) +
                     " · " +
-                    e.offer.item}
+                    e.offer.item +
+                    (e.offer.model ? " · " + e.offer.model : "")}
                 {e.price &&
                   " · " +
                     money(e.price.unitPrice, e.price.currency) +
@@ -706,8 +711,9 @@ function Items({
       stage: "Logo",
       items: on ? [...assumed, name] : assumed.filter((x) => x !== name),
       note:
-        (on ? "Price with a logo, our assumption: " : "Price without a logo: ") +
-        name,
+        (on
+          ? "Price with a logo, our assumption: "
+          : "Price without a logo: ") + name,
     });
   return (
     <div className="wanted">
@@ -716,7 +722,9 @@ function Items({
         const { artwork } = brief.items[n - 1];
         const ours = assumed.includes(item.name);
         const required = all.includes(item.name) && !ours;
-        const offer = s.talk?.offers.find((o) => o.offer.line === n)?.offer;
+        const offers = (s.talk?.offers ?? [])
+          .map((o) => o.offer)
+          .filter((o) => o.line === n);
         return (
           <div key={n} role="group" aria-label={item.name}>
             <label className="check">
@@ -739,12 +747,15 @@ function Items({
                 {item.quantity === null
                   ? "quantity unknown"
                   : item.quantity + " " + plainUnit(item.unit)}
-                {offer &&
-                  " · " +
-                    money(offer.unitPrice, offer.currency) +
+                {offers.map(
+                  (o) =>
+                    " · " +
+                    (o.model ? o.model + " " : "") +
+                    money(o.unitPrice, o.currency) +
                     " each" +
-                    (offer.logo ? " with a logo" : "")}
-                {!offer && s.talk && " · No price yet"}
+                    (o.logo ? " with a logo" : ""),
+                )}
+                {!offers.length && s.talk && " · No price yet"}
               </span>
             </label>
             <div className="line">
@@ -1008,12 +1019,19 @@ function Reply({
 }) {
   const items = r.research?.items ?? [];
   const { assumed } = logosFor(r, history, s.supplier);
-  const offers = new Map(s.talk?.offers.map((o) => [o.offer.line, o.offer]));
-  const last = [...offers.values()][0];
-  const [prices, price] = useState<Record<number, string>>(() =>
-    Object.fromEntries(
-      [...offers].map(([line, o]) => [line, String(o.unitPrice)]),
-    ),
+  const offers = s.talk?.offers.map((o) => o.offer) ?? [];
+  const last = offers.at(0);
+  // One row for each model they offer. An item starts with one empty row.
+  const [prices, price] = useState(() =>
+    s.lines.flatMap((line) => {
+      const held = offers.filter((o) => o.line === line);
+      return (held.length ? held : [undefined]).map((old) => ({
+        id: crypto.randomUUID() as string,
+        line,
+        old,
+        value: old ? String(old.unitPrice) : "",
+      }));
+    }),
   );
   const [ticked, tick] = useState<string[]>([]);
   const [declined, refuse] = useState(false);
@@ -1031,7 +1049,7 @@ function Reply({
       kind !== "Sample invoice" &&
       !paperStatus(kind, held.find((p) => p.kind === kind)?.paper, today()).ok,
   );
-  const priced = s.lines.filter((n) => prices[n]);
+  const priced = prices.filter((p) => p.value);
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
@@ -1067,23 +1085,31 @@ function Reply({
         };
       }),
     ];
-    for (const line of declined || r.queued ? [] : priced) {
+    for (const { id, line, old, value } of declined || r.queued ? [] : priced) {
       const item = items[line - 1];
       const offer: NonNullable<Entry["offer"]> = {
         line,
         item: item.name,
         unit: item.unit,
-        quantity: Number(text("quantity" + line)),
-        unitPrice: Number(prices[line]),
+        quantity: Number(text("quantity" + id)),
+        unitPrice: Number(value),
         currency: text("currency") as "USD" | "KHR",
         vat: text("vat") as NonNullable<Entry["offer"]>["vat"],
         delivery: text("delivery"),
         payment: text("payment"),
         validUntil: text("validUntil") || undefined,
         written: !spoken,
-        differs: text("differs" + line) || undefined,
+        differs: text("differs" + id) || undefined,
+        model: text("model" + id) || undefined,
+        facts:
+          text("facts" + id)
+            .split("\n")
+            .map((f) => f.trim())
+            .filter(Boolean)
+            .join("\n") || undefined,
+        pick: old?.pick,
+        out: old?.out,
       };
-      const old = offers.get(line);
       // An unchanged price keeps what it was given for.
       if (
         old?.unitPrice === offer.unitPrice
@@ -1105,6 +1131,19 @@ function Reply({
           offer,
         });
     }
+    const names = entries.flatMap((e) => (e.offer ? modelKey(e.offer) : []));
+    if (new Set(names).size < names.length)
+      return notify("Give each model of an item its own name.");
+    if (
+      entries.some(
+        (e) =>
+          e.offer?.facts &&
+          !offerShape.shape.facts.safeParse(e.offer.facts).success,
+      )
+    )
+      return notify(
+        "Write each fact on its own line, such as Range: 120 km. Up to 8 lines.",
+      );
     lock(true);
     notify("");
     try {
@@ -1162,47 +1201,106 @@ function Reply({
           {!r.queued && s.lines.length > 0 && (
             <fieldset>
               <legend>Prices, if they gave any</legend>
-              {s.lines.map((n) => (
-                <div className="price" key={n}>
-                  <span>{items[n - 1].name}</span>
-                  <label>
-                    Price per {items[n - 1].unit}
-                    <input
-                      type="number"
-                      step="any"
-                      min="0.000001"
-                      value={prices[n] ?? ""}
-                      onChange={(e) =>
-                        price({ ...prices, [n]: e.target.value })
-                      }
-                    />
-                  </label>
-                  <label>
-                    Quantity
-                    <input
-                      name={"quantity" + n}
-                      type="number"
-                      step="any"
-                      min="0.000001"
-                      required={!!prices[n]}
-                      defaultValue={
-                        offers.get(n)?.quantity ?? items[n - 1].quantity ?? ""
-                      }
-                    />
-                  </label>
-                  {prices[n] && (
-                    <label className="differs">
-                      How it differs from the request, if it does
+              {prices.map(({ id, line: n, old, value }) => {
+                const several =
+                  prices.filter((p) => p.line === n).length > 1 || !!old?.model;
+                const lastRow = prices.findLast((p) => p.line === n)?.id === id;
+                return (
+                  <div className="price" key={id}>
+                    <span>{items[n - 1].name}</span>
+                    <label>
+                      Price per {items[n - 1].unit}
                       <input
-                        name={"differs" + n}
-                        maxLength={400}
-                        placeholder="84 cm, not 91 cm. The buyer sees this."
-                        defaultValue={offers.get(n)?.differs}
+                        type="number"
+                        step="any"
+                        min="0.000001"
+                        value={value}
+                        onChange={(e) =>
+                          price(
+                            prices.map((p) =>
+                              p.id === id ? { ...p, value: e.target.value } : p,
+                            ),
+                          )
+                        }
                       />
                     </label>
-                  )}
-                </div>
-              ))}
+                    <label>
+                      Quantity
+                      <input
+                        name={"quantity" + id}
+                        type="number"
+                        step="any"
+                        min="0.000001"
+                        required={!!value}
+                        defaultValue={
+                          old?.quantity ?? items[n - 1].quantity ?? ""
+                        }
+                      />
+                    </label>
+                    {value && (
+                      <>
+                        {several && (
+                          <label className="differs">
+                            Model
+                            <input
+                              name={"model" + id}
+                              maxLength={60}
+                              required
+                              // A saved name ties new prices to this model.
+                              readOnly={!!old?.model}
+                              placeholder="1.60 m"
+                              defaultValue={old?.model}
+                            />
+                          </label>
+                        )}
+                        <label className="differs">
+                          Main facts, one on each line
+                          <textarea
+                            name={"facts" + id}
+                            rows={3}
+                            placeholder={"Load: 1.5 tons\nRange: 120 km"}
+                            defaultValue={old?.facts}
+                          />
+                        </label>
+                        <label className="differs">
+                          How it differs from the request, if it does
+                          <input
+                            name={"differs" + id}
+                            maxLength={400}
+                            placeholder="84 cm, not 91 cm. The buyer sees this."
+                            defaultValue={old?.differs}
+                          />
+                        </label>
+                        {lastRow && (
+                          <button
+                            type="button"
+                            className="channel"
+                            onClick={() =>
+                              price(
+                                prices.flatMap((p) =>
+                                  p.id === id
+                                    ? [
+                                        p,
+                                        {
+                                          id: crypto.randomUUID(),
+                                          line: n,
+                                          old: undefined,
+                                          value: "",
+                                        },
+                                      ]
+                                    : [p],
+                                ),
+                              )
+                            }
+                          >
+                            Add another model
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </div>
+                );
+              })}
               {priced.length > 0 && (
                 <>
                   <div className="pair">

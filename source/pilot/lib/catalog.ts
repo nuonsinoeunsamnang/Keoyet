@@ -95,7 +95,7 @@ export function catalog(inbox: Inquiry[], history: Update[], query = "") {
           id: u.id,
           logged: u.created,
           detail: e.note,
-          terms: ["VAT: " + o.vat, o.delivery, o.payment]
+          terms: [o.model, "VAT: " + o.vat, o.delivery, o.payment]
             .filter(Boolean)
             .join(" · "),
           tags: [],
