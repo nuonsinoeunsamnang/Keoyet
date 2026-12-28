@@ -215,7 +215,19 @@ try {
       reply: "Practice quotation no. 1, valid 7 days.",
       offers: [
         { ...terms, line: 2, quantity: 60, unitPrice: 12.9, differs: "Wide bottle, 2 L" },
-        { ...terms, line: 3, quantity: 60, unitPrice: 4.25 },
+        ...[
+          ["Small", 4.25, "Load: 1 ton\nRange: 80 km", "Smallest, for narrow roads"],
+          ["Medium", 5.5, "Load: 1.5 tons\nRange: 120 km"],
+          ["Large", 7, "Load: 2 tons"],
+        ].map(([model, unitPrice, facts, pick]) => ({
+          ...terms,
+          line: 3,
+          quantity: 60,
+          model,
+          unitPrice,
+          facts,
+          pick,
+        })),
       ],
     }),
   );
@@ -234,13 +246,27 @@ try {
   for (const name of ["Supplier C", "Supplier D", "Supplier E"])
     await desk.getByText(name).filter({ visible: true }).first().waitFor();
   await desk.getByText("3 of 3 items have a price").waitFor();
-  await desk.getByText("2 prices need your check.").waitFor();
+  await desk.getByText("4 prices need your check.").waitFor();
   await desk.getByText("quotation.pdf").first().waitFor();
   await fits(desk, "prices");
   await desk.locator(".shortlist").scrollIntoViewIfNeeded();
   await shot(desk, "3-buyer");
-  await desk.getByRole("button", { name: "Price is right" }).first().click();
-  await desk.getByText("1 price needs your check.").waitFor();
+  const right = desk.getByRole("button", { name: "Price is right" });
+  for (const left of ["3 prices need", "2 prices need", "1 price needs"]) {
+    await right.first().click();
+    await desk.getByText(left + " your check.").waitFor();
+  }
+  const large = desk.locator(".shortlist tr", { hasText: "Large" });
+  await large.getByRole("button", { name: "Leave out" }).click();
+  await large.getByText("You left this out").waitFor();
+  await large.getByRole("button", { name: "Put back" }).click();
+  const medium = desk.locator(".shortlist tr", { hasText: "Medium" });
+  await medium.getByRole("button", { name: "Suggest this one" }).click();
+  await medium.getByLabel("Why you suggest it").fill("Carries more");
+  await medium.getByRole("button", { name: "Save", exact: true }).click();
+  await medium.getByText("We suggest this: Carries more").waitFor();
+  await desk.getByText("We suggest this: Smallest").waitFor({ state: "detached" });
+  await fits(desk, "options");
   await shot(desk, "3-price-checked");
 
   // The owner checks the buyer's page before it is live. The buyer opens the

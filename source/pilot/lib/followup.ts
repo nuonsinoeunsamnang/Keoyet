@@ -10,6 +10,7 @@ import {
 } from "./pilot.ts";
 import {
   artworkFor,
+  buyerOptions,
   money,
   needsLogo,
   newest,
@@ -18,6 +19,7 @@ import {
   paperHistory,
   vatOutlook,
   papers,
+  readFacts,
   shortlist,
   today,
   type Gap,
@@ -59,17 +61,15 @@ export function readiness(r: Inquiry, updates: Update[]) {
     payment: old?.payment ?? "",
     invoice: old?.invoice ?? "",
     clarified: !!old?.clarified && fresh,
-    items: items.map(
-      (item, n) => ({
-        item: item.name,
-        picture:
-          old?.items.find((x) => x.item === item.name)?.picture ??
-          (r.research?.photos?.some((p) => p.line === n + 1)
-            ? "Clear"
-            : "Needed"),
-        artwork: artworkFor(item, old),
-      }),
-    ),
+    items: items.map((item, n) => ({
+      item: item.name,
+      picture:
+        old?.items.find((x) => x.item === item.name)?.picture ??
+        (r.research?.photos?.some((p) => p.line === n + 1)
+          ? "Clear"
+          : "Needed"),
+      artwork: artworkFor(item, old),
+    })),
   };
   const gaps: { en: string; ask: Text; lines?: number[] }[] = [];
   const perItem = (
@@ -217,9 +217,7 @@ const blankMatch = (line: number) => ({
 export function leadsFor(r: Inquiry, updates: Update[]) {
   const items = r.research?.items ?? [];
   const mine = newest(updates).filter(
-    (u) =>
-      u.reference === r.reference &&
-      !isBuyerEntry(u.entry),
+    (u) => u.reference === r.reference && !isBuyerEntry(u.entry),
   );
   const names = new Map<string, string>();
   for (const l of r.research?.leads ?? [])
@@ -270,9 +268,7 @@ export function logosFor(r: Inquiry, updates: Update[], supplier: string) {
     )?.entry.items ?? [];
   const names = (test: (i: Research["items"][number]) => boolean) =>
     items.filter(test).map((i) => i.name);
-  const assumed = names(
-    (i) => chosen.includes(i.name) && !needsLogo(i, brief),
-  );
+  const assumed = names((i) => chosen.includes(i.name) && !needsLogo(i, brief));
   return { assumed, all: [...names((i) => needsLogo(i, brief)), ...assumed] };
 }
 
@@ -488,7 +484,12 @@ export function followUps(
         !!lead?.matches.some((m) => m.line === line);
       const offers = lines.flatMap(({ item, rows }) =>
         rows
-          .filter((x) => supplierKey(x.supplier) === key && wants(x.offer.line))
+          .filter(
+            (x) =>
+              supplierKey(x.supplier) === key &&
+              wants(x.offer.line) &&
+              !x.offer.out,
+          )
           .map((x) => ({ ...x, item })),
       );
       const wanted = [...new Set(lead?.matches.map((m) => m.line))].map(
@@ -496,13 +497,25 @@ export function followUps(
       );
       const list = (lang: Language) =>
         goods(wanted, lang, placesFor(r, updates));
+      // Name the models whose price is only spoken.
+      const spoken = offers
+        .flatMap((x) => (!x.offer.written && x.offer.model) || [])
+        .join(", ");
       const all: Gap[] = offers.length
         ? offers
             .flatMap((o) => o.gaps)
             .map((g) =>
               g.en === "Delivery unknown"
                 ? { ...g, ask: deliveryAsk(list, brief.delivery) }
-                : g,
+                : g.en === "Price not in writing" && g.ask && spoken
+                  ? {
+                      ...g,
+                      ask: {
+                        en: g.ask.en + " (" + spoken + ")",
+                        km: g.ask.km + " (" + spoken + ")",
+                      },
+                    }
+                  : g,
             )
         : [
             { en: "Price", km: "តម្លៃ" },
@@ -701,9 +714,11 @@ export function onlyLines(
     ...s,
     lead,
     lines,
-    talk: s.talk && followUps(r, updates, now, new Map([[s.key, lead]])).find(
-      (f) => supplierKey(f.supplier) === s.key,
-    ),
+    talk:
+      s.talk &&
+      followUps(r, updates, now, new Map([[s.key, lead]])).find(
+        (f) => supplierKey(f.supplier) === s.key,
+      ),
   };
 }
 
@@ -750,6 +765,8 @@ const offerText = (f: FollowUp["offers"][number], lang: Language) => {
   const { offer: o, item } = f;
   const km = lang === "km" ? item.khmer : undefined;
   return [
+    o.model,
+    ...readFacts(o.facts).map((x) => x.name + ": " + x.value),
     o.quantity +
       " " +
       (km?.unit ?? o.unit) +
@@ -797,19 +814,23 @@ export function buyerRecord(
 ) {
   const km = lang === "km";
   const sections = shortlist(r, updates, now).flatMap(({ item, rows }, n) => {
-    const shown = rows.filter((x) => x.share);
+    const shown = buyerOptions(rows, n);
     if (!shown.length) return [];
     return [
       [
         n + 1 + ". " + itemName(item, lang),
         ...shown.map(
           (x) =>
-            "• " +
+            x.code +
+            ". " +
             x.supplier +
             ": " +
             offerText({ ...x, item }, lang) +
             (km ? " · កត់ត្រា " : " · Recorded ") +
             x.on +
+            (x.offer.pick
+              ? (km ? " · យើងណែនាំ៖ " : " · Our suggestion: ") + x.offer.pick
+              : "") +
             (x.offer.differs
               ? (km ? " · ខុសពីសំណើ៖ " : " · Differs: ") + x.offer.differs
               : "") +
@@ -831,6 +852,9 @@ export function buyerRecord(
       r.reference +
       (km ? "៖" : ":"),
     ...sections,
+    km
+      ? "ដើម្បីជ្រើសរើស សូមឆ្លើយតបជាមួយលេខកូដជម្រើស ដូចជា 1A។"
+      : "To choose, reply with the option code, such as 1A.",
     km
       ? "សូមបញ្ជាក់លក្ខខណ្ឌជាមួយអ្នកផ្គត់ផ្គង់មុនពេលបញ្ជាទិញ។ មិនទាន់មានការបញ្ជាទិញទេ។"
       : "Please confirm terms with the supplier before ordering. No order has been placed.",

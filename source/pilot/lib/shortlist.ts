@@ -2,6 +2,7 @@ import {
   closure,
   correctionFor,
   misfit,
+  modelKey,
   current,
   paperKinds,
   supplierKey,
@@ -237,12 +238,18 @@ export function shortlist(r: Inquiry, updates: Update[], now = Date.now()) {
   const replies = current(mine);
   const brief = mine.find((u) => u.entry.brief)?.entry.brief;
   return items.map((item, index) => {
-    const seen = new Set<string>();
+    // The newest price of each model counts. A price without a model stands for
+    // all this supplier has, so it and newer prices replace what came before.
+    const seen = new Map<string, Set<string>>();
+    const closed = new Set<string>();
     const rows = mine.flatMap((u) => {
       const o = u.entry.offer;
       const key = supplierKey(u.entry.supplier);
-      if (!o || o.line !== index + 1 || seen.has(key)) return [];
-      seen.add(key);
+      if (!o || o.line !== index + 1 || closed.has(key)) return [];
+      const models = seen.get(key) ?? new Set();
+      if (!o.model) closed.add(key);
+      if (o.model ? models.has(modelKey(o)) : models.size) return [];
+      seen.set(key, models.add(modelKey(o)));
       if (closure(updates, key) || misfit(updates, r.reference, key)) return [];
       // Never carry a price over to a corrected list or past a refusal.
       const reply = replies.find((x) => supplierKey(x.entry.supplier) === key);
@@ -325,6 +332,7 @@ export function shortlist(r: Inquiry, updates: Update[], now = Date.now()) {
         {
           supplier: u.entry.supplier,
           offer: o,
+          created: u.created,
           on: today(Date.parse(u.created)),
           // What the supplier last sent, to check the price against.
           files:
@@ -343,6 +351,7 @@ export function shortlist(r: Inquiry, updates: Update[], now = Date.now()) {
           share:
             o.written &&
             !o.unchecked &&
+            !o.out &&
             held.every(
               (p) =>
                 p.ok ||
@@ -359,9 +368,45 @@ export function shortlist(r: Inquiry, updates: Update[], now = Date.now()) {
         b.offer.currency.localeCompare(a.offer.currency) ||
         a.offer.unitPrice - b.offer.unitPrice,
     );
-    return { item, rows, ready: rows.filter((x) => x.ready).length };
+    // Only the newest suggestion for an item stands.
+    const [picked] = rows
+      .filter((x) => x.offer.pick && !x.offer.out)
+      .sort((a, b) => b.created.localeCompare(a.created));
+    return {
+      item,
+      rows: rows.map((x) =>
+        x === picked ? x : { ...x, offer: { ...x.offer, pick: undefined } },
+      ),
+      ready: supplierCount(rows.filter((x) => x.ready && !x.offer.out)),
+    };
   });
 }
+type Row = ReturnType<typeof shortlist>[number]["rows"][number];
+// Three models from one shop are still one supplier.
+export const supplierCount = (rows: { supplier: string }[]) =>
+  new Set(rows.map((x) => supplierKey(x.supplier))).size;
+
+export const readFacts = (facts = "") =>
+  facts
+    .split("\n")
+    .filter(Boolean)
+    .map((f) => {
+      const at = f.indexOf(":");
+      return { name: f.slice(0, at).trim(), value: f.slice(at + 1).trim() };
+    });
+
+// What the buyer chooses from: one supplier's models together, each with a
+// code such as 4B to answer with.
+export function buyerOptions(rows: Row[], index: number) {
+  const shown = rows.filter((x) => x.share);
+  const order = [...new Set(shown.map((x) => supplierKey(x.supplier)))];
+  return order
+    .flatMap((key) => shown.filter((x) => supplierKey(x.supplier) === key))
+    .map((x, n) => ({ ...x, code: index + 1 + letters(n) }));
+}
+const letters = (n: number): string =>
+  (n < 26 ? "" : letters(Math.floor(n / 26) - 1)) +
+  String.fromCharCode(65 + (n % 26));
 
 // Where prices stand: the lowest for each item, and the items without one.
 // Only dollar prices for the full quantity compare, and what else differs is
@@ -370,7 +415,10 @@ export function priceSummary(lines: ReturnType<typeof shortlist>) {
   const lowest = lines.map(({ item, rows }) => {
     const prices = rows
       .map((x) => x.offer)
-      .filter((o) => o.currency === "USD" && o.quantity >= (item.quantity ?? 0))
+      .filter(
+        (o) =>
+          !o.out && o.currency === "USD" && o.quantity >= (item.quantity ?? 0),
+      )
       .map((o) => o.unitPrice);
     return prices.length ? Math.min(...prices) : null;
   });
@@ -381,8 +429,9 @@ export function priceSummary(lines: ReturnType<typeof shortlist>) {
       (sum, { item }, n) => sum + (lowest[n] ?? 0) * (item.quantity ?? 0),
       0,
     ),
-    unchecked: lines.flatMap((l) => l.rows).filter((x) => x.offer.unchecked)
-      .length,
+    unchecked: lines
+      .flatMap((l) => l.rows)
+      .filter((x) => x.offer.unchecked && !x.offer.out).length,
   };
 }
 
@@ -412,7 +461,11 @@ function contactOf(r: Inquiry, updates: Update[], supplier: string) {
   return [c?.phone, c?.telegram, c?.email].filter(Boolean).join(" · ");
 }
 
-// A script-free page the operator previews and prints. It carries only fields
+// Options side by side, at most this many across, so each stays readable.
+const across = 5;
+
+// A script-free page the operator previews and prints. Every item has the same
+// table: one column for each option, and one row for each fact. It carries only fields
 // meant for the buyer, never notes, source links or file paths.
 export function buyerDocument(
   r: Inquiry,
@@ -421,68 +474,119 @@ export function buyerDocument(
   now = Date.now(),
 ) {
   const t = (en: string, km: string) => (lang === "km" ? km : en);
-  const cell = (s: string) => "<td>" + s + "</td>";
   const vat = {
     Included: t("VAT included", "រួមបញ្ចូល VAT"),
     "Not included": t("VAT not included", "មិនរួមបញ្ចូល VAT"),
     "Not charged": t("No VAT charged", "មិនគិត VAT"),
     Unknown: "",
   };
-  const heads = [
-    t("Supplier", "អ្នកផ្គត់ផ្គង់"),
-    t("Price", "តម្លៃ"),
-    t("Delivery and payment", "ការដឹកជញ្ជូន និងការទូទាត់"),
-    t("Papers", "ឯកសារ"),
-    t("Still open", "នៅមិនទាន់ច្បាស់"),
-  ];
   const sections = shortlist(r, updates, now).map(({ item, rows }, n) => {
-    const shown = rows.filter((x) => x.share);
+    const options = buyerOptions(rows, n);
     const km = lang === "km" ? item.khmer : undefined;
-    const body = shown
-      .map(({ supplier, offer: o, papers: held, gaps }) => {
-        const contact = contactOf(r, updates, supplier);
-        return (
-          "<tr>" +
-          cell(
-            "<b>" +
-              escape(supplier) +
-              "</b>" +
-              (contact ? "<br>" + escape(contact) : ""),
-          ) +
-          cell(
-            "<b>" +
-              escape(money(o.unitPrice, o.currency)) +
-              "</b> / " +
-              escape(km?.unit ?? o.unit) +
-              "<br>" +
-              escape(o.quantity) +
-              " = " +
-              escape(money(o.unitPrice * o.quantity, o.currency)) +
-              (vat[o.vat] ? "<br>" + vat[o.vat] : "") +
-              (o.validUntil
-                ? "<br>" + t("Valid until ", "មានសុពលភាពដល់ ") + o.validUntil
-                : "") +
-              (o.differs
-                ? "<br><b>" +
-                  t("Differs: ", "ខុសពីសំណើ៖ ") +
-                  "</b>" +
-                  escape(o.differs)
-                : ""),
-          ) +
-          cell(
-            [o.delivery, o.payment].filter(Boolean).map(escape).join("<br>"),
-          ) +
-          cell(
-            held
-              .filter((p) => p.ok)
-              .map((p) => escape(p.label[lang]))
-              .join("<br>"),
-          ) +
-          cell(gaps.map((g) => escape(g[lang])).join("<br>") || "–") +
-          "</tr>"
-        );
-      })
+    const [lowest] = priceSummary([{ item, rows: options, ready: 0 }]).lowest;
+    // The first spelling of each name is the one shown.
+    const names = new Map<string, string>();
+    for (const { name } of options.flatMap((x) => readFacts(x.offer.facts)))
+      if (!names.has(supplierKey(name))) names.set(supplierKey(name), name);
+    type Option = (typeof options)[number];
+    const facts: [string, (x: Option) => string][] = [
+      [
+        t("Price each", "តម្លៃក្នុងមួយឯកតា"),
+        ({ offer: o }) =>
+          "<b>" +
+          escape(money(o.unitPrice, o.currency)) +
+          "</b> / " +
+          escape(km?.unit ?? o.unit) +
+          (options.length > 1 && o.unitPrice === lowest && o.currency === "USD"
+            ? "<br>" + t("Lowest price", "តម្លៃទាបបំផុត")
+            : ""),
+      ],
+      [
+        t("Total", "សរុប"),
+        ({ offer: o }) =>
+          escape(o.quantity) +
+          " = " +
+          escape(money(o.unitPrice * o.quantity, o.currency)) +
+          (vat[o.vat] ? "<br>" + vat[o.vat] : ""),
+      ],
+      ...[...names].map(([key, name]): [string, (x: Option) => string] => [
+        escape(name),
+        (x) =>
+          escape(
+            readFacts(x.offer.facts).find((f) => supplierKey(f.name) === key)
+              ?.value ?? t("Not stated", "មិនបានបញ្ជាក់"),
+          ),
+      ]),
+      [
+        t("Differs from the request", "ខុសពីសំណើ"),
+        (x) => escape(x.offer.differs ?? ""),
+      ],
+      [
+        t("Delivery and payment", "ការដឹកជញ្ជូន និងការទូទាត់"),
+        ({ offer: o }) =>
+          [o.delivery, o.payment].filter(Boolean).map(escape).join("<br>"),
+      ],
+      [
+        t("Price valid until", "តម្លៃមានសុពលភាពដល់"),
+        (x) => x.offer.validUntil ?? "",
+      ],
+      [
+        t("Papers", "ឯកសារ"),
+        (x) =>
+          x.papers
+            .filter((p) => p.ok)
+            .map((p) => escape(p.label[lang]))
+            .join("<br>"),
+      ],
+      [
+        t("Still open", "នៅមិនទាន់ច្បាស់"),
+        (x) => x.gaps.map((g) => escape(g[lang])).join("<br>"),
+      ],
+    ];
+    const table = (part: Option[]) =>
+      "<table><thead><tr><th class=fact>" +
+      t("Option", "ជម្រើស") +
+      "</th>" +
+      part
+        .map((x) => {
+          const contact = contactOf(r, updates, x.supplier);
+          return (
+            "<th>" +
+            x.code +
+            ". " +
+            escape(x.supplier) +
+            (x.offer.model ? "<br>" + escape(x.offer.model) : "") +
+            (contact ? "<br><small>" + escape(contact) + "</small>" : "") +
+            (x.offer.pick
+              ? "<p class=pick>" +
+                t("Our suggestion: ", "យើងណែនាំ៖ ") +
+                escape(x.offer.pick) +
+                "</p>"
+              : "") +
+            "</th>"
+          );
+        })
+        .join("") +
+      "</tr></thead><tbody>" +
+      facts
+        // A row nobody has anything for only adds length.
+        .filter(([, value]) => part.some((x) => value(x)))
+        .map(
+          ([name, value]) =>
+            "<tr><th>" +
+            name +
+            "</th>" +
+            part.map((x) => "<td>" + (value(x) || "–") + "</td>").join("") +
+            "</tr>",
+        )
+        .join("") +
+      "</tbody></table>";
+    const body = options
+      .flatMap((_, i) =>
+        i % across ? [] : [table(options.slice(i, i + across))],
+      )
       .join("");
+    const found = supplierCount(options);
     return (
       "<section><h2>" +
       (n + 1) +
@@ -504,25 +608,12 @@ export function buyerDocument(
             : ""),
       ) +
       "</p>" +
-      (body
-        ? "<table><thead><tr>" +
-          heads.map((h) => "<th>" + h + "</th>").join("") +
-          "</tr></thead><tbody>" +
-          body +
-          "</tbody></table>"
-        : "") +
-      (shown.length < target
+      body +
+      (found < target
         ? "<p class=short>" +
           t(
-            shown.length +
-              " of " +
-              target +
-              " registered suppliers found so far.",
-            "រកបានអ្នកផ្គត់ផ្គង់ដែលបានចុះបញ្ជី " +
-              shown.length +
-              " ក្នុង " +
-              target +
-              "។",
+            found + " of " + target + " registered suppliers found so far.",
+            "រកបានអ្នកផ្គត់ផ្គង់ដែលបានចុះបញ្ជី " + found + " ក្នុង " + target + "។",
           ) +
           "</p>"
         : "") +
@@ -541,6 +632,7 @@ export function buyerDocument(
     "h1{font-size:22px;margin:0}h2{font-size:16px;margin:22px 0 2px}p{margin:4px 0 8px}" +
     "table{width:100%;border-collapse:collapse;table-layout:fixed}" +
     "th,td{border:1px solid #c9d3e2;padding:7px 9px;text-align:left;vertical-align:top;overflow-wrap:anywhere}" +
+    "table+table{margin-top:8px}.fact{width:15%}.pick{margin:4px 0 0;color:#1746a2}small{font-weight:400}" +
     "th{background:#edf4ff}tr{break-inside:avoid}h2,h2+p{break-after:avoid}.short{font-weight:600}" +
     "footer{margin-top:22px;color:#4c5a70}@media print{body{margin:0}}</style></head><body>" +
     (r.reference === "EXAMPLE"
@@ -557,8 +649,8 @@ export function buyerDocument(
     sections.join("") +
     "<footer>" +
     t(
-      "Prices are the suppliers' own written offers. “Received” means the supplier sent the paper; “checked” gives the date and method. Please confirm terms before ordering. No order has been placed. Prepared by Keoyet.",
-      "តម្លៃទាំងនេះជាសម្រង់ជាលាយលក្ខណ៍អក្សររបស់អ្នកផ្គត់ផ្គង់។ «បានទទួល» មានន័យថាអ្នកផ្គត់ផ្គង់បានផ្ញើឯកសារ ហើយ «បានពិនិត្យ» បង្ហាញកាលបរិច្ឆេទ និងវិធីពិនិត្យ។ សូមបញ្ជាក់លក្ខខណ្ឌមុនពេលបញ្ជាទិញ។ មិនទាន់មានការបញ្ជាទិញទេ។ រៀបចំដោយ Keoyet។",
+      "To choose, reply with the option code, such as 1A, and the date of this document. Prices are the suppliers' own written offers. “Received” means the supplier sent the paper; “checked” gives the date and method. Please confirm terms before ordering. No order has been placed. Prepared by Keoyet.",
+      "ដើម្បីជ្រើសរើស សូមឆ្លើយតបជាមួយលេខកូដជម្រើស ដូចជា 1A និងកាលបរិច្ឆេទឯកសារនេះ។ តម្លៃទាំងនេះជាសម្រង់ជាលាយលក្ខណ៍អក្សររបស់អ្នកផ្គត់ផ្គង់។ «បានទទួល» មានន័យថាអ្នកផ្គត់ផ្គង់បានផ្ញើឯកសារ ហើយ «បានពិនិត្យ» បង្ហាញកាលបរិច្ឆេទ និងវិធីពិនិត្យ។ សូមបញ្ជាក់លក្ខខណ្ឌមុនពេលបញ្ជាទិញ។ មិនទាន់មានការបញ្ជាទិញទេ។ រៀបចំដោយ Keoyet។",
     ) +
     "</footer></body></html>"
   );
