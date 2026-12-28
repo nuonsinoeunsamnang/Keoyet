@@ -1,5 +1,6 @@
 """One-use research writer for the Keoyet scheduled task. No credentials on disk."""
 import base64
+import hashlib
 import json
 import subprocess
 import os
@@ -277,6 +278,29 @@ def run(data):
         request = urllib.request.Request(ORIGIN + "/api/research", data=payload,
                                          headers={"Content-Type": "application/json"})
         with client.open(request, timeout=40) as response:
+            print("HTTP", response.status)
+        return
+    if action == "quote":
+        # Save one supplier's reply and prices. The environment adds the token.
+        quote = {k: data[k] for k in ("reference", "completed", "supplier", "reply",
+                                      "declined", "offers") if k in data}
+        files = []
+        for path in data.get("files", []):
+            with open(path, "rb") as f:
+                files.append((os.path.basename(path), f.read()))
+        # The same reply gets the same id, so running this again saves nothing.
+        seed = json.dumps([quote, [hashlib.sha256(c).hexdigest() for _, c in files]], sort_keys=True)
+        quote["id"] = str(uuid.uuid5(uuid.NAMESPACE_URL, seed))
+        edge = uuid.uuid4().hex
+        parts = [("quote", None, json.dumps(quote, ensure_ascii=False).encode())]
+        parts += [("file", re.sub(r'[\r\n"\\\\]', "_", name), content) for name, content in files]
+        payload = b"".join(
+            f'--{edge}\r\nContent-Disposition: form-data; name="{field}"'.encode()
+            + (f'; filename="{name}"'.encode() if name else b"") + b"\r\n\r\n" + content + b"\r\n"
+            for field, name, content in parts) + f"--{edge}--\r\n".encode()
+        request = urllib.request.Request(ORIGIN + "/api/quotes", data=payload, headers={
+            "Content-Type": "multipart/form-data; boundary=" + edge})
+        with client.open(request, timeout=90) as response:
             print("HTTP", response.status)
         return
     if action not in ("save", "photos"):

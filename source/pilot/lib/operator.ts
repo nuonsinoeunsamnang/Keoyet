@@ -15,3 +15,15 @@ export function access(req: Request, owner?: string) {
     return 403;
   return 200;
 }
+
+const digest = async (s: string) =>
+  new Uint8Array(
+    await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)),
+  );
+// Whether the caller holds the secret Claude's own jobs use.
+export async function hasToken(req: Request, secret?: string) {
+  const sent = req.headers.get("authorization")?.match(/^Bearer (\S+)$/)?.[1];
+  if (!secret || secret.length < 32 || !sent) return false;
+  const [a, b] = await Promise.all([digest(secret), digest(sent)]);
+  return a.every((byte, i) => byte === b[i]);
+}

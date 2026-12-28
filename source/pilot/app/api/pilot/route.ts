@@ -6,14 +6,8 @@ import { requests, updates, researchJobs as jobs } from "@/db/schema";
 import { speechReady, synthesize } from "@/lib/voice";
 import { entry, matchesQuote } from "@/lib/pilot";
 import { access } from "@/lib/operator";
-import { byteLimit, validateFiles } from "@/lib/request";
-import {
-  isProgram,
-  removeFiles,
-  storeFiles,
-  type StoredFile,
-} from "@/lib/files";
 import { hasEvidence } from "@/lib/shortlist";
+import { readReply, saveReply } from "../reply";
 
 const speech = env;
 const json = (data: unknown, status = 200) =>
@@ -99,31 +93,10 @@ const input = z
     also: z.array(z.object(update).strict()).max(20).default([]),
   })
   .strict();
-// An update is JSON, or a form with the same JSON plus the supplier's files.
-async function read(req: Request) {
-  if (!req.headers.get("content-type")?.startsWith("multipart/"))
-    return { payload: await req.json().catch(() => null), files: [] };
-  if (Number(req.headers.get("content-length")) > byteLimit + 90000)
-    return null;
-  try {
-    const form = await req.formData();
-    const files = form
-      .getAll("file")
-      .filter((f): f is File => typeof f !== "string");
-    if (
-      validateFiles(files) ||
-      (await Promise.all(files.map(isProgram))).some(Boolean)
-    )
-      return null;
-    return { payload: JSON.parse(String(form.get("update"))), files };
-  } catch {
-    return null;
-  }
-}
 export async function POST(req: Request) {
   const status = check(req);
   if (status !== 200) return json(null, status);
-  const received = await read(req);
+  const received = await readReply(req, "update");
   if (!received) return json(null, 400);
   const { payload, files } = received;
   if (new URL(req.url).searchParams.has("voice"))
@@ -167,46 +140,6 @@ export async function POST(req: Request) {
     if (!all.every((u) => hasEvidence(history, u.entry)))
       return json(null, 400);
   }
-  const find = () =>
-    db.select().from(updates).where(eq(updates.id, body.data.id)).get();
-  // One statement, so a reply is never half saved. Files belong to the reply
-  // and to each certificate in it.
-  const write = async (stored?: StoredFile[]) => {
-    const rows = await db
-      .insert(updates)
-      .values(
-        all.map((u) => ({
-          reference,
-          id: u.id,
-          entry:
-            stored && (u === main || u.entry.paper)
-              ? { ...u.entry, files: stored }
-              : u.entry,
-        })),
-      )
-      .returning();
-    const saved = rows.find((x) => x.id === main.id)!;
-    return also.length
-      ? { ...saved, also: rows.filter((x) => x !== saved) }
-      : saved;
-  };
-  if (await find()) return json(null, 409);
-  if (!files.length)
-    return write().then(
-      (saved) => json(saved, 201),
-      async () => json(null, (await find()) ? 409 : 503),
-    );
-  if (!env.BUCKET) return json(null, 503);
-  const stored = await storeFiles(env.BUCKET, files).catch(() => null);
-  if (!stored) return json(null, 503);
-  try {
-    return json(await write(stored), 201);
-  } catch {
-    // The row may exist even when the response was lost. Keep its files then.
-    const saved = await find().catch(() => null);
-    if (saved?.entry.files?.[0]?.path === stored[0].path)
-      return json(saved, 201);
-    if (saved !== null) await removeFiles(env.BUCKET, stored);
-    return json(null, 503);
-  }
+  const { status: result, saved } = await saveReply(reference, all, files);
+  return json(saved, result);
 }

@@ -8,6 +8,7 @@ import {
   hasEvidence,
   papers,
   paperStatus,
+  priceSummary,
   shortlist,
   vatOutlook,
 } from "../lib/shortlist.ts";
@@ -115,6 +116,62 @@ test("each missing fact is a named gap and stops a supplier from counting", () =
   const bare = only([offer("A")]).rows[0];
   assert.equal(bare.gaps.length, 3);
   assert.equal(bare.share, false);
+});
+
+test("a price Claude read waits for the owner before a buyer sees it", () => {
+  const differs = "Blue <b>only</b>, 84 cm";
+  const read = complete("A", { unchecked: true, differs });
+  const row = only(read).rows[0];
+  assert.equal(row.share, false);
+  assert.match(row.gaps[0].en, /Not checked/);
+  assert.doesNotMatch(buyerDocument(request, read, "en", now), /84 cm/);
+  const checked = [...read, offer("A", { differs })];
+  assert.equal(only(checked).ready, 1);
+  assert.match(
+    buyerDocument(request, checked, "en", now),
+    /Differs: <\/b>Blue &lt;b&gt;only&lt;\/b&gt;, 84 cm/,
+  );
+  // A newer reading replaces a checked price, so it waits again.
+  assert.equal(
+    only([...checked, offer("A", { unchecked: true })]).rows[0].share,
+    false,
+  );
+});
+
+test("a price links to what the supplier last sent, never to a certificate", () => {
+  const sent = (name) =>
+    log("A", { stage: "Needs details", files: [{ ...file[0], name }] });
+  const updates = [
+    sent("old.pdf"),
+    sent("quote.pdf"),
+    paper("A", "Registration"),
+    offer("A"),
+    sent("later.pdf"),
+  ];
+  assert.deepEqual(
+    only(updates).rows[0].files.map((f) => f.name),
+    ["quote.pdf"],
+  );
+});
+
+test("the price summary compares full dollar quotes and names what is missing", () => {
+  const [fan] = request.research.items;
+  const two = {
+    ...request,
+    research: { ...request.research, items: [fan, { ...fan, name: "Lamp" }] },
+  };
+  const updates = [
+    offer("A", { unitPrice: 30 }),
+    offer("B", { unitPrice: 25, unchecked: true }),
+    offer("C", { unitPrice: 1, quantity: 2 }),
+    offer("D", { unitPrice: 900, currency: "KHR" }),
+  ];
+  assert.deepEqual(priceSummary(shortlist(two, updates, now)), {
+    lowest: [25, null],
+    unpriced: ["Lamp"],
+    total: 250,
+    unchecked: 1,
+  });
 });
 
 test("last year's patent stands through 31 March, Phnom Penh time", () => {

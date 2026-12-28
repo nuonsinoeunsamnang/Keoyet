@@ -3,6 +3,7 @@ import { createRemoteJWKSet, jwtVerify } from "jose";
 import * as attachment from "./app/api/attachment/[key]/route";
 import * as buyer from "./app/api/buyer/route";
 import * as pilot from "./app/api/pilot/route";
+import * as quotes from "./app/api/quotes/route";
 import * as requests from "./app/api/requests/route";
 import * as research from "./app/api/research/route";
 import { ownerHeader } from "./lib/operator";
@@ -11,6 +12,7 @@ type Handler = (req: Request) => Promise<Response>;
 const routes: Record<string, Partial<Record<string, Handler>>> = {
   "/api/buyer": buyer,
   "/api/pilot": pilot,
+  "/api/quotes": quotes,
   "/api/requests": requests,
   "/api/research": research,
 };

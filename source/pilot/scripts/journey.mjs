@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { chromium } from "playwright-core";
 import { startDev } from "./dev.mjs";
+import { researchToken } from "./local.mjs";
 
 const executablePath = [
   process.env.CHROME_PATH,
@@ -188,10 +189,59 @@ try {
   await step("2. Suppliers");
   await supplier.click();
   await desk.locator(".have", { hasText: "131" }).waitFor();
+
+  // Claude saves a supplier's quotation. The owner sees where prices stand,
+  // compares them with the original and lets the buyer see them.
+  const claude = { authorization: "Bearer " + researchToken };
+  const { past } = await (
+    await fetch(origin + "/api/research", { headers: claude })
+  ).json();
+  const list = past.find((p) => p.items[0]?.name === "Water dispensers");
+  const terms = {
+    currency: "USD",
+    vat: "Included",
+    delivery: "Phnom Penh, included",
+    payment: "50% deposit, 50% on delivery",
+    written: true,
+  };
+  const quote = new FormData();
+  quote.set(
+    "quote",
+    JSON.stringify({
+      reference: list.reference,
+      completed: list.completed,
+      id: crypto.randomUUID(),
+      supplier: "Supplier G",
+      reply: "Practice quotation no. 1, valid 7 days.",
+      offers: [
+        { ...terms, line: 2, quantity: 60, unitPrice: 12.9, differs: "Wide bottle, 2 L" },
+        { ...terms, line: 3, quantity: 60, unitPrice: 4.25 },
+      ],
+    }),
+  );
+  quote.append("file", new Blob(["%PDF-1.5 practice"]), "quotation.pdf");
+  const saved = await fetch(origin + "/api/quotes", {
+    method: "POST",
+    headers: claude,
+    body: quote,
+  });
+  assert.equal(saved.status, 201);
+  await desk.reload();
+  await requests.selectOption({
+    label: labels.find((l) => l.startsWith("Pilot rehearsal")),
+  });
   await step("3. Buyer");
   for (const name of ["Supplier C", "Supplier D", "Supplier E"])
     await desk.getByText(name).filter({ visible: true }).first().waitFor();
+  await desk.getByText("3 of 3 items have a price").waitFor();
+  await desk.getByText("2 prices need your check.").waitFor();
+  await desk.getByText("quotation.pdf").first().waitFor();
+  await fits(desk, "prices");
+  await desk.locator(".shortlist").scrollIntoViewIfNeeded();
   await shot(desk, "3-buyer");
+  await desk.getByRole("button", { name: "Price is right" }).first().click();
+  await desk.getByText("1 price needs your check.").waitFor();
+  await shot(desk, "3-price-checked");
 
   // The owner checks the buyer's page before it is live. The buyer opens the
   // link with no sign-in, answers one question, and the owner sees it.

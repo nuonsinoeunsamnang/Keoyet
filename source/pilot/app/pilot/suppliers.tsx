@@ -544,7 +544,13 @@ function Supplier({
               </b>{" "}
               · {item.name} · {o.quantity} {o.unit}
               <small>
-                {["VAT: " + o.vat.toLowerCase(), o.delivery, o.payment]
+                {[
+                  "VAT: " + o.vat.toLowerCase(),
+                  o.delivery,
+                  o.payment,
+                  o.differs && "Differs: " + o.differs,
+                  o.unchecked && "Not checked against the original",
+                ]
                   .filter(Boolean)
                   .join(" · ")}
               </small>
@@ -1075,6 +1081,7 @@ function Reply({
         payment: text("payment"),
         validUntil: text("validUntil") || undefined,
         written: !spoken,
+        differs: text("differs" + line) || undefined,
       };
       const old = offers.get(line);
       // An unchanged price keeps what it was given for.
@@ -1087,7 +1094,8 @@ function Reply({
       const same =
         old &&
         (Object.keys({ ...old, ...offer }) as (keyof typeof offer)[]).every(
-          (k) => old[k] === offer[k],
+          // Saving words again is not a check of a price Claude read.
+          (k) => k === "unchecked" || old[k] === offer[k],
         );
       if (!same)
         entries.push({
@@ -1182,6 +1190,17 @@ function Reply({
                       }
                     />
                   </label>
+                  {prices[n] && (
+                    <label className="differs">
+                      How it differs from the request, if it does
+                      <input
+                        name={"differs" + n}
+                        maxLength={400}
+                        placeholder="84 cm, not 91 cm. The buyer sees this."
+                        defaultValue={offers.get(n)?.differs}
+                      />
+                    </label>
+                  )}
                 </div>
               ))}
               {priced.length > 0 && (

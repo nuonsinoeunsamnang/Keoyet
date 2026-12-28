@@ -46,7 +46,7 @@ const paper = z
         ["Received", "Checked"].includes(p.status)) === !!p.year,
   );
 // One supplier's price for one line of the buyer's list.
-const offer = z
+export const offer = z
   .object({
     line: z.number().int().positive().max(100),
     item: z.string().trim().min(1).max(180),
@@ -62,6 +62,12 @@ const offer = z
     written: z.boolean(),
     // Priced with a logo we assumed for this supplier, not one the buyer needs.
     logo: z.literal(true).optional(),
+    // How the goods differ from the request, and any other option they gave.
+    // The buyer sees it.
+    differs: z.string().trim().max(400).optional(),
+    // Claude read this price. It stays hidden from the buyer until the owner
+    // compares it with the original.
+    unchecked: z.literal(true).optional(),
   })
   .strict();
 // What suppliers need to know before they can price a request. The newest
