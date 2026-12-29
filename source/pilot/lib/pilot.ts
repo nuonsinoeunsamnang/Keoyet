@@ -82,6 +82,34 @@ export const offer = z
     unchecked: z.literal(true).optional(),
   })
   .strict();
+const short = z
+  .object({
+    en: z.string().trim().min(1).max(200),
+    km: z.string().trim().min(1).max(200),
+  })
+  .strict();
+// What stands behind one supplier's price for one model: its photo, the clip or
+// picture where the price was given, and what is still to ask about the goods.
+// The newest of each counts. Files are numbered in the entry's own list.
+export const proof = z
+  .object({
+    line: z.number().int().positive().max(100),
+    model: z.string().trim().min(1).max(60).optional(),
+    photo: z.number().int().min(0).max(19).optional(),
+    proof: z
+      .object({
+        // Missing when nobody kept a recording or picture.
+        file: z.number().int().min(0).max(19).optional(),
+        // The proof goes away when the price changes.
+        unitPrice: z.number().positive().finite(),
+      })
+      .strict()
+      .optional(),
+    // Leave out to keep the questions, or send none to clear them.
+    ask: z.array(short).max(6).optional(),
+  })
+  .strict()
+  .refine((p) => p.photo !== undefined || p.proof || p.ask);
 // What suppliers need to know before they can price a request. The newest
 // complete answer wins, so each save repeats every field.
 const brief = z
@@ -189,6 +217,7 @@ const records = [
   "Registration",
   "Paper",
   "Offer",
+  "Proof",
   "Shared",
   "Brief",
   "Page",
@@ -286,6 +315,7 @@ export const entry = z
     terms: z.string().trim().max(500).optional(),
     paper: paper.optional(),
     offer: offer.optional(),
+    proof: proof.optional(),
     brief: brief.optional(),
     page: page.optional(),
     answer: answer.optional(),
@@ -305,6 +335,7 @@ export const entry = z
   .refine((e) => (e.stage === "Registration") === !!e.registration)
   .refine((e) => (e.stage === "Paper") === !!e.paper)
   .refine((e) => (e.stage === "Offer") === !!e.offer)
+  .refine((e) => (e.stage === "Proof") === !!e.proof)
   .refine((e) => (e.stage === "Brief") === !!e.brief)
   .refine((e) => (e.stage === "Page") === !!e.page)
   .refine((e) => (e.stage === "Answer") === !!e.answer)
@@ -318,6 +349,7 @@ export const entry = z
         "Registration",
         "Paper",
         "Offer",
+        "Proof",
         "Shared",
         "Brief",
         "Page",

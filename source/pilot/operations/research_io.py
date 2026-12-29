@@ -291,6 +291,20 @@ def run(data):
         for path in data.get("files", []):
             with open(path, "rb") as f:
                 files.append((os.path.basename(path), f.read()))
+        # Photos and proof are named here and numbered in the request.
+        for p in data.get("proofs", []):
+            about = {k: p[k] for k in ("line", "model", "ask") if k in p}
+            if "photo" in p:
+                about["photo"] = len(files)
+                stem = os.path.splitext(os.path.basename(p["photo"]))[0]
+                files.append((stem + ".jpg", clean_photo(p["photo"], 200000)))
+            if "unitPrice" in p:
+                about["proof"] = {"unitPrice": p["unitPrice"]}
+                if "proof" in p:
+                    about["proof"]["file"] = len(files)
+                    with open(p["proof"], "rb") as f:
+                        files.append((os.path.basename(p["proof"]), f.read()))
+            quote.setdefault("proofs", []).append({"said": p["said"], "about": about})
         # The same reply gets the same id, so running this again saves nothing.
         seed = json.dumps([quote, [hashlib.sha256(c).hexdigest() for _, c in files]], sort_keys=True)
         quote["id"] = str(uuid.uuid5(uuid.NAMESPACE_URL, seed))

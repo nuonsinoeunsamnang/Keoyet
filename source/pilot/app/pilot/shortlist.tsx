@@ -1,10 +1,16 @@
 "use client";
 import { useRef, useState } from "react";
 import { Paperclip } from "lucide-react";
-import { modelKey, type Entry, type Inquiry, type Update } from "@/lib/pilot";
-import type { StoredFile } from "@/lib/files";
+import {
+  modelKey,
+  supplierKey,
+  type Entry,
+  type Inquiry,
+  type Update,
+} from "@/lib/pilot";
+import { isPicture, mediaType, type StoredFile } from "@/lib/files";
 import type { Language } from "@/lib/outreach";
-import { buyerRecord } from "@/lib/followup";
+import { buyerRecord, followUpMessage, followUps } from "@/lib/followup";
 import {
   buyerDocument,
   buyerOptions,
@@ -13,6 +19,7 @@ import {
   readFacts,
   shortlist,
   target,
+  trail,
 } from "@/lib/shortlist";
 import { LanguageChoice, MessageDraft } from "./followup";
 
@@ -45,6 +52,76 @@ export function FileLinks({
   );
 }
 
+// A small picture that opens large in place.
+function Picture({ src, label }: { src: string; label: string }) {
+  const large = useRef<HTMLDialogElement>(null);
+  return (
+    <>
+      <button
+        type="button"
+        className="picture"
+        aria-label={"Enlarge: " + label}
+        onClick={() => large.current?.showModal()}
+      >
+        <img loading="lazy" src={src} alt={label} />
+      </button>
+      <dialog ref={large} onClick={() => large.current?.close()}>
+        <img loading="lazy" src={src} alt={label} />
+        <button type="button" className="channel">
+          Close
+        </button>
+      </dialog>
+    </>
+  );
+}
+
+// See it or hear it here. Anything else is a link to the file.
+function Media({ file, label }: { file: StoredFile; label: string }) {
+  if (!file.path || !mediaType(file.name)) return <FileLinks files={[file]} />;
+  return isPicture(file.name) ? (
+    <Picture src={file.path} label={label} />
+  ) : (
+    <audio controls preload="none" src={file.path} aria-label={label} />
+  );
+}
+
+// One message for everything this supplier has not told us yet.
+function Rest({
+  request: r,
+  history,
+  supplier,
+}: {
+  request: Inquiry;
+  history: Update[];
+  supplier: string;
+}) {
+  const [lang, choose] = useState<Language>("km");
+  const f = followUps(r, history).find(
+    (x) => supplierKey(x.supplier) === supplierKey(supplier),
+  );
+  const text = f ? followUpMessage(f, lang) : "";
+  return (
+    <>
+      <LanguageChoice lang={lang} choose={choose} />
+      <MessageDraft
+        key={text}
+        label={"Message to " + supplier}
+        text={text}
+        lang={lang}
+      />
+    </>
+  );
+}
+
+const when = (s: string) =>
+  new Date(s).toLocaleString("en-GB", {
+    timeZone: "Asia/Phnom_Penh",
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
 // Compare the prices, then send the buyer one document.
 export default function BuyerPanel({
   request: r,
@@ -62,6 +139,7 @@ export default function BuyerPanel({
   const [busy, lock] = useState(false);
   const [message, notify] = useState("");
   const [suggesting, suggest] = useState("");
+  const [asking, ask] = useState("");
   const frame = useRef<HTMLIFrameElement>(null);
   const lines = shortlist(r, history);
   if (!lines.length)
@@ -140,10 +218,10 @@ export default function BuyerPanel({
         <table>
           <thead>
             <tr>
-              <th>Supplier</th>
-              <th>Unit price</th>
-              <th>Delivery and payment</th>
-              <th>Differences and gaps</th>
+              <th>Photo</th>
+              <th>Supplier and type</th>
+              <th>Price and proof</th>
+              <th>Still open</th>
             </tr>
           </thead>
           {lines.map(({ item, rows, ready }, n) => {
@@ -157,133 +235,204 @@ export default function BuyerPanel({
               <tbody key={n}>
                 <tr>
                   <th colSpan={4} scope="rowgroup">
+                    {r.research?.photos
+                      ?.filter((p) => p.line === n + 1)
+                      .slice(0, 1)
+                      .map((p) => (
+                        <div key={p.label} className="wanted">
+                          <Picture src={p.data} label={p.label} />
+                          <small>What the buyer asked for</small>
+                        </div>
+                      ))}
                     {item.name} · {item.quantity ?? "?"} {item.unit}{" "}
                     <em data-ok={ready >= target}>
                       {ready} of {target} suppliers
                     </em>
                   </th>
                 </tr>
-                {rows.map(({ supplier, offer: o, gaps, share, files }) => (
-                  <tr key={supplier + modelKey(o)} data-out={o.out}>
-                    <td>
-                      <b>{supplier}</b>
-                      {o.model && <b className="model">{o.model}</b>}
-                      <small>
-                        {share
-                          ? "Buyer sees it as " +
-                            codes.get(supplier + modelKey(o))
-                          : o.out
-                            ? "You left this out"
-                            : "Hidden from the buyer"}
-                      </small>
-                      <FileLinks files={files} />
-                    </td>
-                    <td>
-                      <b>{money(o.unitPrice, o.currency)}</b>{" "}
-                      {rows.length > 1 &&
-                        !o.out &&
-                        o.currency === "USD" &&
-                        o.unitPrice === lowest[n] && (
-                          <em data-ok="true">Lowest</em>
+                {rows.map((x) => {
+                  const { supplier, offer: o, gaps, share } = x;
+                  const id = supplier + modelKey(o);
+                  return (
+                    <tr key={id} data-out={o.out}>
+                      <td>
+                        {x.photo ? (
+                          <Media file={x.photo} label={o.model ?? o.item} />
+                        ) : (
+                          <small className="blank">No photo yet</small>
                         )}
-                      <small>
-                        {o.quantity} {o.unit} ·{" "}
-                        {money(o.unitPrice * o.quantity, o.currency)}
-                      </small>
-                    </td>
-                    <td>
-                      {[o.delivery, o.payment].filter(Boolean).join(" · ") ||
-                        "–"}
-                    </td>
-                    <td>
-                      {readFacts(o.facts).map((f) => (
-                        <small key={f.name}>
-                          {f.name}: {f.value}
+                      </td>
+                      <td>
+                        <b>{supplier}</b>
+                        {o.model && <b className="model">{o.model}</b>}
+                        {readFacts(o.facts).map((f) => (
+                          <small key={f.name}>
+                            {f.name}: {f.value}
+                          </small>
+                        ))}
+                        {o.differs && <p>{o.differs}</p>}
+                        {o.pick && <small>We suggest this: {o.pick}</small>}
+                        <small>
+                          {share
+                            ? "Buyer sees it as " + codes.get(id)
+                            : o.out
+                              ? "You left this out"
+                              : "Hidden from the buyer"}
                         </small>
-                      ))}
-                      {o.differs && <b>{o.differs}</b>}
-                      {o.pick && <small>We suggest this: {o.pick}</small>}
-                      <small>
-                        {gaps.map((g) => g.en).join(" · ") || "Nothing missing"}
-                      </small>
-                      <div className="line">
-                        {o.unchecked && !o.out && (
-                          <button
-                            className="channel"
-                            disabled={busy}
-                            onClick={() =>
-                              change(
-                                supplier,
-                                { ...o, unchecked: undefined },
-                                "checked against the original",
-                              )
-                            }
-                          >
-                            Price is right
-                          </button>
-                        )}
-                        {rows.length > 1 && !o.out && !o.pick && (
-                          <button
-                            className="channel"
-                            disabled={busy}
-                            onClick={() =>
-                              suggest(
-                                suggesting === supplier + modelKey(o)
-                                  ? ""
-                                  : supplier + modelKey(o),
-                              )
-                            }
-                          >
-                            Suggest this one
-                          </button>
-                        )}
-                        {(rows.length > 1 || o.out) && (
-                          <button
-                            className="channel"
-                            disabled={busy}
-                            onClick={() =>
-                              change(
-                                supplier,
-                                { ...o, out: o.out ? undefined : true },
-                                o.out ? "put back" : "left out",
-                              )
-                            }
-                          >
-                            {o.out ? "Put back" : "Leave out"}
-                          </button>
-                        )}
-                      </div>
-                      {suggesting === supplier + modelKey(o) && (
-                        <form
-                          className="line"
-                          onSubmit={(e) => {
-                            e.preventDefault();
-                            const why = String(
-                              new FormData(e.currentTarget).get("why"),
-                            ).trim();
-                            if (why)
-                              change(
-                                supplier,
-                                { ...o, pick: why },
-                                "suggested",
-                              );
-                          }}
-                        >
-                          <input
-                            name="why"
-                            required
-                            maxLength={160}
-                            aria-label="Why you suggest it"
-                            placeholder="Why, in a few words. The buyer sees this."
+                      </td>
+                      <td>
+                        <b>{money(o.unitPrice, o.currency)}</b>{" "}
+                        {rows.length > 1 &&
+                          !o.out &&
+                          o.currency === "USD" &&
+                          o.unitPrice === lowest[n] && (
+                            <em data-ok="true">Lowest</em>
+                          )}
+                        <small>
+                          {o.quantity} {o.unit} ·{" "}
+                          {money(o.unitPrice * o.quantity, o.currency)}
+                        </small>
+                        <small>
+                          {[o.delivery, o.payment].filter(Boolean).join(" · ")}
+                        </small>
+                        <div className="proof">
+                          {x.proof ? (
+                            <>
+                              <small>
+                                {x.proof.said}
+                                {!x.proof.file &&
+                                  " No recording or screenshot saved."}
+                              </small>
+                              {x.proof.file && (
+                                <Media
+                                  file={x.proof.file}
+                                  label={"Proof of " + (o.model ?? o.item)}
+                                />
+                              )}
+                            </>
+                          ) : (
+                            <small>
+                              {x.files.length
+                                ? "What they last sent:"
+                                : "No recording or screenshot saved"}
+                            </small>
+                          )}
+                          {!x.proof &&
+                            x.files.map((f, i) => (
+                              <Media key={i} file={f} label={f.name} />
+                            ))}
+                        </div>
+                        <details>
+                          <summary>How we got this price</summary>
+                          <ol>
+                            {trail(r, history, x).map((t, i) => (
+                              <li key={i}>
+                                <small>{when(t.on)}</small>
+                                {t.text}
+                                {t.files.map((f, j) => (
+                                  <Media key={j} file={f} label={f.name} />
+                                ))}
+                              </li>
+                            ))}
+                          </ol>
+                        </details>
+                      </td>
+                      <td>
+                        <small>
+                          {gaps.map((g) => g.en).join(" · ") ||
+                            "Nothing missing"}
+                        </small>
+                        <div className="line">
+                          {o.unchecked && !o.out && (
+                            <button
+                              className="channel"
+                              disabled={busy}
+                              onClick={() =>
+                                change(
+                                  supplier,
+                                  { ...o, unchecked: undefined },
+                                  "checked against the original",
+                                )
+                              }
+                            >
+                              Price is right
+                            </button>
+                          )}
+                          {!o.out && (!x.photo || gaps.some((g) => g.ask)) && (
+                            <button
+                              className="channel"
+                              aria-expanded={asking === id}
+                              onClick={() => ask(asking === id ? "" : id)}
+                            >
+                              Ask for the rest
+                            </button>
+                          )}
+                          {rows.length > 1 && !o.out && !o.pick && (
+                            <button
+                              className="channel"
+                              disabled={busy}
+                              onClick={() =>
+                                suggest(suggesting === id ? "" : id)
+                              }
+                            >
+                              Suggest this one
+                            </button>
+                          )}
+                          {(rows.length > 1 || o.out) && (
+                            <button
+                              className="channel"
+                              disabled={busy}
+                              onClick={() =>
+                                change(
+                                  supplier,
+                                  { ...o, out: o.out ? undefined : true },
+                                  o.out ? "put back" : "left out",
+                                )
+                              }
+                            >
+                              {o.out ? "Put back" : "Leave out"}
+                            </button>
+                          )}
+                        </div>
+                        {asking === id && (
+                          <Rest
+                            request={r}
+                            history={history}
+                            supplier={supplier}
                           />
-                          <button className="channel" disabled={busy}>
-                            Save
-                          </button>
-                        </form>
-                      )}
-                    </td>
-                  </tr>
-                ))}
+                        )}
+                        {suggesting === id && (
+                          <form
+                            className="line"
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              const why = String(
+                                new FormData(e.currentTarget).get("why"),
+                              ).trim();
+                              if (why)
+                                change(
+                                  supplier,
+                                  { ...o, pick: why },
+                                  "suggested",
+                                );
+                            }}
+                          >
+                            <input
+                              name="why"
+                              required
+                              maxLength={160}
+                              aria-label="Why you suggest it"
+                              placeholder="Why, in a few words. The buyer sees this."
+                            />
+                            <button className="channel" disabled={busy}>
+                              Save
+                            </button>
+                          </form>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
                 {!rows.length && (
                   <tr>
                     <td colSpan={4}>No price yet</td>

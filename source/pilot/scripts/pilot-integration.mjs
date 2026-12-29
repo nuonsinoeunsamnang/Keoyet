@@ -922,6 +922,62 @@ try {
     assert.equal(price.offer.item, after.inbox[0].research.items[0].name);
     await check(origin + reply.files[0].path, { headers }, 200);
     await check(origin + reply.files[0].path, {}, 404);
+    // Photo, proof and questions are added later without touching the price.
+    const late = async (status, about, over = {}) => {
+      const form = new FormData();
+      const { offers, reply, ...rest } = quote;
+      form.set(
+        "quote",
+        JSON.stringify({
+          ...rest,
+          id: crypto.randomUUID(),
+          proofs: [{ said: "Voice note, 1 Jan", about }],
+          ...over,
+        }),
+      );
+      form.append("file", new Blob(["picture"]), "goods.jpg");
+      form.append("file", new Blob(["0123456789"]), "voice.m4a");
+      form.append("file", new Blob(["<script>"]), "page.html");
+      const encoded = new Response(form);
+      await check(
+        origin + "/api/quotes",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": encoded.headers.get("content-type"),
+            authorization: "Bearer " + researchToken,
+          },
+          body: await encoded.arrayBuffer(),
+        },
+        status,
+      );
+    };
+    const about = { line: 1, photo: 0, proof: { file: 1, unitPrice: 4.25 } };
+    for (const wrong of [
+      { line: 1 },
+      { ...about, line: 99 },
+      { ...about, photo: 1 },
+      { ...about, photo: 9 },
+      { ...about, proof: { file: 2, unitPrice: 4.25 } },
+      { ...about, proof: { file: 1 } },
+    ])
+      await late(422, wrong);
+    await late(422, about, { proofs: [] });
+    await late(422, about, { declined: true });
+    await late(201, about);
+    const { history } = await fetchData();
+    assert.equal(history.length, after.history.length + 1);
+    const { files } = history.find((u) => u.entry.proof).entry;
+    const part = await mf.dispatchFetch(origin + files[1].path, {
+      headers: { ...headers, range: "bytes=2-4" },
+    });
+    assert.equal(part.status, 206);
+    assert.equal(part.headers.get("content-type"), "audio/mp4");
+    assert.equal(part.headers.get("content-range"), "bytes 2-4/10");
+    assert.equal(await part.text(), "234");
+    const page = await mf.dispatchFetch(origin + files[2].path, { headers });
+    assert.equal(page.headers.get("content-type"), "application/octet-stream");
+    await check(origin + files[1].path, { headers: { range: "bytes=0-" } }, 404);
     // The token adds replies here and opens nothing else.
     await check(
       url,

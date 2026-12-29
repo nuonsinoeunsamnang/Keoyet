@@ -229,9 +229,26 @@ try {
           pick,
         })),
       ],
+      proofs: [
+        {
+          said: "Voice note, 3 January, 9:41 AM: “four dollars twenty-five”",
+          about: {
+            line: 3,
+            model: "Small",
+            photo: 1,
+            proof: { file: 2, unitPrice: 4.25 },
+            ask: [{ en: "Is the pouch included?", km: "មានថង់ទេ?" }],
+          },
+        },
+      ],
     }),
   );
   quote.append("file", new Blob(["%PDF-1.5 practice"]), "quotation.pdf");
+  const picture = await site.screenshot({
+    clip: { x: 0, y: 0, width: 600, height: 450 },
+  });
+  quote.append("file", new Blob([picture]), "poncho.png");
+  quote.append("file", new Blob(["practice sound"]), "price.m4a");
   const saved = await fetch(origin + "/api/quotes", {
     method: "POST",
     headers: claude,
@@ -248,6 +265,26 @@ try {
   await desk.getByText("3 of 3 items have a price").waitFor();
   await desk.getByText("4 prices need your check.").waitFor();
   await desk.getByText("quotation.pdf").first().waitFor();
+  // The photo, the proof and the trail are all here, with nothing to download.
+  const small = desk.locator(".shortlist tr", { hasText: "Smallest" });
+  await small.locator("audio").first().waitFor();
+  await small.getByText("four dollars twenty-five").waitFor();
+  const enlarge = small.getByRole("button", { name: "Enlarge: Small" });
+  await enlarge.scrollIntoViewIfNeeded();
+  await desk.waitForFunction(
+    (img) => img.complete && img.naturalWidth > 0,
+    await enlarge.locator("img").elementHandle(),
+  );
+  await enlarge.click();
+  await small.getByRole("button", { name: "Close" }).click();
+  await small.getByText("How we got this price").click();
+  await small.getByText("Practice quotation no. 1, valid 7 days.").waitFor();
+  await small.getByRole("button", { name: "Ask for the rest" }).click();
+  const rest = await small.getByLabel("Message to Supplier G").inputValue();
+  assert.match(rest, /មានថង់ទេ/);
+  assert.doesNotMatch(rest, /QR/, "Papers wait until the goods are clear");
+  await shot(desk, "3-photo-and-proof");
+  await small.getByRole("button", { name: "Ask for the rest" }).click();
   await fits(desk, "prices");
   await desk.locator(".shortlist").scrollIntoViewIfNeeded();
   await shot(desk, "3-buyer");

@@ -35,7 +35,7 @@ export async function readReply(req: Request, field: string) {
 }
 
 // One statement, so a reply is never half saved. Files belong to the first
-// entry, which holds the reply, and to each certificate in it.
+// entry, which holds the reply, and to each certificate and proof in it.
 export async function saveReply(
   reference: string,
   all: { id: string; entry: Entry }[],
@@ -53,7 +53,7 @@ export async function saveReply(
           reference,
           id: u.id,
           entry:
-            stored && (u === main || u.entry.paper)
+            stored && (u === main || u.entry.paper || u.entry.proof)
               ? { ...u.entry, files: stored }
               : u.entry,
         })),

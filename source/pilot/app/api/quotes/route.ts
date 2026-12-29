@@ -3,11 +3,13 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { researchJobs as jobs, updates } from "@/db/schema";
+import { isPicture, mediaType } from "@/lib/files";
 import { hasToken } from "@/lib/operator";
 import {
   isBuyerEntry,
   modelKey,
   offer,
+  proof,
   supplierKey,
   type Entry,
 } from "@/lib/pilot";
@@ -21,14 +23,28 @@ const input = z
     // The same reply always has the same id, so it is never saved twice.
     id: z.string().uuid(),
     supplier: z.string().trim().min(1).max(120),
-    reply: z.string().trim().min(1).max(3000),
+    // Left out when only photos, proof or questions are added.
+    reply: z.string().trim().min(1).max(3000).optional(),
     declined: z.boolean().default(false),
     offers: z
       .array(offer.omit({ item: true, unit: true, unchecked: true, out: true }))
       .max(20)
       .default([]),
+    proofs: z
+      .array(
+        z.object({
+          // Where it comes from: how, when, and what they said.
+          said: z.string().trim().min(1).max(500),
+          about: proof,
+        }),
+      )
+      .max(20)
+      .default([]),
   })
   .strict()
+  .refine(
+    (b) => b.reply || (b.proofs.length && !b.offers.length && !b.declined),
+  )
   .refine((b) => !b.declined || !b.offers.length)
   .refine((b) => new Set(b.offers.map(modelKey)).size === b.offers.length)
   // Two prices for one item need a name each, to tell them apart.
@@ -48,7 +64,8 @@ export async function POST(req: Request) {
   const received = await readReply(req, "quote");
   const body = input.safeParse(received?.payload);
   if (!received || !body.success) return response(422);
-  const { reference, completed, id, reply, declined, offers } = body.data;
+  const { reference, completed, id, reply, declined, offers, proofs } =
+    body.data;
   const db = getDb();
   const [[job], history] = await db.batch([
     db.select().from(jobs).where(eq(jobs.reference, reference)),
@@ -65,10 +82,31 @@ export async function POST(req: Request) {
       .map((u) => u.entry.supplier),
   ].find((name) => supplierKey(name) === key);
   const { items } = job.report;
-  if (!supplier || offers.some((o) => !items[o.line - 1])) return response(422);
+  const names = received.files.map((f) => f.name);
+  if (
+    !supplier ||
+    offers.some((o) => !items[o.line - 1]) ||
+    proofs.some(
+      ({ about: p }) =>
+        !items[p.line - 1] ||
+        (p.photo !== undefined && !isPicture(names[p.photo] ?? "")) ||
+        (p.proof?.file !== undefined && !mediaType(names[p.proof.file] ?? "")),
+    )
+  )
+    return response(422);
   const blank = { supplier, total: "", verified: false, next: "" };
   const entries: Entry[] = [
-    { ...blank, stage: declined ? "Declined" : "Needs details", note: reply },
+    ...(reply
+      ? [
+          {
+            ...blank,
+            stage: declined
+              ? ("Declined" as const)
+              : ("Needs details" as const),
+            note: reply,
+          },
+        ]
+      : []),
     ...offers.map((o): Entry => {
       const { name: item, unit } = items[o.line - 1];
       return {
@@ -78,6 +116,12 @@ export async function POST(req: Request) {
         offer: { ...o, item, unit, unchecked: true },
       };
     }),
+    ...proofs.map(({ said, about }): Entry => ({
+      ...blank,
+      stage: "Proof",
+      note: said,
+      proof: about,
+    })),
   ];
   const { status } = await saveReply(
     reference,

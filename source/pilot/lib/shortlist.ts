@@ -4,12 +4,14 @@ import {
   misfit,
   modelKey,
   current,
+  stages,
   paperKinds,
   supplierKey,
   type Entry,
   type Inquiry,
   type Update,
 } from "./pilot.ts";
+import type { StoredFile } from "./files.ts";
 import { plainUnit, soldInPairs, type Research } from "./research.ts";
 
 export type Kind = (typeof paperKinds)[number];
@@ -19,7 +21,13 @@ export type Text = { en: string; km: string };
 // supplier already said they do not have the paper.
 // "open" marks a tax paper nobody has seen from a supplier on the register. It
 // is shown, but we never ask for it, so it cannot hold the supplier back.
-export type Gap = Text & { ask?: Text; paper?: true; open?: true };
+// "goods" marks what decides whether the goods fit, so it is asked first.
+export type Gap = Text & {
+  ask?: Text;
+  paper?: true;
+  open?: true;
+  goods?: true;
+};
 export const target = 3;
 
 export const newest = (updates: Update[]) =>
@@ -339,6 +347,23 @@ export function shortlist(r: Inquiry, updates: Update[], now = Date.now()) {
           km: "តើតម្លៃនៅមានសុពលភាពទេ និងរហូតដល់ថ្ងៃណា?",
         },
       );
+      const behind = mine.filter(
+        ({ created, entry: { supplier, proof: p } }) =>
+          p &&
+          supplierKey(supplier) === key &&
+          modelKey(p) === modelKey(o) &&
+          !(
+            item.correctedAt &&
+            Date.parse(created) < Date.parse(item.correctedAt)
+          ),
+      );
+      const pictured = behind.find((x) => x.entry.proof!.photo !== undefined);
+      const proven = behind.find(
+        (x) => x.entry.proof!.proof?.unitPrice === o.unitPrice,
+      );
+      for (const ask of behind.find((x) => x.entry.proof!.ask)?.entry.proof!
+        .ask ?? [])
+        gaps.push({ ...ask, ask, goods: true });
       if (o.unchecked)
         gaps.push({
           en: "Not checked against the original",
@@ -372,13 +397,21 @@ export function shortlist(r: Inquiry, updates: Update[], now = Date.now()) {
           on: today(Date.parse(u.created)),
           // What the supplier last sent, to check the price against.
           files:
-            mine.find(
-              (x) =>
-                x.entry.files?.length &&
-                !x.entry.paper &&
-                x.created <= u.created &&
-                supplierKey(x.entry.supplier) === key,
-            )?.entry.files ?? [],
+            mine
+              .find(
+                (x) =>
+                  x.entry.files?.length &&
+                  !x.entry.paper &&
+                  !x.entry.proof &&
+                  x.created <= u.created &&
+                  supplierKey(x.entry.supplier) === key,
+              )
+              ?.entry.files?.filter((f) => !isPhoto(behind, f)) ?? [],
+          photo: pictured?.entry.files?.[pictured.entry.proof!.photo!],
+          proof: proven && {
+            said: proven.entry.note,
+            file: proven.entry.files?.[proven.entry.proof!.proof!.file ?? -1],
+          },
           papers: held,
           gaps,
           ready: gaps.every((g) => g === unconfirmed || g.open),
@@ -406,7 +439,39 @@ export function shortlist(r: Inquiry, updates: Update[], now = Date.now()) {
     };
   });
 }
+// A photo of the goods says nothing about the price.
+const isPhoto = (updates: Update[], f: StoredFile) =>
+  updates.some(
+    ({ entry: { proof: p, files } }) =>
+      p?.photo !== undefined && files?.[p.photo]?.path === f.path,
+  );
 type Row = ReturnType<typeof shortlist>[number]["rows"][number];
+
+// Everything between us and one supplier that led to a price, newest first, in
+// the words saved at the time. Nothing here is ever rewritten.
+export function trail(r: Inquiry, updates: Update[], x: Row) {
+  const key = supplierKey(x.supplier);
+  return newest(updates).flatMap(({ reference, created, entry: e }) => {
+    if (reference !== r.reference || supplierKey(e.supplier) !== key) return [];
+    const said = {
+      on: created,
+      text: e.note,
+      files: (e.files ?? []).filter((f) => !isPhoto(updates, f)),
+    };
+    if (e.offer)
+      return modelKey(e.offer) !== modelKey(x.offer)
+        ? []
+        : [
+            {
+              ...said,
+              text: money(e.offer.unitPrice, e.offer.currency) + " · " + e.note,
+            },
+          ];
+    if (e.sent)
+      return [{ ...said, text: "We wrote: " + e.sent.channel, files: [] }];
+    return (stages as readonly string[]).includes(e.stage) ? [said] : [];
+  });
+}
 // Three models from one shop are still one supplier.
 export const supplierCount = (rows: { supplier: string }[]) =>
   new Set(rows.map((x) => supplierKey(x.supplier))).size;
@@ -491,7 +556,7 @@ const across = 5;
 
 // A script-free page the operator previews and prints. Every item has the same
 // table: one column for each option, and one row for each fact. It carries only fields
-// meant for the buyer, never notes, source links or file paths.
+// meant for the buyer, never notes, proof or source links.
 export function buyerDocument(
   r: Inquiry,
   updates: Update[],
@@ -507,6 +572,7 @@ export function buyerDocument(
   };
   const sections = shortlist(r, updates, now).map(({ item, rows }, n) => {
     const options = buyerOptions(rows, n);
+    const wanted = r.research?.photos?.find((p) => p.line === n + 1);
     const km = lang === "km" ? item.khmer : undefined;
     const [lowest] = priceSummary([{ item, rows: options, ready: 0 }]).lowest;
     // The first spelling of each name is the one shown.
@@ -515,6 +581,17 @@ export function buyerDocument(
       if (!names.has(supplierKey(name))) names.set(supplierKey(name), name);
     type Option = (typeof options)[number];
     const facts: [string, (x: Option) => string][] = [
+      ...(options.some((x) => x.photo)
+        ? [
+            [
+              t("Photo", "រូបភាព"),
+              (x) =>
+                x.photo
+                  ? '<img alt="" src="' + escape(x.photo.path) + '">'
+                  : t("No photo yet", "មិនទាន់មានរូបភាព"),
+            ] as [string, (x: Option) => string],
+          ]
+        : []),
       [
         t("Price each", "តម្លៃក្នុងមួយឯកតា"),
         ({ offer: o }) =>
@@ -636,6 +713,13 @@ export function buyerDocument(
             : ""),
       ) +
       "</p>" +
+      (options.length && wanted
+        ? '<p><img alt="" src="' +
+          escape(wanted.data) +
+          '"><br><small>' +
+          t("Your photo", "រូបភាពរបស់អ្នក") +
+          "</small></p>"
+        : "") +
       body +
       (found < target
         ? "<p class=short>" +
@@ -670,7 +754,7 @@ export function buyerDocument(
     "table{width:100%;border-collapse:collapse;table-layout:fixed}" +
     "th,td{border:1px solid #c9d3e2;padding:7px 9px;text-align:left;vertical-align:top;overflow-wrap:anywhere}" +
     "table+table{margin-top:8px}.fact{width:15%}.pick{margin:4px 0 0;color:#1746a2}small{font-weight:400}" +
-    "th{background:#edf4ff}tr{break-inside:avoid}h2,h2+p{break-after:avoid}.short{font-weight:600}" +
+    "th{background:#edf4ff}tr{break-inside:avoid}h2,h2+p{break-after:avoid}.short{font-weight:600}img{max-width:100%;height:110px;object-fit:contain}" +
     "footer{margin-top:22px;color:#4c5a70}@media print{body{margin:0}}</style></head><body>" +
     (r.reference === "EXAMPLE"
       ? "<p><b>SAMPLE ONLY · Fictional suppliers</b></p>"

@@ -281,7 +281,7 @@ test("follow-up shows whose turn it is until the quote is complete", () => {
   assert.equal(partial.state, "Your turn");
   assert.deepEqual(
     partial.missing.map((g) => g.en),
-    ["Price not in writing", "Payment terms unknown"],
+    ["Price not in writing", "Payment terms unknown", "Photo"],
   );
   assert.match(followUpMessage(partial, "en"), /Your payment terms/);
   // The price is in, so one message asks for everything still missing.
@@ -297,10 +297,10 @@ test("follow-up shows whose turn it is until the quote is complete", () => {
   const rest = followUpMessage(priced, "en");
   assert.match(
     rest,
-    /1\. Whether the price includes VAT, and if you can give a VAT invoice\n2\. Delivery cost.*to: Phnom Penh\n3\. Your payment.*\n4\. Certificate photos: business registration.*patent tax, VAT/,
+    /1\. Whether the price includes VAT, and if you can give a VAT invoice\n2\. Delivery cost.*to: Phnom Penh\n3\. Your payment.*\n4\. A photo.*\n5\. Certificate photos: business registration.*patent tax, VAT/,
   );
   assert.match(rest, /Needed by: 10 February/);
-  assert.doesNotMatch(rest, /5\.|Secret NGO|Dara/);
+  assert.doesNotMatch(rest, /6\.|Secret NGO|Dara/);
   assert.match(
     confirmation(partial, "en"),
     /100 pcs × USD 5\.00 = USD 500\.00/,
