@@ -22,3 +22,4 @@ Use this when a supplier has answered: a quotation file, a chat, a screenshot or
    - They do not sell it: `"declined":true` and no offers.
 4. HTTP 201 means saved. 409 means this reply is already there, or the item list changed: run "jobs" again and look. 422 means a wrong field or an unknown supplier.
 5. Tell Samnang what was saved, what differs, and what is still missing. The buyer sees nothing until Samnang presses "Price is right".
+6. Did they ask something instead of, or beside, giving a price? Answer in the same turn with one short reply in their language, from the request's "specs" and "questions", and say when the answer is our guess. If neither covers it, give Samnang a recommended answer, and add the question to supplier-questions.md in general words so the next request settles it first.
