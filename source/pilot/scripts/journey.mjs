@@ -334,6 +334,23 @@ try {
   await desk.getByText("Another type: Table top").waitFor();
   await desk.getByText("Within 30 days (our guess, not confirmed)").waitFor();
   await shot(desk, "8-buyer-answered");
+
+  // A buyer who also buys from family businesses sees prices that were hidden.
+  const hidden = desk.getByText("Hidden from the buyer");
+  const before = await hidden.count();
+  assert.ok(before > 0);
+  await step("1. Request");
+  await desk.getByRole("button", { name: "Update answers" }).click();
+  await desk.getByLabel("Supplier registration").selectOption("yes");
+  await fits(desk, "registration");
+  await shot(desk, "10-registration");
+  await desk.getByRole("button", { name: "Save answers" }).click();
+  await desk.getByText("Saved.").waitFor();
+  await step("3. Buyer");
+  await desk.getByText("Not confirmed as registered").first().waitFor();
+  assert.ok((await hidden.count()) < before);
+  await desk.locator(".shortlist").scrollIntoViewIfNeeded();
+  await shot(desk, "10-shown");
   await desk.getByRole("button", { name: "Switch off" }).click();
   await desk.getByText("Switched off.").waitFor();
   assert.deepEqual(problems, []);

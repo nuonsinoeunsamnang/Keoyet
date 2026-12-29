@@ -201,6 +201,12 @@ export function vatOutlook(
     : "Ask about VAT";
 }
 
+const unconfirmed: Gap = {
+  en: "Not confirmed as registered",
+  km: "មិនទាន់បញ្ជាក់ថាបានចុះបញ្ជី",
+  paper: true,
+};
+
 // A supplier already on the register is not asked for certificates. What is
 // not known about its tax papers still shows as a gap.
 export function paperGaps(
@@ -208,6 +214,7 @@ export function paperGaps(
   supplier: string,
   day: string,
   registered = false,
+  anyShop = false,
 ) {
   return papers(held, supplier)
     .filter(
@@ -216,6 +223,10 @@ export function paperGaps(
         !(registered && p.kind === "Registration" && !p.paper),
     )
     .flatMap((p): Gap[] => {
+      // When the buyer accepts any shop, no paper is asked for. The buyer
+      // still sees that registration is not confirmed.
+      if (anyShop && !p.paper)
+        return p.kind === "Registration" ? [unconfirmed] : [];
       const state = paperStatus(p.kind, p.paper, day);
       if (state.ok) return [];
       return [
@@ -237,6 +248,7 @@ export function shortlist(r: Inquiry, updates: Update[], now = Date.now()) {
   const items = r.research?.items ?? [];
   const replies = current(mine);
   const brief = mine.find((u) => u.entry.brief)?.entry.brief;
+  const anyShop = !!brief?.anyShop;
   return items.map((item, index) => {
     // The newest price of each model counts. A price without a model stands for
     // all this supplier has, so it and newer prices replace what came before.
@@ -276,7 +288,13 @@ export function shortlist(r: Inquiry, updates: Update[], now = Date.now()) {
           ? { ok: true, label: registerLabel(register.number) }
           : paperStatus(p.kind, p.paper, day)),
       }));
-      const gaps = paperGaps(source, u.entry.supplier, day, !!register);
+      const gaps = paperGaps(
+        source,
+        u.entry.supplier,
+        day,
+        !!register,
+        anyShop,
+      );
       const gap = (missing: boolean, en: string, km: string, ask: Text) =>
         missing && gaps.push({ en, km, ask });
       gap(!o.written, "Price not in writing", "តម្លៃមិនទាន់មានជាលាយលក្ខណ៍អក្សរ", {
@@ -328,6 +346,21 @@ export function shortlist(r: Inquiry, updates: Update[], now = Date.now()) {
           en: "Price includes a logo the buyer did not ask for",
           km: "តម្លៃរួមបញ្ចូលឡូហ្គោ ដែលអ្នកទិញមិនបានស្នើ",
         });
+      // The buyer sees written offers only, and only from registered suppliers
+      // unless the buyer accepts any shop. A registration with a problem stays
+      // hidden either way. For a supplier on the register, an unseen patent is
+      // an open point, not a stop.
+      const share =
+        o.written &&
+        !o.unchecked &&
+        !o.out &&
+        held.every(
+          (p) =>
+            p.ok ||
+            (p.kind !== "Registration" && p.kind !== "Patent tax") ||
+            (!!register && p.kind === "Patent tax" && !p.paper) ||
+            (anyShop && p.paper?.status !== "Problem"),
+        );
       return [
         {
           supplier: u.entry.supplier,
@@ -345,19 +378,8 @@ export function shortlist(r: Inquiry, updates: Update[], now = Date.now()) {
             )?.entry.files ?? [],
           papers: held,
           gaps,
-          ready: !gaps.length,
-          // The buyer sees written offers from registered suppliers only. For
-          // one on the register, an unseen patent is an open point, not a stop.
-          share:
-            o.written &&
-            !o.unchecked &&
-            !o.out &&
-            held.every(
-              (p) =>
-                p.ok ||
-                (p.kind !== "Registration" && p.kind !== "Patent tax") ||
-                (!!register && p.kind === "Patent tax" && !p.paper),
-            ),
+          ready: gaps.every((g) => g === unconfirmed),
+          share,
         },
       ];
     });
@@ -587,6 +609,9 @@ export function buyerDocument(
       )
       .join("");
     const found = supplierCount(options);
+    const anyShop = !!newest(updates).find(
+      (u) => u.reference === r.reference && u.entry.brief,
+    )?.entry.brief?.anyShop;
     return (
       "<section><h2>" +
       (n + 1) +
@@ -612,8 +637,17 @@ export function buyerDocument(
       (found < target
         ? "<p class=short>" +
           t(
-            found + " of " + target + " registered suppliers found so far.",
-            "រកបានអ្នកផ្គត់ផ្គង់ដែលបានចុះបញ្ជី " + found + " ក្នុង " + target + "។",
+            found +
+              " of " +
+              target +
+              (anyShop ? "" : " registered") +
+              " suppliers found so far.",
+            "រកបានអ្នកផ្គត់ផ្គង់" +
+              (anyShop ? " " : "ដែលបានចុះបញ្ជី ") +
+              found +
+              " ក្នុង " +
+              target +
+              "។",
           ) +
           "</p>"
         : "") +

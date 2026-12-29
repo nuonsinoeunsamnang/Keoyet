@@ -61,6 +61,7 @@ export function readiness(r: Inquiry, updates: Update[]) {
     payment: old?.payment ?? "",
     invoice: old?.invoice ?? "",
     clarified: !!old?.clarified && fresh,
+    ...(old?.anyShop && { anyShop: true }),
     items: items.map((item, n) => ({
       item: item.name,
       picture:
@@ -524,6 +525,7 @@ export function followUps(
               supplier,
               today(now),
               !!onRegister(r, updates, supplier),
+              brief.anyShop,
             ),
           ];
       const missing = [...new Map(all.map((g) => [g.en, g])).values()];
@@ -804,8 +806,8 @@ export function confirmation(f: FollowUp, lang: Language) {
   ].join("\n\n");
 }
 
-// The buyer's email record. Same rule as the buyer document: written offers
-// from registered suppliers only, and never private notes.
+// The buyer's email record. Same rule as the buyer document, and never private
+// notes.
 export function buyerRecord(
   r: Inquiry,
   updates: Update[],

@@ -92,6 +92,9 @@ const brief = z
     invoice: z.string().trim().max(240),
     // The buyer answered the open questions from research.
     clarified: z.boolean(),
+    // The buyer accepts shops that are not confirmed as registered. Left out,
+    // registration is required.
+    anyShop: z.literal(true).optional(),
     items: z
       .array(
         z

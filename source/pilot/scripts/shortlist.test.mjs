@@ -484,3 +484,46 @@ test("file uploads need the owner and the same origin", () => {
   );
   assert.equal(upload(url, "text/plain"), 403);
 });
+
+test("a buyer who accepts any shop sees unregistered ones, labelled", () => {
+  const rule = (extra) =>
+    log("Buyer", {
+      stage: "Brief",
+      brief: {
+        delivery: "",
+        neededBy: "",
+        payment: "",
+        invoice: "",
+        clarified: false,
+        items: [],
+        ...extra,
+      },
+    });
+  const row = (updates) => shortlist(request, updates, now)[0].rows[0];
+  const family = offer("Family shop");
+  // Required is the default, before and after the answers are saved.
+  assert.equal(row([family]).share, false);
+  assert.equal(row([family, rule()]).share, false);
+
+  const open = [family, rule({ anyShop: true })];
+  assert.equal(row(open).share, true);
+  assert.deepEqual(
+    row(open).gaps.map((g) => [g.en, g.ask]),
+    [["Not confirmed as registered", undefined]],
+  );
+  assert.equal(shortlist(request, open, now)[0].ready, 1);
+  const page = buyerDocument(request, open, "en", now);
+  assert.match(page, /Not confirmed as registered/);
+  assert.match(page, /1 of 3 suppliers found so far/);
+  // Going back to required hides it again.
+  assert.equal(row([...open, rule()]).share, false);
+
+  // Papers a shop did send still count, and a bad one still hides the price.
+  const good = [...complete("Family shop"), rule({ anyShop: true })];
+  assert.deepEqual(row(good).gaps, []);
+  const bad = paper("Family shop", "Registration", { status: "Problem" });
+  assert.equal(row([...open, bad]).share, false);
+  // A spoken price stays hidden under either rule.
+  const spoken = offer("Family shop", { written: false });
+  assert.equal(row([spoken, rule({ anyShop: true })]).share, false);
+});

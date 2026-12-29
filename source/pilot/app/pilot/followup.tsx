@@ -112,6 +112,7 @@ export function QuoteReady({
         payment: text("payment"),
         invoice: text("invoice"),
         clarified: fields.has("clarified"),
+        ...(fields.get("anyShop") && { anyShop: true }),
         items: brief.items.map(({ item }, n) => ({
           item,
           picture: text("picture" + n) as (typeof pictureAnswers)[number],
@@ -171,6 +172,13 @@ export function QuoteReady({
             )}
             {input("invoice", "Invoice to", "The buyer directly", 240)}
           </div>
+          <label>
+            Supplier registration
+            <select name="anyShop" defaultValue={brief.anyShop ? "yes" : ""}>
+              <option value="">Required: hide shops without proof</option>
+              <option value="yes">Not required: show them with a label</option>
+            </select>
+          </label>
           {brief.items.map((item, n) => (
             <fieldset key={item.item + n}>
               <legend>{item.item}</legend>
