@@ -228,6 +228,9 @@ def run(data):
     if action == "register":
         print(json.dumps(registry.register(client, data), ensure_ascii=False))
         return
+    if action == "makers":
+        print(json.dumps(registry.makers(client, data), ensure_ascii=False))
+        return
     if action == "search":
         found = find(client, data)
         if data["kind"] in ("pictures", "similar"):

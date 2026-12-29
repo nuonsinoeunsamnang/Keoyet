@@ -68,6 +68,9 @@ class Match(unittest.TestCase):
         r = self.match("Rivertown", phones=["+855 12 345 678"])
         self.assertEqual((r["status"], r["same"]), ("confirmed", {"phone": 2, "name": 1}))
 
+    def test_phone_registered_with_both_country_code_and_zero(self):
+        self.assertEqual(registry.phones("+855 012345678"), registry.phones("012 345 678"))
+
     def test_phone_and_email_alone_may_be_an_accountant(self):
         r = self.match("Quick Ledger", phones=["092 000 111"], emails=["info@cambrightflame.com"],
                        mentions=["Cam Brightflame"])
@@ -116,6 +119,11 @@ class Match(unittest.TestCase):
                        "snippet": "Skyhouse is run by Rivertown Trading Co., Ltd"}]
         r = self.match("Skyhouse")
         self.assertEqual((r["status"], r["name"]), ("not found", "RIVERTOWN TRADING CO., LTD."))
+
+    def test_makers_are_found_by_trade_and_word_without_naming_people(self):
+        r = registry.makers(None, {"trades": ["25111"], "words": ["Rivertown"]})
+        self.assertEqual((r["total"], r["companies"][0]["phones"]), (1, ["012345678"]))
+        self.assertNotIn("directors", r["companies"][0])
 
     def test_no_answer_is_reported(self):
         def broken(*a, **k):
