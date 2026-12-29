@@ -107,9 +107,23 @@ export const proof = z
       .optional(),
     // Leave out to keep the questions, or send none to clear them.
     ask: z.array(short).max(6).optional(),
+    // Whether the goods do what the item needs, by the need's English name.
+    // One left out is unknown, so the supplier is asked.
+    meets: z
+      .array(
+        z
+          .object({
+            need: z.string().trim().min(1).max(60),
+            ok: z.boolean(),
+            because: short,
+          })
+          .strict(),
+      )
+      .max(4)
+      .optional(),
   })
   .strict()
-  .refine((p) => p.photo !== undefined || p.proof || p.ask);
+  .refine((p) => p.photo !== undefined || p.proof || p.ask || p.meets);
 // What suppliers need to know before they can price a request. The newest
 // complete answer wins, so each save repeats every field.
 const brief = z

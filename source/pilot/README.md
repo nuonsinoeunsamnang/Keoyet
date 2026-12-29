@@ -58,6 +58,8 @@ A voice note attached to a reply can be played and turned into Khmer text on the
 
 "Add their reply" saves the words, files, prices and papers in one `POST /api/pilot`. The extra entries go in `also`, and all are saved or none. The desk no longer writes `Price record` or `For review` entries, but old ones stay valid and show in the history and in All suppliers.
 
+All suppliers also shows the supplier book: shops known from outside any request, saved by the helper's "book" action into the `suppliers` table. A new request lists the ones that sell the same goods first, best repliers first, so nobody searches for them again. Goods match on the item's name or terms, never on the category alone.
+
 ## Quotes Claude saves
 
 Suppliers answer in chats, PDFs and voice notes, and nobody types those into a form. So Claude reads the reply and saves it with the helper's "quote" action (`operations/quotes.md`), through `POST /api/quotes`: the words, the original files, and a price for each item.
@@ -94,6 +96,7 @@ Papers and offers are entries in `pilot_updates`, like every other supplier even
 - An offer belongs to one line of the item list. Rewording that item, or saving that the supplier cannot supply, takes it out of the comparison. New research never does.
 - Each price in step 3 stands beside its photo and its proof: the seconds of the voice note, or the part of the message, where it was given. They are `Proof` entries, so adding one never touches the price or its check. A proof names the amount it proves and disappears when the price changes. "How we got this price" lists every message, reply and change, as saved. Pictures and sound open in place; any other file is a download.
 - New research adds suppliers and never removes one (`addResearch` in `lib/research.ts`). Every change to a list first copies the old one to `research_copies`, and "Earlier versions" in step 1 brings one back. Send any new write to a report through `change` in the research route, so it is copied too.
+- **Does it do the job.** Each item can hold its `job`: what it is for and up to four needs, each with a reason and the question that settles it. A `Proof` entry says which needs one option meets and why. A need nobody has settled is shown as open. It is not asked by itself: a question goes to the supplier only when it is written in the proof's "ask". Options that fail a need go last, whatever they cost. Rewording an item clears its job.
 - The buyer document shows written offers with the supplier's contact, from registered suppliers unless the request does not require it. It includes the photo of each option, and never notes, proof, file names or source links. The browser prints it to PDF, which keeps Khmer text correct without a PDF library.
 
 Files are sent to `POST /api/pilot` as a form with the entry JSON in `update` and up to 20 `file` parts, 25 MB in all. The server refuses only empty files and programs, stores them privately and adds them to the entry. Research jobs cannot read them.

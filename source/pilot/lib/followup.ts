@@ -1,3 +1,4 @@
+import { sameGoods, type KnownSupplier } from "./book.ts";
 import {
   closure,
   isBuyerEntry,
@@ -285,6 +286,12 @@ export type Known = {
   papers: number;
 };
 
+const lastPrice = (p: NonNullable<KnownSupplier["sells"][number]["price"]>) =>
+  money(p.unitPrice, p.currency) +
+  " each" +
+  (p.quantity ? " for " + p.quantity : "") +
+  (p.written ? ", typed " : ", spoken ") +
+  p.on;
 const itemKeys = (i: Research["items"][number]) =>
   [i.name, i.khmer?.name ?? "", ...i.terms].map(supplierKey).filter(Boolean);
 
@@ -292,6 +299,7 @@ export function supplierMemory(
   inbox: Inquiry[],
   history: Update[],
   now = Date.now(),
+  book: KnownSupplier[] = [],
 ) {
   const known = new Map<string, Known & { waits: number[] }>();
   const sorted = newest(history);
@@ -354,6 +362,32 @@ export function supplierMemory(
       }
     }
   }
+  for (const s of book) {
+    const key = supplierKey(s.supplier);
+    const { email, telegram, phone } = s;
+    const priced = s.sells.filter((g) => g.price);
+    const before = known.get(key);
+    const items = s.sells.filter((g) => g.how !== "no").map((g) => ({
+      reference: "",
+      keys: [g.item, g.khmer ?? "", ...g.terms].map(supplierKey).filter(Boolean),
+    }));
+    known.set(key, {
+      supplier: s.supplier,
+      // A price is a reply.
+      asked: priced.length ? 1 : 0,
+      replied: priced.length ? 1 : 0,
+      days: null,
+      terms: priced[0] ? lastPrice(priced[0].price!) : "",
+      papers: 0,
+      waits: [],
+      ...before,
+      contact:
+        before && Object.values(before.contact).some(Boolean)
+          ? before.contact
+          : { email, telegram, phone },
+      items: [...(before?.items ?? []), ...items],
+    });
+  }
   for (const [key, k] of known) {
     const waits = k.waits.sort((a, b) => a - b);
     const mid = Math.floor(waits.length / 2);
@@ -405,7 +439,9 @@ export function savedLeads(
       if (here.get(key)?.matches.length) return [];
       const past = k.items.filter((i) => i.reference !== r.reference);
       const lines = wanted.flatMap((keys, n) =>
-        past.some((i) => i.keys.some((x) => keys.includes(x))) ? [n + 1] : [],
+        past.some((i) => i.keys.some((x) => keys.some((y) => sameGoods(x, y))))
+          ? [n + 1]
+          : [],
       );
       if (!lines.length) return [];
       const logged = here.get(key);

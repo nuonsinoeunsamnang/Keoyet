@@ -7,6 +7,7 @@ import {
   updates,
   researchCopies as copies,
   researchJobs as jobs,
+  suppliers,
 } from "@/db/schema";
 import { speechReady, synthesize } from "@/lib/voice";
 import { entry, matchesQuote } from "@/lib/pilot";
@@ -76,7 +77,7 @@ export async function GET(req: Request) {
         .limit(30),
     );
   const { submissionId: ignored, ...columns } = getTableColumns(requests);
-  const [inbox, history] = await db.batch([
+  const [inbox, history, book] = await db.batch([
     db
       .select({
         ...columns,
@@ -88,6 +89,7 @@ export async function GET(req: Request) {
       .leftJoin(jobs, eq(requests.reference, jobs.reference))
       .orderBy(desc(requests.receivedAt), desc(requests.reference)),
     db.select().from(updates).orderBy(desc(updates.created), desc(updates.id)),
+    db.select({ record: suppliers.record }).from(suppliers),
   ]);
   // Avoid sending image bytes on every background refresh.
   for (const row of inbox) {
@@ -101,7 +103,12 @@ export async function GET(req: Request) {
         });
     });
   }
-  return json({ inbox, history, voiceReady: speechReady(speech) });
+  return json({
+    inbox,
+    history,
+    book: book.map((b) => b.record),
+    voiceReady: speechReady(speech),
+  });
 }
 const update = { id: z.string().uuid(), entry };
 const input = z

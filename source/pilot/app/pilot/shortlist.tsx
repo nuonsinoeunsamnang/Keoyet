@@ -248,6 +248,7 @@ export default function BuyerPanel({
                     <em data-ok={ready >= target}>
                       {ready} of {target} suppliers
                     </em>
+                    {item.job && <small>For: {item.job.goal.en}</small>}
                   </th>
                 </tr>
                 {rows.map((x) => {
@@ -265,6 +266,12 @@ export default function BuyerPanel({
                       <td>
                         <b>{supplier}</b>
                         {o.model && <b className="model">{o.model}</b>}
+                        {x.needs.map(({ name, why, found }) => (
+                          <small key={name.en} title={why.en}>
+                            {found ? (found.ok ? "✓ " : "✗ ") : "? "}
+                            {name.en}: {found?.because.en ?? "not known yet"}
+                          </small>
+                        ))}
                         {readFacts(o.facts).map((f) => (
                           <small key={f.name}>
                             {f.name}: {f.value}
