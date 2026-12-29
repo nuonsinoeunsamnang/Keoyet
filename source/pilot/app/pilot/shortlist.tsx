@@ -66,10 +66,6 @@ export default function BuyerPanel({
   const lines = shortlist(r, history);
   if (!lines.length)
     return <p>The comparison starts once this request has a list of items.</p>;
-  if (r.queued)
-    return (
-      <p>The item list is being researched again. Prices return after that.</p>
-    );
   const { lowest, unpriced, total, unchecked } = priceSummary(lines);
   const complete = lines.filter((l) => l.ready >= target).length;
   const email = buyerRecord(r, history, lang);

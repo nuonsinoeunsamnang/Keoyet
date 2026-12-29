@@ -938,7 +938,7 @@ try {
     body: JSON.stringify({
       reference,
       completed: next.checkedAt,
-      items: [{ ...report.items[0], quantity: 7 }],
+      items: [{ ...report.items[0], quantity: 7, specs: "Blue" }],
     }),
   };
   await check(
@@ -946,14 +946,32 @@ try {
     { ...patch, headers: { ...patch.headers, origin: "https://other.test" } },
     403,
   );
+  const names = (r) => r.research.leads.map((l) => l.supplier).sort();
+  const had = names((await fetchData()).inbox[0]);
+  assert.ok(had.length);
   await check(endpoint, patch, 204);
   await check(endpoint, patch, 409);
   await check(imageUrl, { headers }, 404);
   const changed = await fetchData();
   assert.equal(shortlist(changed.inbox[0], changed.history)[0].rows.length, 0);
-  assert.equal((await fetchData()).inbox[0].research.items[0].khmer, undefined);
+  assert.equal(changed.inbox[0].research.items[0].khmer, undefined);
+  // Asking for more research never removes a supplier, before or after it runs.
+  assert.deepEqual(names(changed.inbox[0]), had);
+  const more = {
+    ...changed.inbox[0].research.leads[0],
+    supplier: "Another Shop",
+    phone: null,
+  };
+  await send(
+    (await job()).write_key,
+    { ...report, items: changed.inbox[0].research.items, leads: [more] },
+    204,
+  );
+  const searched = (await fetchData()).inbox[0];
+  assert.deepEqual(names(searched), [...had, "Another Shop"].sort());
+  assert.ok(searched.research.items[0].correctedAt);
   console.log(
-    "PASS: legacy upgrade once, private image download, corrections clear stale translations and pictures",
+    "PASS: legacy upgrade once, private image download, corrections clear stale translations and pictures and keep every supplier",
   );
   {
     // The buyer's page opens with its link alone, and shows nothing private.

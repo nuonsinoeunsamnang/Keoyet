@@ -76,7 +76,7 @@ async function seed(mf, db) {
       report: sample.research,
     }),
   });
-  // The practice replies came after this research, so their prices still count.
+  // The practice answers came after this research, so they still count.
   await db
     .prepare("UPDATE research_jobs SET completed = ? WHERE reference = ?")
     .bind(sample.checkedAt, reference)

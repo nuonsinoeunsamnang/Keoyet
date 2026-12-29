@@ -725,3 +725,55 @@ test("speech encoder produces MP3 frames from synthesized samples", () => {
   assert.equal(mp3[0], 0xff);
   assert.equal(mp3[1] & 0xe0, 0xe0);
 });
+
+import { addResearch } from "../lib/research.ts";
+test("new research adds to the suppliers a request already has", () => {
+  const item = (name) => ({ name, terms: [name] });
+  const lead = (supplier, lines, more) => ({
+    supplier,
+    telegram: null,
+    email: null,
+    matches: lines.map((line) => ({ line, listing: supplier })),
+    ...more,
+  });
+  const before = {
+    items: [item("Cart"), { ...item("Boots"), correctedAt: "2027-02-01" }],
+    leads: [
+      lead("Shop A", [1, 2], { phone: "+85512345678" }),
+      lead("Shop B", [2]),
+    ],
+    photos: [
+      { line: 1, label: "cart" },
+      { line: 2, label: "boots" },
+    ],
+  };
+  // Shop A comes back under the name on its sign.
+  const after = addResearch(before, {
+    items: [item("Cart"), item("Boots"), item("Hat")],
+    leads: [
+      lead("A Workshop", [1, 3], { phone: "+85512345678", telegram: "@shopa" }),
+      lead("Shop C", [3]),
+    ],
+    photos: [{ line: 1, label: "new" }],
+  });
+  assert.deepEqual(
+    after.leads.map((l) => [l.supplier, l.matches.map((m) => m.line)]),
+    [
+      ["Shop A", [1, 3, 2]],
+      ["Shop C", [3]],
+      ["Shop B", [2]],
+    ],
+  );
+  assert.equal(after.leads[0].telegram, "@shopa");
+  assert.equal(after.items[1].correctedAt, "2027-02-01");
+  assert.deepEqual(
+    after.photos.map((p) => p.label),
+    ["new", "boots"],
+  );
+  // A missing, moved or renamed item would hide its prices, so it is refused.
+  for (const items of [["Cart"], ["Boots", "Cart"], ["Cart", "Boot"]])
+    assert.equal(
+      addResearch(before, { items: items.map(item), leads: [] }),
+      null,
+    );
+});

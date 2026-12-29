@@ -263,16 +263,16 @@ export function shortlist(r: Inquiry, updates: Update[], now = Date.now()) {
       if (o.model ? models.has(modelKey(o)) : models.size) return [];
       seen.set(key, models.add(modelKey(o)));
       if (closure(updates, key) || misfit(updates, r.reference, key)) return [];
-      // Never carry a price over to a corrected list or past a refusal.
+      // Never carry a price over to a reworded item or past a refusal.
       const reply = replies.find((x) => supplierKey(x.entry.supplier) === key);
       const picked = mine.find(
         ({ entry: e }) =>
           e.stage === "Match" && supplierKey(e.supplier) === key,
       );
       if (
-        r.queued ||
         o.item !== item.name ||
-        (r.checkedAt && Date.parse(u.created) < Date.parse(r.checkedAt)) ||
+        (item.correctedAt &&
+          Date.parse(u.created) < Date.parse(item.correctedAt)) ||
         (reply?.entry.stage === "Declined" && reply.created > u.created) ||
         // The owner has since taken this item off the supplier.
         (picked &&

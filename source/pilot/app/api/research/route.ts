@@ -2,7 +2,7 @@ import { z } from "zod";
 import { and, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { requests, researchJobs as jobs, updates } from "@/db/schema";
-import { lead, report, photo, registration } from "@/lib/research";
+import { addResearch, lead, report, photo, registration } from "@/lib/research";
 import { supplierKey } from "@/lib/pilot";
 import { env } from "cloudflare:workers";
 import { access, hasToken } from "@/lib/operator";
@@ -266,23 +266,33 @@ export async function POST(req: Request) {
   }
   const data = report.safeParse(body.report);
   if (!data.success) return response(422);
+  const mine = and(eq(jobs.reference, reference), eq(jobs.writeKey, key));
+  const before = await db
+    .select({ value: jobs.report })
+    .from(jobs)
+    .where(mine)
+    .get();
+  if (!before) return response(403);
+  const value = before.value ? addResearch(before.value, data.data) : data.data;
+  if (!value) return response(422);
   const saved = await db
     .update(jobs)
     .set({
       report: {
-        ...data.data,
-        photoLines: data.data.photos?.map((p) => p.line),
+        ...value,
+        photoLines: value.photos?.map((p) => p.line),
       },
       completed: new Date().toISOString(),
       writeKey: null,
     })
-    .where(and(eq(jobs.reference, reference), eq(jobs.writeKey, key)))
+    .where(mine)
     .returning({ ref: jobs.reference });
   return response(saved.length ? 204 : 403);
 }
 
-// The owner can correct line items without retyping a buyer's request.
-// Invalidate old matches when specifications change.
+// The owner can correct line items without retyping a buyer's request. The
+// suppliers stay, and the next research adds to them. Only what described the
+// old wording goes: its translation, search terms and picture.
 export async function PATCH(req: Request) {
   const status = access(req, env.PILOT_OWNER_EMAIL);
   if (status !== 200) return response(status);
@@ -319,17 +329,28 @@ export async function PATCH(req: Request) {
   if (!current?.value || current.value.items.length !== items.length)
     return response(409);
   const value = current.value;
+  const reworded = (n: number) =>
+    (["name", "unit", "specs"] as const).some(
+      (k) => value.items[n]?.[k] !== items[n]?.[k],
+    );
   const edited = value.items.map((item, n) => ({
     ...item,
     ...items[n],
-    terms: [items[n].name],
-    khmer: undefined,
-    categories: undefined,
+    ...(reworded(n) && {
+      terms: [items[n].name],
+      khmer: undefined,
+      categories: undefined,
+      correctedAt: new Date().toISOString(),
+    }),
   }));
   const result = await db
     .update(jobs)
     .set({
-      report: { items: edited, leads: [], questions: [] },
+      report: {
+        ...value,
+        items: edited,
+        photos: value.photos?.filter((p) => !reworded(p.line - 1)),
+      },
       writeKey: crypto.randomUUID(),
     })
     .where(ready)
