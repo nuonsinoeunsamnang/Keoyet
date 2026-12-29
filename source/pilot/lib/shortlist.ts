@@ -364,6 +364,15 @@ export function shortlist(r: Inquiry, updates: Update[], now = Date.now()) {
       for (const ask of behind.find((x) => x.entry.proof!.ask)?.entry.proof!
         .ask ?? [])
         gaps.push({ ...ask, ask, goods: true });
+      // Each need is met, not met, or something to ask. Never a guess.
+      const read = behind.find((x) => x.entry.proof!.meets)?.entry.proof!.meets;
+      const needs = (item.job?.needs ?? []).map((need) => ({
+        ...need,
+        found: read?.find((m) => m.need === need.name.en),
+      }));
+      for (const { ask, found } of needs)
+        if (!found && !gaps.some((g) => g.ask?.en === ask.en))
+          gaps.push({ ...ask, ask, goods: true });
       if (o.unchecked)
         gaps.push({
           en: "Not checked against the original",
@@ -413,6 +422,8 @@ export function shortlist(r: Inquiry, updates: Update[], now = Date.now()) {
             file: proven.entry.files?.[proven.entry.proof!.proof!.file ?? -1],
           },
           papers: held,
+          needs,
+          fails: needs.filter((x) => x.found && !x.found.ok).length,
           gaps,
           ready: gaps.every((g) => g === unconfirmed || g.open),
           share,
@@ -421,6 +432,8 @@ export function shortlist(r: Inquiry, updates: Update[], now = Date.now()) {
     });
     rows.sort(
       (a, b) =>
+        // Goods that cannot do the job go last, however cheap or complete.
+        a.fails - b.fails ||
         a.gaps.length - b.gaps.length ||
         // No exchange rate is assumed: dollar prices first, then riel.
         b.offer.currency.localeCompare(a.offer.currency) ||
@@ -611,6 +624,20 @@ export function buyerDocument(
           escape(money(o.unitPrice * o.quantity, o.currency)) +
           (vat[o.vat] ? "<br>" + vat[o.vat] : ""),
       ],
+      ...(item.job?.needs ?? []).map(
+        (need, i): [string, (x: Option) => string] => [
+          escape(need.name[lang]) +
+            "<br><small>" +
+            escape(need.why[lang]) +
+            "</small>",
+          (x) => {
+            const found = x.needs[i].found;
+            return found
+              ? (found.ok ? "✓ " : "✗ ") + escape(found.because[lang])
+              : "? " + t("Not known yet", "មិនទាន់ដឹង");
+          },
+        ],
+      ),
       ...[...names].map(([key, name]): [string, (x: Option) => string] => [
         escape(name),
         (x) =>
@@ -713,6 +740,13 @@ export function buyerDocument(
             : ""),
       ) +
       "</p>" +
+      (item.job
+        ? "<p><b>" +
+          t("What it is for: ", "សម្រាប់៖ ") +
+          "</b>" +
+          escape(item.job.goal[lang]) +
+          "</p>"
+        : "") +
       (options.length && wanted
         ? '<p><img alt="" src="' +
           escape(wanted.data) +

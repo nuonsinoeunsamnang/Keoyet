@@ -274,8 +274,8 @@ def run(data):
             f.write(content)
         print(json.dumps(readable(os.path.basename(f.name), name), ensure_ascii=False))
         return
-    if action in ("registrations", "leads"):
-        # Add register checks or new suppliers to finished research. The environment adds the token.
+    if action in ("registrations", "leads", "needs"):
+        # Add register checks, new suppliers or item jobs to finished research. The environment adds the token.
         payload = json.dumps({k: data[k] for k in ("reference", "completed", action)},
                              ensure_ascii=False).encode()
         request = urllib.request.Request(ORIGIN + "/api/research", data=payload,
@@ -293,7 +293,7 @@ def run(data):
                 files.append((os.path.basename(path), f.read()))
         # Photos and proof are named here and numbered in the request.
         for p in data.get("proofs", []):
-            about = {k: p[k] for k in ("line", "model", "ask") if k in p}
+            about = {k: p[k] for k in ("line", "model", "ask", "meets") if k in p}
             if "photo" in p:
                 about["photo"] = len(files)
                 stem = os.path.splitext(os.path.basename(p["photo"]))[0]

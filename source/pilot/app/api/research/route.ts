@@ -7,7 +7,7 @@ import {
   researchJobs as jobs,
   updates,
 } from "@/db/schema";
-import { addResearch, lead, report, photo, registration } from "@/lib/research";
+import { addResearch, job, lead, report, photo, registration } from "@/lib/research";
 import { supplierKey } from "@/lib/pilot";
 import { env } from "cloudflare:workers";
 import { access, hasToken } from "@/lib/operator";
@@ -148,9 +148,9 @@ export async function POST(req: Request) {
     }
     return response(204);
   }
-  // Add new suppliers or register checks to finished research, changing nothing
+  // Add suppliers, register checks or item jobs to finished research, changing nothing
   // else. It needs no one-use key, so only the research job may call it.
-  if (body.registrations !== undefined || body.leads !== undefined) {
+  if (body.registrations ?? body.leads ?? body.needs) {
     if (!(await isResearcher(req))) return response(401);
     const input = z
       .object({
@@ -160,11 +160,15 @@ export async function POST(req: Request) {
           .max(80)
           .default([]),
         leads: z.array(lead).max(80).default([]),
+        needs: z
+          .array(z.object({ line: z.number().int().positive(), job }).strict())
+          .max(100)
+          .default([]),
       })
-      .refine((b) => b.registrations.length + b.leads.length > 0)
+      .refine((b) => b.registrations.length + b.leads.length + b.needs.length)
       .safeParse(body);
     if (!input.success) return response(422);
-    const { completed, registrations, leads } = input.data;
+    const { completed, registrations, leads, needs } = input.data;
     const finished = and(
       eq(jobs.reference, reference),
       eq(jobs.completed, completed),
@@ -181,8 +185,14 @@ export async function POST(req: Request) {
     );
     const known = new Set(row.value.leads.map((l) => l.supplier));
     if ([...checks.keys()].some((s) => !known.has(s))) return response(422);
+    const found = new Map(needs.map((n) => [n.line, n.job]));
+    if (needs.some((n) => !row.value!.items[n.line - 1])) return response(422);
     const value = {
       ...row.value,
+      items: row.value.items.map((i, n) => ({
+        ...i,
+        job: found.get(n + 1) ?? i.job,
+      })),
       leads: [
         ...row.value.leads.map((l) => ({
           ...l,
@@ -220,8 +230,9 @@ export async function POST(req: Request) {
       { report: value },
       and(
         finished,
-        // Refuse if another write changed the suppliers since they were read.
+        // Refuse if another write changed the report since it was read.
         sql`json_extract(${jobs.report}, '$.leads') = ${JSON.stringify(row.value.leads)}`,
+        sql`json_extract(${jobs.report}, '$.items') = ${JSON.stringify(row.value.items)}`,
       ),
     );
     return response(saved ? 204 : 409);
@@ -384,6 +395,7 @@ export async function PATCH(req: Request) {
       terms: [items[n].name],
       khmer: undefined,
       categories: undefined,
+      job: undefined,
       correctedAt: new Date().toISOString(),
     }),
   }));

@@ -2,6 +2,29 @@ import { z } from "zod";
 import { phonePattern } from "./outreach.ts";
 
 const required = z.string().trim().min(1);
+const both = (max: number) =>
+  z.object({ en: required.max(max), km: required.max(max * 2) }).strict();
+// What an item is for, and the few things it must do for that. Every option is
+// checked against these, and a supplier is asked about the ones still unknown.
+export const job = z
+  .object({
+    goal: both(240),
+    needs: z
+      .array(
+        z
+          .object({
+            name: both(60),
+            why: both(160),
+            // Goes to suppliers, so it never names the buyer.
+            ask: both(200),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(4)
+      .refine((n) => new Set(n.map((x) => x.name.en)).size === n.length),
+  })
+  .strict();
 const item = z
   .object({
     name: required.max(180),
@@ -21,6 +44,7 @@ const item = z
     terms: z.array(required.max(180)).min(1).max(8),
     // When the owner last reworded this item. Older prices were for other goods.
     correctedAt: z.string().datetime().optional(),
+    job: job.optional(),
   })
   .strict();
 export const link = z
@@ -209,6 +233,7 @@ export function addResearch(before: Research, after: Research) {
     items: after.items.map((i, n) => ({
       ...i,
       correctedAt: before.items[n]?.correctedAt,
+      job: i.job ?? before.items[n]?.job,
     })),
     leads: [...found, ...kept],
     // A photo stays until a new one is found for its item.

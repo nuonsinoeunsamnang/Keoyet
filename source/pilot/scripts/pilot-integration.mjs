@@ -848,6 +848,42 @@ try {
     );
   }
   {
+    const both = (en) => ({ en, km: "ខ្មែរ" });
+    const job = {
+      goal: both("Keep hands safe"),
+      needs: [{ name: both("Thick"), why: both("Glass"), ask: both("Thick?") }],
+    };
+    const set = (status, needs, token = researchToken) =>
+      check(
+        origin + "/api/research",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(token && { authorization: "Bearer " + token }),
+          },
+          body: JSON.stringify({
+            reference,
+            completed: next.checkedAt,
+            needs,
+          }),
+        },
+        status,
+      );
+    const before = await fetchData();
+    await set(401, [{ line: 1, job }], null);
+    await set(422, []);
+    await set(422, [{ line: 99, job }]);
+    await set(422, [{ line: 1, job: { ...job, needs: [] } }]);
+    assert.deepEqual(await fetchData(), before);
+    await set(204, [{ line: 1, job }]);
+    const after = await fetchData();
+    assert.deepEqual(after.inbox[0].research.items[0].job, job);
+    delete after.inbox[0].research.items[0].job;
+    assert.deepEqual(after, before);
+    console.log("PASS: an item's job is added to finished research, alone");
+  }
+  {
     const quote = {
       reference,
       completed: next.checkedAt,

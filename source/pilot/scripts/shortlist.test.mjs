@@ -195,6 +195,57 @@ test("the newest suggestion stands, and an option left out stays private", () =>
   assert.deepEqual(priceSummary(shortlist(request, less, now)).lowest, [20]);
 });
 
+test("each option is checked against what the item must do", () => {
+  const need = (en) => ({
+    name: { en, km: "ខ្មែរ " + en },
+    why: { en: "Why " + en, km: "ហេតុ" },
+    ask: { en: "Is it " + en + "?", km: "មែនទេ?" },
+  });
+  const r = structuredClone(request);
+  r.research.items[0].job = {
+    goal: { en: "Cool a <b>classroom", km: "ធ្វើឱ្យត្រជាក់" },
+    needs: [need("quiet"), need("strong")],
+  };
+  const read = (supplier, ...meets) =>
+    log(supplier, {
+      stage: "Proof",
+      proof: {
+        line: 1,
+        meets: meets.map(([need, ok, en]) => ({
+          need,
+          ok,
+          because: { en, km: "ព្រោះ" },
+        })),
+      },
+    });
+  const updates = [
+    ...complete("Cheap", { unitPrice: 1 }),
+    read("Cheap", ["quiet", false, "70 dB <i>"], ["strong", true, "50 W"]),
+    ...complete("Good", { unitPrice: 9 }),
+    read("Good", ["quiet", true, "30 dB"], ["gone", false, "Old need"]),
+  ];
+  const { rows } = only(updates, r);
+  // Goods that fail a need go last, even at the lowest price.
+  assert.deepEqual(
+    rows.map((x) => [x.supplier, x.fails, x.gaps.map((g) => g.en)]),
+    [
+      ["Good", 0, ["Is it strong?"]],
+      ["Cheap", 1, []],
+    ],
+  );
+  const html = buyerDocument(r, updates, "en", now);
+  assert.match(html, /What it is for: <\/b>Cool a &lt;b&gt;classroom/);
+  assert.match(
+    html,
+    /quiet<br><small>Why quiet<\/small><\/th><td>✓ 30 dB<\/td><td>✗ 70 dB &lt;i&gt;/,
+  );
+  assert.match(html, /<td>\? Not known yet<\/td><td>✓ 50 W/);
+  assert.doesNotMatch(html, /Old need/);
+  assert.match(buyerDocument(r, updates, "km", now), /✗ ព្រោះ/);
+  // The price keeps its check when a reading is added.
+  assert.equal(rows[0].share, true);
+});
+
 test("more than five options continue in a second table", () => {
   const updates = [
     ...complete("A").slice(0, 3),
