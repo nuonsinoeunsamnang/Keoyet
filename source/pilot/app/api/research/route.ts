@@ -1,7 +1,12 @@
 import { z } from "zod";
-import { and, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import { getDb } from "@/db";
-import { requests, researchJobs as jobs, updates } from "@/db/schema";
+import {
+  requests,
+  researchCopies as copies,
+  researchJobs as jobs,
+  updates,
+} from "@/db/schema";
 import { addResearch, lead, report, photo, registration } from "@/lib/research";
 import { supplierKey } from "@/lib/pilot";
 import { env } from "cloudflare:workers";
@@ -210,18 +215,15 @@ export async function POST(req: Request) {
       );
       if (taken) return response(422);
     }
-    const saved = await db
-      .update(jobs)
-      .set({ report: value })
-      .where(
-        and(
-          finished,
-          // Refuse if another write changed the suppliers since they were read.
-          sql`json_extract(${jobs.report}, '$.leads') = ${JSON.stringify(row.value.leads)}`,
-        ),
-      )
-      .returning({ ref: jobs.reference });
-    return response(saved.length ? 204 : 409);
+    const saved = await change(
+      { report: value },
+      and(
+        finished,
+        // Refuse if another write changed the suppliers since they were read.
+        sql`json_extract(${jobs.report}, '$.leads') = ${JSON.stringify(row.value.leads)}`,
+      ),
+    );
+    return response(saved ? 204 : 409);
   }
   // The hosting gateway owns Authorization. Bind the private one-time
   // credential to this submission in the same JSON envelope as the result.
@@ -257,12 +259,8 @@ export async function POST(req: Request) {
       photos,
     };
     if (!report.safeParse(value).success) return response(422);
-    const saved = await db
-      .update(jobs)
-      .set({ report: value, writeKey: null })
-      .where(guard)
-      .returning({ ref: jobs.reference });
-    return response(saved.length ? 204 : 403);
+    const saved = await change({ report: value, writeKey: null }, guard);
+    return response(saved ? 204 : 403);
   }
   const data = report.safeParse(body.report);
   if (!data.success) return response(422);
@@ -275,19 +273,44 @@ export async function POST(req: Request) {
   if (!before) return response(403);
   const value = before.value ? addResearch(before.value, data.data) : data.data;
   if (!value) return response(422);
-  const saved = await db
-    .update(jobs)
-    .set({
+  const saved = await change(
+    {
       report: {
         ...value,
         photoLines: value.photos?.map((p) => p.line),
       },
       completed: new Date().toISOString(),
       writeKey: null,
-    })
-    .where(mine)
-    .returning({ ref: jobs.reference });
-  return response(saved.length ? 204 : 403);
+    },
+    mine,
+  );
+  return response(saved ? 204 : 403);
+}
+
+// Every change to a report goes through here, so the version it replaces is
+// always kept.
+async function change(
+  values: Partial<typeof jobs.$inferInsert>,
+  where: SQL | undefined,
+) {
+  const db = getDb();
+  const [, saved] = await db.batch([
+    db.insert(copies).select(
+      db
+        .select({
+          id: sql<number>`NULL`.as("id"),
+          reference: jobs.reference,
+          replaced: sql<string>`strftime('%Y-%m-%dT%H:%M:%fZ','now')`.as(
+            "replaced",
+          ),
+          report: jobs.report,
+        })
+        .from(jobs)
+        .where(and(where, isNotNull(jobs.report))),
+    ),
+    db.update(jobs).set(values).where(where).returning({ ref: jobs.reference }),
+  ]);
+  return saved.length > 0;
 }
 
 // The owner can correct line items without retyping a buyer's request. The
@@ -296,6 +319,26 @@ export async function POST(req: Request) {
 export async function PATCH(req: Request) {
   const status = access(req, env.PILOT_OWNER_EMAIL);
   if (status !== 200) return response(status);
+  const data = await req.json().catch(() => null);
+  // Bring back an earlier version. The one it replaces is kept too.
+  const back = z
+    .object({ reference: ref, restore: z.number().int().positive() })
+    .strict()
+    .safeParse(data);
+  if (back.success) {
+    const { reference, restore } = back.data;
+    const copy = await getDb()
+      .select({ report: copies.report })
+      .from(copies)
+      .where(and(eq(copies.id, restore), eq(copies.reference, reference)))
+      .get();
+    if (!copy) return response(404);
+    const saved = await change(
+      { report: copy.report, writeKey: null },
+      eq(jobs.reference, reference),
+    );
+    return response(saved ? 204 : 409);
+  }
   const body = z
     .object({
       reference: ref,
@@ -312,7 +355,7 @@ export async function PATCH(req: Request) {
         .min(1)
         .max(100),
     })
-    .safeParse(await req.json().catch(() => null));
+    .safeParse(data);
   if (!body.success) return response(400);
   const { reference, items, completed } = body.data;
   const db = getDb();
@@ -343,17 +386,16 @@ export async function PATCH(req: Request) {
       correctedAt: new Date().toISOString(),
     }),
   }));
-  const result = await db
-    .update(jobs)
-    .set({
+  const saved = await change(
+    {
       report: {
         ...value,
         items: edited,
         photos: value.photos?.filter((p) => !reworded(p.line - 1)),
       },
       writeKey: crypto.randomUUID(),
-    })
-    .where(ready)
-    .returning({ ref: jobs.reference });
-  return response(result.length ? 204 : 409);
+    },
+    ready,
+  );
+  return response(saved ? 204 : 409);
 }

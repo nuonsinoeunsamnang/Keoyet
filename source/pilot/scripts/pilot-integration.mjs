@@ -970,8 +970,39 @@ try {
   const searched = (await fetchData()).inbox[0];
   assert.deepEqual(names(searched), [...had, "Another Shop"].sort());
   assert.ok(searched.research.items[0].correctedAt);
+  // Each change kept what it replaced, and the owner can go back.
+  const versions = async () =>
+    (
+      await check(origin + "/api/pilot?versions=" + reference, { headers }, 200)
+    ).json();
+  await check(origin + "/api/pilot?versions=" + reference, {}, 401);
+  const earlier = await versions();
+  assert.equal(earlier[0].suppliers, had.length);
+  const restore = (id, code, extra = {}) =>
+    check(
+      endpoint,
+      {
+        method: "PATCH",
+        headers: {
+          ...headers,
+          origin,
+          "Content-Type": "application/json",
+          ...extra,
+        },
+        body: JSON.stringify({ reference, restore: id }),
+      },
+      code,
+    );
+  await restore(earlier[0].id, 403, { origin: "https://other.test" });
+  await restore(999999, 404);
+  await restore(earlier[0].id, 204);
+  assert.deepEqual(names((await fetchData()).inbox[0]), had);
+  const undo = await versions();
+  assert.equal(undo.length, earlier.length + 1);
+  await restore(undo[0].id, 204);
+  assert.deepEqual(names((await fetchData()).inbox[0]), names(searched));
   console.log(
-    "PASS: legacy upgrade once, private image download, corrections clear stale translations and pictures and keep every supplier",
+    "PASS: legacy upgrade once, private image download, corrections clear stale translations and pictures and keep every supplier, and earlier versions come back",
   );
   {
     // The buyer's page opens with its link alone, and shows nothing private.

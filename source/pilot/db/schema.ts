@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 export const requests = sqliteTable("sourcing_requests", {
   reference: text("reference").primaryKey(),
@@ -44,4 +44,19 @@ export const researchJobs = sqliteTable("research_jobs", {
     import("../lib/research").Research
   >(),
   completed: text("completed"),
+});
+
+// What a research result held before each change, so a mistake can be undone.
+export const researchCopies = sqliteTable("research_copies", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  reference: text("reference")
+    .notNull()
+    .references(() => requests.reference),
+  // When this version was replaced.
+  replaced: text("replaced")
+    .notNull()
+    .default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
+  report: text("report", { mode: "json" })
+    .notNull()
+    .$type<import("../lib/research").Research>(),
 });
