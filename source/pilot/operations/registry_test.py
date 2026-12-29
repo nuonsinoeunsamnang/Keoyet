@@ -101,6 +101,14 @@ class Match(unittest.TestCase):
         self.assertEqual(places.listings(shop), [])
         self.assertEqual(places.listings(shop | {"phones": {"99999999"}}), both[1:])
 
+    def test_free_list_finds_every_spelling_of_a_khmer_word(self):
+        titles = ["សិប្បកម្មអុីណុក", "លក់អ៉ីណុក", "ដែកអ៊ីណុក", "ហាងកាហ្វេ"]
+        real = places.rows
+        self.addCleanup(setattr, places, "rows", real)
+        places.rows = lambda: [{"title": t, "category": "", "phone": str(n), "confidence": "0.5"}
+                               for n, t in enumerate(titles)]
+        self.assertEqual(places.search(["អ៊ីណុក"])["total"], 3)
+
     def test_owner_named_shop_and_ministry_email_prove_nothing_more(self):
         self.pages = [{"title": "Lotus Paint", "link": "https://example.org/b", "snippet": "Lotus Paint"}]
         r = self.match("Lotus Paint", emails=["dept.br@moc.gov.kh"])
