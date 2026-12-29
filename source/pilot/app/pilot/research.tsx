@@ -30,6 +30,56 @@ export function Pictures({ data, lines }: { data: Research; lines: number[] }) {
   );
 }
 
+type Version = {
+  id: number;
+  replaced: string;
+  suppliers: number;
+  items: number;
+};
+// Every change keeps what it replaced, so the owner can always go back.
+function Versions({
+  reference,
+  notify,
+}: {
+  reference: string;
+  notify: (text: string) => void;
+}) {
+  const [list, show] = useState<Version[]>();
+  async function load() {
+    const got = await fetch("/api/pilot?versions=" + reference);
+    if (got.ok) show(await got.json());
+    else notify("Could not load earlier versions. Try again.");
+  }
+  async function restore(v: Version) {
+    const saved = await fetch("/api/research", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reference, restore: v.id }),
+    });
+    notify(
+      saved.ok
+        ? "Earlier version is back. Refreshing the list…"
+        : "Could not bring it back. Try again.",
+    );
+    if (saved.ok) load();
+  }
+  return (
+    <details onToggle={(e) => e.currentTarget.open && load()}>
+      <summary>Earlier versions</summary>
+      {list?.map((v) => (
+        <div className="bar" key={v.id}>
+          <span>
+            Until {new Date(v.replaced).toLocaleString()} · {v.items} items ·{" "}
+            {v.suppliers} suppliers
+          </span>
+          <button onClick={() => restore(v)}>Bring back</button>
+        </div>
+      ))}
+      {list?.length === 0 && <p>Nothing has changed yet.</p>}
+    </details>
+  );
+}
+
 // What the buyer wants. Suppliers for it are in the Suppliers step.
 export default function ItemsPanel({ request: r }: { request: Inquiry }) {
   const data = r.research;
@@ -192,6 +242,9 @@ export default function ItemsPanel({ request: r }: { request: Inquiry }) {
           ))}
         </details>
       ) : null}
+      {r.reference !== "EXAMPLE" && (
+        <Versions reference={r.reference} notify={setStatus} />
+      )}
       <div role="status">{status}</div>
     </div>
   );

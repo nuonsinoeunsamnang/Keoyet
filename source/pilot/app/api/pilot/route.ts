@@ -2,7 +2,12 @@ import { env } from "cloudflare:workers";
 import { and, desc, eq, getTableColumns, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { requests, updates, researchJobs as jobs } from "@/db/schema";
+import {
+  requests,
+  updates,
+  researchCopies as copies,
+  researchJobs as jobs,
+} from "@/db/schema";
 import { speechReady, synthesize } from "@/lib/voice";
 import { entry, matchesQuote } from "@/lib/pilot";
 import { access } from "@/lib/operator";
@@ -56,6 +61,20 @@ export async function GET(req: Request) {
       },
     );
   }
+  if (params.has("versions"))
+    return json(
+      await db
+        .select({
+          id: copies.id,
+          replaced: copies.replaced,
+          suppliers: sql<number>`json_array_length(${copies.report}, '$.leads')`,
+          items: sql<number>`json_array_length(${copies.report}, '$.items')`,
+        })
+        .from(copies)
+        .where(eq(copies.reference, params.get("versions") ?? ""))
+        .orderBy(desc(copies.id))
+        .limit(30),
+    );
   const { submissionId: ignored, ...columns } = getTableColumns(requests);
   const [inbox, history] = await db.batch([
     db
