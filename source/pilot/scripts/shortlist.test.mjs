@@ -308,12 +308,19 @@ test("a supplier on the register is shown to the buyer without certificates", ()
       ["VAT missing", undefined],
     ],
   );
+  // It counts toward the three, since nobody will ask it for those papers.
+  const counted = (history, r = registration) =>
+    shortlist(found(r), history, now)[0].ready;
+  assert.equal(counted([offer("A")]), 1);
+  assert.equal(counted([offer("A", { payment: "" })]), 0);
+  assert.equal(counted([offer("A", { unchecked: true })]), 0);
   const html = buyerDocument(found(registration), [offer("A")], "en", now);
   assert.match(html, /On the commerce register, no\. 00000000/);
   assert.match(html, /Patent tax missing/);
   // A similar name is not enough, and the owner's word outranks research.
   const likely = { ...registration, status: "likely", basis: [] };
   assert.equal(only([offer("A")], found(likely)).rows[0].share, false);
+  assert.equal(counted([offer("A")], likely), 0);
   const own = (r) => log("A", { stage: "Registration", registration: r });
   assert.equal(
     only([offer("A"), own(registration)], found(likely)).rows[0].share,
@@ -332,6 +339,7 @@ test("a supplier on the register is shown to the buyer without certificates", ()
     only([offer("A"), bad], found(registration)).rows[0].share,
     false,
   );
+  assert.equal(counted([offer("A"), bad]), 0);
 });
 
 test("only a registered company is expected to give a VAT invoice", () => {
