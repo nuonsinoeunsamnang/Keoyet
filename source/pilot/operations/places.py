@@ -20,14 +20,21 @@ def rows():
         yield from csv.DictReader(f)
 
 
+def spelling(text):
+    """One spelling for Khmer words that shops type in several ways, such as អ៊ីណុក and អុីណុក."""
+    text = re.sub("[\u200b-\u200d]", "", text.lower()).replace("\u17d2\u178a", "\u17d2\u178f")
+    text = re.sub("\u1798\u17d2(?=[\u1780-\u17a2])", "\u17c6", text)  # សម្អាត and សំអាត
+    return re.sub("[\u17bb\u17c9\u17ca]*([\u17b7-\u17ba])[\u17bb\u17c9\u17ca]*", r"\1", text)
+
+
 def search(words):
     """Shops whose name or category holds any of the words, likeliest to exist first."""
-    words = [w.strip().lower() for w in words if len(w.strip()) >= 3]
+    words = [spelling(w.strip()) for w in words if len(w.strip()) >= 3]
     if not words:
         raise ValueError()
     found = {}
     for r in rows():
-        text = (r["title"] + " " + r["category"].replace("_", " ")).lower()
+        text = spelling(r["title"] + " " + r["category"].replace("_", " "))
         if any(w in text for w in words):
             # The same shop is often listed twice.
             old = found.setdefault(r["phone"] or r["link"] or r["title"], r)
