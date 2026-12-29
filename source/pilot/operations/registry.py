@@ -12,9 +12,9 @@ REGISTER = "https://newapi-businessregistration.moc.gov.kh/front/public/search/"
 
 
 def phones(text):
-    """Local digits of each number, so 012 345 678 equals +855 12 345 678."""
+    """Local digits of each number, so 012 345 678 equals +855 12 345 678 and +855 012 345 678."""
     digits = (re.sub(r"\D", "", p) for p in re.split(r"[/,;|]", text))
-    return {re.sub(r"^(?:00855|855|0)", "", d) for d in digits if len(d) >= 8}
+    return {re.sub(r"^(?:(?:00)?8550?|0)", "", d) for d in digits if len(d) >= 8}
 
 
 # Words that many companies share, so they never identify one.
@@ -373,3 +373,24 @@ def register(client, data):
                                       ("email", {email, email.split("@")[-1]} & (shop_emails - {""}))) if hit]
         companies.append(c)
     return {"totals": totals, "opened": len(companies), "companies": companies}
+
+
+def makers(client, data):
+    """Registered companies in a trade whose name holds one of the words, with the phone they registered."""
+    trades, wanted = data["trades"], [w.strip().lower() for w in data["words"]]
+    if not 0 < len(trades) <= 4 or not 0 < len(wanted) <= 12 or min(map(len, wanted)) < 3:
+        raise ValueError()
+    found = {}
+    for trade in trades:
+        if not re.fullmatch(r"\d{5}", trade):
+            raise ValueError()
+        for c in companies_named(client, trade=trade, limit=400)["companies"]:
+            name = f"{c.get('name_en')} {c.get('name_kh')}".lower()
+            if c.get("status") == "APPROVED" and any(w in name for w in wanted):
+                found[c["_id"]] = c
+    companies = []
+    for id in list(found)[:15]:
+        c = company(client, id)
+        companies.append({k: c[k] for k in ("number", "name", "khmer", "registered", "address", "url")}
+                         | {"phones": sorted("0" + p for p in c["phones"])})
+    return {"total": len(found), "opened": len(companies), "companies": companies}
