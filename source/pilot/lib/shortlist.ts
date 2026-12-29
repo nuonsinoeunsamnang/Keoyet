@@ -17,7 +17,9 @@ type Paper = NonNullable<Entry["paper"]>;
 export type Text = { en: string; km: string };
 // What is missing, and how to ask the supplier for it. Nothing to ask when the
 // supplier already said they do not have the paper.
-export type Gap = Text & { ask?: Text; paper?: true };
+// "open" marks a tax paper nobody has seen from a supplier on the register. It
+// is shown, but we never ask for it, so it cannot hold the supplier back.
+export type Gap = Text & { ask?: Text; paper?: true; open?: true };
 export const target = 3;
 
 export const newest = (updates: Update[]) =>
@@ -233,6 +235,7 @@ export function paperGaps(
         {
           ...state.label,
           paper: true,
+          ...(registered && !p.paper && { open: true as const }),
           ask:
             registered || p.paper?.status === "None"
               ? undefined
@@ -378,7 +381,7 @@ export function shortlist(r: Inquiry, updates: Update[], now = Date.now()) {
             )?.entry.files ?? [],
           papers: held,
           gaps,
-          ready: gaps.every((g) => g === unconfirmed),
+          ready: gaps.every((g) => g === unconfirmed || g.open),
           share,
         },
       ];

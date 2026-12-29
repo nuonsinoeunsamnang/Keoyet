@@ -125,7 +125,8 @@ export default function BuyerPanel({
             checking differences, VAT and delivery.{" "}
           </>
         )}
-        {complete} of {lines.length} items have {target} complete suppliers.
+        {complete} of {lines.length} items have complete prices from {target}{" "}
+        suppliers.
         {unchecked > 0 &&
           " " +
             unchecked +
@@ -158,7 +159,7 @@ export default function BuyerPanel({
                   <th colSpan={4} scope="rowgroup">
                     {item.name} · {item.quantity ?? "?"} {item.unit}{" "}
                     <em data-ok={ready >= target}>
-                      {ready} of {target}
+                      {ready} of {target} suppliers
                     </em>
                   </th>
                 </tr>
