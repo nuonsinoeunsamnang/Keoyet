@@ -364,15 +364,13 @@ export function shortlist(r: Inquiry, updates: Update[], now = Date.now()) {
       for (const ask of behind.find((x) => x.entry.proof!.ask)?.entry.proof!
         .ask ?? [])
         gaps.push({ ...ask, ask, goods: true });
-      // Each need is met, not met, or something to ask. Never a guess.
+      // Each need is met, not met, or not known. Never a guess. An unknown is
+      // shown, not asked: only "ask" on the proof reaches the supplier.
       const read = behind.find((x) => x.entry.proof!.meets)?.entry.proof!.meets;
       const needs = (item.job?.needs ?? []).map((need) => ({
         ...need,
         found: read?.find((m) => m.need === need.name.en),
       }));
-      for (const { ask, found } of needs)
-        if (!found && !gaps.some((g) => g.ask?.en === ask.en))
-          gaps.push({ ...ask, ask, goods: true });
       if (o.unchecked)
         gaps.push({
           en: "Not checked against the original",

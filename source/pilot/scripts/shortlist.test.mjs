@@ -226,10 +226,11 @@ test("each option is checked against what the item must do", () => {
   ];
   const { rows } = only(updates, r);
   // Goods that fail a need go last, even at the lowest price.
+  // An unknown need is shown, and never asked by itself.
   assert.deepEqual(
     rows.map((x) => [x.supplier, x.fails, x.gaps.map((g) => g.en)]),
     [
-      ["Good", 0, ["Is it strong?"]],
+      ["Good", 0, []],
       ["Cheap", 1, []],
     ],
   );
