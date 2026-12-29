@@ -1,6 +1,22 @@
 export type StoredFile = { name: string; bytes: number; path: string };
 type Bucket = Pick<R2Bucket, "put" | "delete">;
 
+// Pictures and sound the desk shows in place, by the end of the name.
+const types: Record<string, string> = {
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+  mp3: "audio/mpeg",
+  m4a: "audio/mp4",
+  ogg: "audio/ogg",
+  webm: "audio/webm",
+};
+export const mediaType = (name: string) =>
+  types[name.split(".").pop()!.toLowerCase()];
+export const isPicture = (name: string) =>
+  !!mediaType(name)?.startsWith("image/");
+
 const objectKey = (f: StoredFile) => "inquiries/" + f.path.split("/").pop();
 
 // Windows and Linux programs, whatever the file is called.

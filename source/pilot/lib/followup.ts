@@ -543,6 +543,21 @@ export function followUps(
               : now - talk.lastAsk! >= followUpDays * day
                 ? "Follow up now"
                 : "Waiting";
+      // Worth asking with the rest, but not a reason to write again.
+      const unseen = offers.filter((x) => !x.photo);
+      const which = [...new Set(unseen.map((x) => x.offer.model ?? ""))]
+        .filter(Boolean)
+        .join(", ");
+      if (unseen.length && state !== "Complete")
+        missing.push({
+          en: "Photo",
+          km: "រូបភាព",
+          goods: true,
+          ask: {
+            en: "A photo of the exact goods" + (which && " (" + which + ")"),
+            km: "រូបថតទំនិញពិតប្រាកដ" + (which && " (" + which + ")"),
+          },
+        });
       return [
         {
           supplier,
@@ -573,9 +588,15 @@ export function followUpMessage(f: FollowUp, lang: Language) {
       ? priceReminder(f.list(lang), lang, f.answered, f.logos)
       : "";
   const ask = (gaps: Gap[]) => gaps.flatMap((g) => g.ask?.[lang] ?? []);
-  const papers = ask(f.missing.filter((g) => g.paper));
+  // A long list gets no answer. While it is open whether the goods fit, ask
+  // only that, a photo and the typed price. Terms and papers come next.
+  const goodsOpen = f.offers.some((o) => o.gaps.some((g) => g.goods));
+  const missing = goodsOpen
+    ? f.missing.filter((g) => g.goods || g.en === "Price not in writing")
+    : f.missing;
+  const papers = ask(missing.filter((g) => g.paper));
   const asks = [
-    ...ask(f.missing.filter((g) => !g.paper)),
+    ...ask(missing.filter((g) => !g.paper)),
     ...(papers.length
       ? [(km ? "រូបថតវិញ្ញាបនបត្រ៖ " : "Certificate photos: ") + papers.join(", ")]
       : []),
@@ -588,7 +609,7 @@ export function followUpMessage(f: FollowUp, lang: Language) {
       ["Invoice to", "ចេញវិក្កយបត្រជូន", f.brief.invoice],
     ] as const
   ).flatMap(([en, kh, value]) =>
-    value ? [km ? kh + "៖ " + value : en + ": " + value] : [],
+    value && !goodsOpen ? [km ? kh + "៖ " + value : en + ": " + value] : [],
   );
   return [
     km

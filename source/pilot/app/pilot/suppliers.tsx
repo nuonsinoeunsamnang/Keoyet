@@ -648,6 +648,7 @@ const labels: Partial<Record<Entry["stage"], string>> = {
   "Needs details": "They replied",
   Declined: "Cannot supply",
   Offer: "Price",
+  Proof: "Photo and proof",
   Match: "Items",
   Logo: "Logo",
   Closed: "Trading",

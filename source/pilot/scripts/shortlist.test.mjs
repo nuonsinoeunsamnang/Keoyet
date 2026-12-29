@@ -5,6 +5,7 @@ import { catalog } from "../lib/catalog.ts";
 import { current, entry } from "../lib/pilot.ts";
 import {
   buyerDocument,
+  trail,
   hasEvidence,
   papers,
   paperStatus,
@@ -220,6 +221,53 @@ test("a price links to what the supplier last sent, never to a certificate", () 
     only(updates).rows[0].files.map((f) => f.name),
     ["quote.pdf"],
   );
+});
+
+test("a price shows its photo, its proof and what is still to ask", () => {
+  const files = ["goods.jpg", "voice.m4a"].map((name, n) => ({
+    name,
+    bytes: 1,
+    path: "/api/attachment/" + String(n).repeat(64),
+  }));
+  const behind = (proof) =>
+    log("A", { stage: "Proof", note: "Voice note, 1 Feb", proof, files });
+  const ask = [{ en: "Battery included?", km: "មានថ្មទេ?" }];
+  const updates = [
+    ...complete("A", { model: "Small" }),
+    log("A", { stage: "Needs details", note: "Twenty dollars" }),
+    behind({
+      line: 1,
+      model: "small",
+      photo: 0,
+      proof: { file: 1, unitPrice: 20 },
+      ask,
+    }),
+  ];
+  const [row] = only(updates).rows;
+  assert.equal(row.photo.name, "goods.jpg");
+  assert.deepEqual(row.proof, { said: "Voice note, 1 Feb", file: files[1] });
+  assert.ok(row.gaps.some((g) => g.en === "Battery included?" && g.ask));
+  assert.deepEqual(
+    trail(request, updates, row).map((t) => t.text),
+    ["Twenty dollars", "USD 20.00 · private note"],
+  );
+  const html = buyerDocument(request, updates, "en", now);
+  assert.ok(html.includes('src="' + files[0].path));
+  assert.doesNotMatch(html, /1{64}|voice|Voice note/);
+  // Another model has neither, and a new price needs new proof.
+  const other = [...updates, offer("A", { model: "Large" })];
+  assert.equal(
+    only(other).rows.find((x) => x.offer.model === "Large").photo,
+    undefined,
+  );
+  const [dearer] = only([
+    ...updates,
+    offer("A", { model: "Small", unitPrice: 25 }),
+    behind({ line: 1, model: "Small", ask: [] }),
+  ]).rows;
+  assert.equal(dearer.photo.name, "goods.jpg");
+  assert.equal(dearer.proof, undefined);
+  assert.deepEqual(dearer.gaps, []);
 });
 
 test("the price summary compares full dollar quotes and names what is missing", () => {

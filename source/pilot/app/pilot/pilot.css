@@ -488,8 +488,91 @@
 .kyops .outreach .choose-lang:last-child {
   margin-left: auto;
 }
+.kyops .shortlist td:first-child {
+  width: 150px;
+}
 .kyops .shortlist td:nth-child(2) {
-  white-space: nowrap;
+  width: 26%;
+}
+.kyops .shortlist td:nth-child(3) {
+  width: 32%;
+}
+.kyops .shortlist td p {
+  margin: 4px 0;
+}
+.kyops .shortlist .blank {
+  display: grid;
+  place-items: center;
+  width: 136px;
+  height: 100px;
+  border: 1px dashed #c9d3e2;
+  border-radius: 8px;
+}
+.kyops .shortlist .picture {
+  display: block;
+  margin: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  cursor: zoom-in;
+}
+.kyops .shortlist .picture img {
+  display: block;
+  width: 136px;
+  height: 100px;
+  object-fit: contain;
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.kyops .shortlist .wanted {
+  margin-bottom: 8px;
+}
+.kyops .shortlist .proof .picture img {
+  width: auto;
+  max-width: 300px;
+  height: auto;
+  max-height: 170px;
+}
+.kyops .shortlist dialog {
+  max-width: 94vw;
+  max-height: 94vh;
+  padding: 12px;
+  text-align: center;
+  border: 0;
+  border-radius: 12px;
+}
+.kyops .shortlist dialog::backdrop {
+  background: #0a1832b3;
+}
+.kyops .shortlist dialog img {
+  display: block;
+  max-width: 100%;
+  max-height: 78vh;
+  margin: 0 auto 10px;
+}
+.kyops .shortlist audio {
+  display: block;
+  width: 100%;
+  max-width: 300px;
+  height: 40px;
+  margin: 6px 0;
+}
+.kyops .shortlist .proof {
+  margin-top: 8px;
+}
+.kyops .shortlist td details {
+  margin-top: 8px;
+  padding: 0;
+  border: 0;
+}
+.kyops .shortlist td ol {
+  margin: 8px 0 0;
+  padding-left: 18px;
+}
+.kyops .shortlist td li {
+  margin-bottom: 10px;
+  overflow-wrap: anywhere;
 }
 .kyops .shortlist .line button {
   margin: 0;
@@ -869,6 +952,22 @@
 @media (max-width: 760px) {
   .kyops section {
     padding: 16px;
+  }
+  .kyops .shortlist :is(table, thead, tbody, tr, th, td) {
+    display: block;
+    width: auto;
+    min-width: 0;
+  }
+  .kyops .shortlist td:nth-child(n) {
+    width: auto;
+    padding-right: 0;
+  }
+  .kyops .shortlist td:not(:last-child) {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+  .kyops .shortlist thead {
+    display: none;
   }
   .kyops nav button {
     padding: 0 4px 10px;
