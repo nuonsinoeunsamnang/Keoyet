@@ -389,14 +389,16 @@ test("papers need a file for the same supplier, kind and year", () => {
   assert.equal(held.files.length, 1);
 });
 
-test("offers never survive a corrected list, a refusal or another request", () => {
+test("offers survive new research, but not a reworded item, a refusal or another request", () => {
   const updates = complete("A");
-  assert.equal(only(updates, { ...request, queued: 1 }).rows.length, 0);
-  assert.equal(
-    only(updates, { ...request, checkedAt: "2027-02-05T00:00:00Z" }).rows
-      .length,
-    0,
-  );
+  assert.equal(only(updates, { ...request, queued: 1 }).rows.length, 1);
+  const later = structuredClone({
+    ...request,
+    checkedAt: "2027-02-05T00:00:00.000Z",
+  });
+  assert.equal(only(updates, later).rows.length, 1);
+  later.research.items[0].correctedAt = "2027-02-05T00:00:00.000Z";
+  assert.equal(only(updates, later).rows.length, 0);
   assert.equal(
     only(updates.map((u) => ({ ...u, reference: "KY-2" }))).rows.length,
     0,

@@ -67,7 +67,7 @@ export default function ItemsPanel({ request: r }: { request: Inquiry }) {
       });
       if (!saved.ok) throw Error();
       setCorrect(false);
-      setStatus("Corrections saved. Research queued. Refreshing the list…");
+      setStatus("Saved. The next research run will look for more suppliers.");
     } catch {
       setStatus("Could not save. Check the latest version and try again.");
     } finally {
@@ -132,11 +132,11 @@ export default function ItemsPanel({ request: r }: { request: Inquiry }) {
             </fieldset>
           ))}
           <p>
-            Saving clears old suggestions and queues a new search. Your supplier
-            log stays intact.
+            Your suppliers and replies stay, and the next research run adds to
+            them. Prices stay too, except for an item you reword.
           </p>
           <button disabled={busy} className="action">
-            Save and research again
+            Save and find more suppliers
           </button>
         </form>
       ) : (

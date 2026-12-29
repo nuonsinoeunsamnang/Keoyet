@@ -19,6 +19,8 @@ const item = z
     evidence: required.max(180),
     categories: z.array(required.max(100)).max(6).optional(),
     terms: z.array(required.max(180)).min(1).max(8),
+    // When the owner last reworded this item. Older prices were for other goods.
+    correctedAt: z.string().datetime().optional(),
   })
   .strict();
 export const link = z
@@ -113,6 +115,16 @@ export const photo = z
   })
   .strict();
 
+type Lead = z.infer<typeof lead>;
+// Two leads that share any of these are one supplier.
+const identities = (l: Lead) =>
+  [
+    l.supplier.toLowerCase().replace(/[\p{P}\s]/gu, ""),
+    l.telegram?.toLowerCase(),
+    l.email?.toLowerCase(),
+    l.phone,
+  ].filter(Boolean) as string[];
+
 export const report = z
   .object({
     photoLines: z.array(z.number().int().positive()).max(24).optional(),
@@ -130,7 +142,7 @@ export const report = z
       .max(40)
       .optional(),
     items: z.array(item).max(100),
-    leads: z.array(lead).max(80),
+    leads: z.array(lead).max(200),
     questions: z.array(required.max(300)).max(15),
     photos: z.array(photo).max(24).optional(),
   })
@@ -145,23 +157,17 @@ export const report = z
         r.leads.some((l) => l.matches.some((m) => !m.checkKm)))
     )
       ctx.addIssue({ code: "custom", message: "Provide both languages" });
-    const identities = new Set<string>();
+    const seen = new Set<string>();
     if (!r.items.length && !r.questions.length)
       ctx.addIssue({ code: "custom", message: "Explain missing items" });
     for (const l of r.leads) {
-      const keys = [
-        l.supplier.toLowerCase().replace(/[\p{P}\s]/gu, ""),
-        l.telegram?.toLowerCase(),
-        l.email?.toLowerCase(),
-        l.phone,
-      ].filter(Boolean) as string[];
-      for (const key of keys) {
-        if (identities.has(key))
+      for (const key of identities(l)) {
+        if (seen.has(key))
           ctx.addIssue({
             code: "custom",
             message: "Combine duplicate suppliers",
           });
-        identities.add(key);
+        seen.add(key);
       }
       for (const m of l.matches)
         if (m.line > r.items.length)
@@ -169,6 +175,51 @@ export const report = z
     }
   });
 export type Research = z.infer<typeof report>;
+// Research adds to what a request already has. A supplier leaves the list only
+// when the owner says so, because replies and prices hang on it. Prices also
+// hang on each item's name and place, so it returns null when one has moved.
+export function addResearch(before: Research, after: Research) {
+  if (before.items.some((i, n) => i.name !== after.items[n]?.name)) return null;
+  let kept = before.leads;
+  const found = after.leads.map((l) => {
+    const keys = identities(l);
+    const isSame = (k: Lead) => identities(k).some((x) => keys.includes(x));
+    const same = kept.filter(isSame);
+    kept = kept.filter((k) => !isSame(k));
+    return same.reduce<Lead>(
+      (now, old) => ({
+        // The log knows a supplier by its first name here.
+        supplier: same[0].supplier,
+        telegram: now.telegram ?? old.telegram,
+        email: now.email ?? old.email,
+        phone: now.phone ?? old.phone,
+        registration: now.registration ?? old.registration,
+        matches: [
+          ...now.matches,
+          ...old.matches.filter(
+            (m) => !now.matches.some((n) => n.line === m.line),
+          ),
+        ],
+      }),
+      l,
+    );
+  });
+  return {
+    ...after,
+    items: after.items.map((i, n) => ({
+      ...i,
+      correctedAt: before.items[n]?.correctedAt,
+    })),
+    leads: [...found, ...kept],
+    // A photo stays until a new one is found for its item.
+    photos: [
+      ...(after.photos ?? []),
+      ...(before.photos ?? []).filter(
+        (p) => !after.photos?.some((x) => x.line === p.line),
+      ),
+    ],
+  };
+}
 export function rankedLeads(leads: Research["leads"], line: number) {
   const rank = (l: Research["leads"][number]) =>
     Math.min(

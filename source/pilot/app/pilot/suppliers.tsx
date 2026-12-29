@@ -1085,7 +1085,7 @@ function Reply({
         };
       }),
     ];
-    for (const { id, line, old, value } of declined || r.queued ? [] : priced) {
+    for (const { id, line, old, value } of declined ? [] : priced) {
       const item = items[line - 1];
       const offer: NonNullable<Entry["offer"]> = {
         line,
@@ -1198,7 +1198,7 @@ function Reply({
       </label>
       {!declined && (
         <>
-          {!r.queued && s.lines.length > 0 && (
+          {s.lines.length > 0 && (
             <fieldset>
               <legend>Prices, if they gave any</legend>
               {prices.map(({ id, line: n, old, value }) => {

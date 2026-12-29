@@ -96,7 +96,7 @@ export function QuoteReady({
   const [lang, choose] = useState<Language>(r.locale === "km" ? "km" : "en");
   const [busy, lock] = useState(false);
   const [message, notify] = useState("");
-  if (!r.research?.items.length || r.queued) return null;
+  if (!r.research?.items.length) return null;
   const { brief, gaps, ready } = readiness(r, history);
   const questions = buyerQuestions(r, history, lang);
   async function submit(event: React.FormEvent<HTMLFormElement>) {
