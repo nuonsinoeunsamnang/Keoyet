@@ -397,6 +397,15 @@
   border-radius: 10px;
   margin: 16px 0;
 }
+.kyops .catalog > select {
+  font: inherit;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+}
 .kyops .catalog details {
   margin-top: 14px;
 }
@@ -420,6 +429,10 @@
 }
 .kyops .catalog summary b {
   flex: 1;
+}
+.kyops .catalog summary small {
+  display: block;
+  font-weight: 400;
 }
 .kyops .catalog article strong {
   display: block;

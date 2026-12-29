@@ -2,18 +2,21 @@
 import { useState } from "react";
 import { closure, supplierKey, type Inquiry, type Update } from "@/lib/pilot";
 import { memoryText, type Known } from "@/lib/followup";
-import { benchmarks, catalog } from "@/lib/catalog";
+import type { KnownSupplier } from "@/lib/book";
+import { benchmarks, catalog, certainty } from "@/lib/catalog";
 import { ContactButtons } from "./contact";
 const fmt = (v: number) =>
   v.toLocaleString("en-US", { maximumFractionDigits: 6 });
 export default function Catalog({
   inbox,
   history,
+  book,
   known,
   open,
   demo,
 }: {
   inbox: Inquiry[];
+  book?: KnownSupplier[];
   demo: boolean;
   history: Update[];
   known: Map<string, Known>;
@@ -21,8 +24,15 @@ export default function Catalog({
 }) {
   const [query, search] = useState("");
   const [pricesOnly, restrict] = useState(false);
-  const all = catalog(inbox, history);
-  const visible = query ? catalog(inbox, history, query) : all;
+  const [category, choose] = useState("");
+  const all = catalog(inbox, history, "", book);
+  const visible = query ? catalog(inbox, history, query, book) : all;
+  // English names only: the Khmer ones repeat them, and search finds both.
+  const categories = [
+    ...new Set(all.flat().flatMap((r) => r.categories ?? [])),
+  ]
+    .filter((c) => /^[ -~]+$/.test(c))
+    .sort();
   const visibleIds = new Set(visible.flat().map((row) => row.id));
   const contactsByName = new Map(
     all.flatMap((rows) => {
@@ -45,12 +55,15 @@ export default function Catalog({
     .map((rows) =>
       rows.filter(
         (r) =>
-          !pricesOnly ||
-          (r.kind !== "Advertised" && r.perUnit != null) ||
-          r.amount,
+          (!category || r.categories?.includes(category)) &&
+          (!pricesOnly ||
+            (r.kind !== "Advertised" && r.perUnit != null) ||
+            r.amount),
       ),
     )
-    .filter((rows) => rows.length);
+    .filter((rows) => rows.length)
+    // The surest first, then the newest.
+    .sort((a, b) => certainty(b) - certainty(a));
   return (
     <section className="catalog">
       <div className="bar">
@@ -67,10 +80,22 @@ export default function Catalog({
       <input
         type="search"
         aria-label="Search all suppliers"
-        placeholder="Search shop, category, model or contact"
+        placeholder="What do you need? Try water dispenser"
         value={query}
         onChange={(e) => search(e.target.value)}
       />
+      {categories.length > 0 && (
+        <select
+          aria-label="Category"
+          value={category}
+          onChange={(e) => choose(e.target.value)}
+        >
+          <option value="">All categories</option>
+          {categories.map((c) => (
+            <option key={c}>{c}</option>
+          ))}
+        </select>
+      )}
       {comparisons.length > 0 && (
         <div className="comparisons">
           <h3>Negotiation benchmarks</h3>
@@ -136,16 +161,25 @@ export default function Catalog({
       {groups.map((rows) => {
         const name = rows[0].supplier;
         const contacts = contactsByName.get(name) ?? [];
+        const price = rows.find((r) => r.perUnit != null);
         return (
           <details key={name}>
             <summary>
               <b>
                 {name}
                 {closure(history, name) && " · Closed"}
+                <small>
+                  {[...new Set(rows.map((r) => r.item))].slice(0, 3).join(" · ")}
+                  {price &&
+                    " · " +
+                      price.currency +
+                      " " +
+                      fmt(price.perUnit!) +
+                      " each, " +
+                      price.date.slice(0, 10)}
+                </small>
               </b>
-              <span>
-                {rows.length} {rows.length === 1 ? "record" : "records"}
-              </span>
+              <span>{contacts[0] ?? "No contact yet"}</span>
             </summary>
             <p>{memoryText(known.get(supplierKey(name)))}</p>
             {contacts.length > 0 && (
@@ -178,7 +212,7 @@ export default function Catalog({
                     {r.perUnit.toLocaleString("en-US", {
                       maximumFractionDigits: 4,
                     })}{" "}
-                    each · {r.quantity} {r.unit}
+                    each{r.quantity ? " · " + r.quantity + " " + (r.unit ?? "units") : ""}
                     {r.amount ? " · Order average" : ""}
                   </strong>
                 )}
@@ -197,9 +231,11 @@ export default function Catalog({
                       View source
                     </a>
                   )}
-                  <button onClick={() => open(r.reference)}>
-                    Open request {r.reference}
-                  </button>
+                  {r.reference && (
+                    <button onClick={() => open(r.reference)}>
+                      Open request {r.reference}
+                    </button>
+                  )}
                 </div>
               </article>
             ))}

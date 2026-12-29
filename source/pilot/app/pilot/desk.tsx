@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { Inbox, LockKeyhole, Paperclip } from "lucide-react";
+import type { KnownSupplier } from "@/lib/book";
 import type { Inquiry, Update } from "@/lib/pilot";
 import {
   deskSuppliers,
@@ -19,7 +20,12 @@ import SharePage from "./share";
 import BuyerPanel from "./shortlist";
 import SuppliersPanel, { type Save } from "./suppliers";
 
-type Data = { inbox: Inquiry[]; history: Update[]; voiceReady?: boolean };
+type Data = {
+  inbox: Inquiry[];
+  history: Update[];
+  book?: KnownSupplier[];
+  voiceReady?: boolean;
+};
 // A save can return several records from one reply.
 type Saved = Update & { also?: Update[] };
 const date = (s: string) =>
@@ -94,7 +100,10 @@ export default function Desk({
       document.removeEventListener("visibilitychange", sync);
     };
   }, [retry]);
-  const known = useMemo(() => supplierMemory(data.inbox, data.history), [data]);
+  const known = useMemo(
+    () => supplierMemory(data.inbox, data.history, Date.now(), data.book),
+    [data],
+  );
   const demo = state === "demo",
     inside = state === "live" || demo;
   const row = data.inbox.find((r) => r.reference === selected) ?? data.inbox[0];

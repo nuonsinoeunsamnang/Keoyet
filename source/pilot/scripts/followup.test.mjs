@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { catalog } from "../lib/catalog.ts";
+import { catalog, certainty } from "../lib/catalog.ts";
 import { current, entry } from "../lib/pilot.ts";
 import { draftInquiry } from "../lib/research.ts";
 import { shortlist } from "../lib/shortlist.ts";
@@ -243,6 +243,51 @@ test("known suppliers return for the same goods, best repliers first", () => {
   assert.equal(
     savedLeads(other, supplierMemory(inbox, history, now), history).length,
     0,
+  );
+});
+
+test("a new request starts with shops that already priced the same goods", () => {
+  const r = request("KY-5");
+  Object.assign(r.research.items[0], {
+    name: "Hot and cold water dispensers",
+    khmer: undefined,
+    terms: ["dispenser"],
+  });
+  r.research.leads = [];
+  const sells = (item, price, how = "said") => [
+    { how, item, categories: ["Appliance shops"], terms: [], note: "Chat", price },
+  ];
+  const price = { unitPrice: 91, currency: "USD", written: false, on: "2026-12-12" };
+  const base = { telegram: null, email: null, seen: "2026-12-12" };
+  const book = [
+    { ...base, supplier: "Unpriced", phone: "+85512000001", sells: sells("Water dispenser") },
+    { ...base, supplier: "Priced", phone: "+85512000002", sells: sells("Water dispenser", price) },
+    { ...base, supplier: "Fuel", phone: "+85512000003", sells: sells("Fuel dispenser", price) },
+    { ...base, supplier: "Loose", phone: "+85512000004", sells: sells("Water", price) },
+  ];
+  // One that told us no is remembered, and not suggested.
+  book.push({
+    ...base,
+    supplier: "Said no",
+    phone: "+85512000005",
+    sells: sells("Water dispenser", undefined, "no"),
+  });
+  const memory = supplierMemory([r], [], now, book);
+  const saved = savedLeads(r, memory, []);
+  assert.deepEqual(
+    saved.map((s) => s.lead.supplier),
+    ["Priced", "Unpriced"],
+  );
+  assert.equal(saved[0].lead.phone, "+85512000002");
+  assert.match(memoryText(memory.get("priced")), /91.* each, spoken 2026-12-12/);
+  const names = (query) =>
+    catalog([], [], query, book).map((rows) => rows[0].supplier).sort();
+  assert.deepEqual(names("dispensers water"), ["Priced", "Said no", "Unpriced"]);
+  assert.equal(names("appliance shop").length, 5);
+  const all = catalog([], [], "water dispenser", book);
+  assert.deepEqual(
+    Object.fromEntries(all.map((x) => [x[0].supplier, certainty(x)])),
+    { Unpriced: 3, Priced: 4, "Said no": 0 },
   );
 });
 

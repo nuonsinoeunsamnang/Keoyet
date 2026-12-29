@@ -1024,6 +1024,66 @@ try {
       "PASS: a quote read by Claude is saved once, with its file, and waits for the owner",
     );
   }
+  {
+    const shop = {
+      supplier: "Old Chat Shop",
+      phone: "+85512000111",
+      seen: "2026-12-12",
+      sells: [
+        {
+          item: "Water dispenser",
+          categories: ["Appliance shops"],
+          how: "said",
+          note: "Asked by chat",
+          price: {
+            unitPrice: 91,
+            currency: "USD",
+            quantity: 40,
+            written: false,
+            on: "2026-12-12",
+          },
+        },
+      ],
+    };
+    const remember = (status, book, token = researchToken) =>
+      check(
+        origin + "/api/research",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(token && { authorization: "Bearer " + token }),
+          },
+          body: JSON.stringify({ book }),
+        },
+        status,
+      );
+    const before = await fetchData();
+    await remember(401, [shop], null);
+    await remember(422, [{ ...shop, sells: [] }]);
+    await remember(204, [shop]);
+    // The same phone under another name is the same shop.
+    await remember(422, [{ ...shop, supplier: "Other name" }]);
+    // A later look adds an item and keeps the price.
+    const fan = { item: "Fan", categories: ["Appliance shops"], how: "seen", note: "Seen" };
+    await remember(204, [
+      { supplier: "old chat shop", seen: "2026-12-20", sells: [fan] },
+    ]);
+    const after = await fetchData();
+    assert.equal(after.book.length, 1);
+    assert.equal(after.book[0].phone, "+85512000111");
+    assert.deepEqual(
+      after.book[0].sells.map((g) => [g.item, g.price?.unitPrice]),
+      [
+        ["Fan", undefined],
+        ["Water dispenser", 91],
+      ],
+    );
+    assert.deepEqual({ ...after, book: [] }, { ...before, book: [] });
+    console.log(
+      "PASS: suppliers from outside a request are remembered, updated and never dropped",
+    );
+  }
   const patch = {
     method: "PATCH",
     headers: { ...headers, origin, "Content-Type": "application/json" },

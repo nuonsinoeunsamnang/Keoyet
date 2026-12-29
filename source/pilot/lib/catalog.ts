@@ -1,7 +1,9 @@
+import { finds, type KnownSupplier } from "./book.ts";
 import { isBuyerEntry, type Inquiry, type Update } from "./pilot.ts";
 
 export type RecordLine = {
   supplier: string;
+  // Empty for a supplier known from outside the desk's requests.
   reference: string;
   date: string;
   kind: string;
@@ -17,6 +19,7 @@ export type RecordLine = {
   quantity?: number;
   currency?: string;
   tags: string[];
+  categories?: string[];
   perUnit?: number;
   specs?: string;
   checked?: boolean;
@@ -26,7 +29,12 @@ export type RecordLine = {
 };
 const normalize = (s: string) =>
   s.normalize("NFKC").toLowerCase().trim().replace(/\s+/gu, " ");
-export function catalog(inbox: Inquiry[], history: Update[], query = "") {
+export function catalog(
+  inbox: Inquiry[],
+  history: Update[],
+  query = "",
+  book: KnownSupplier[] = [],
+) {
   const groups = new Map<string, RecordLine[]>();
   const add = (row: RecordLine) => {
     const key = normalize(row.supplier);
@@ -34,6 +42,30 @@ export function catalog(inbox: Inquiry[], history: Update[], query = "") {
     group.push(row);
     groups.set(key, group);
   };
+  for (const { sells, supplier, seen, url, ...s } of book)
+    for (const g of sells)
+      add({
+        reference: "",
+        supplier,
+        phone: s.phone ?? undefined,
+        telegram: s.telegram ?? undefined,
+        email: s.email ?? undefined,
+        url,
+        date: g.price?.on ?? seen,
+        kind: g.price
+          ? g.price.written
+            ? "Typed price"
+            : "Spoken price"
+          : { said: "Says yes", seen: "Public listing", no: "Says no" }[g.how],
+        item: g.item,
+        detail: g.note,
+        terms: "",
+        tags: [g.khmer ?? "", ...g.terms, ...g.categories],
+        categories: g.categories,
+        perUnit: g.price?.unitPrice,
+        currency: g.price?.currency,
+        quantity: g.price?.quantity,
+      });
   for (const request of inbox) {
     if (/^test only\b/im.test(request.description.trim())) continue;
     const r = request.research;
@@ -65,6 +97,7 @@ export function catalog(inbox: Inquiry[], history: Update[], query = "") {
             ...item.terms,
             ...(item.categories ?? []),
           ],
+          categories: item.categories,
         });
       }
     }
@@ -150,32 +183,46 @@ export function catalog(inbox: Inquiry[], history: Update[], query = "") {
       });
     }
   }
-  const phrase = normalize(query);
   return [...groups.values()]
     .map((rows) => rows.sort((a, b) => b.date.localeCompare(a.date)))
     .map((rows) =>
       rows.filter((row) => {
-        const haystack = normalize(
-          [
-            row.supplier,
-            row.item,
-            row.kind,
-            row.detail,
-            row.terms,
-            row.specs,
-            row.market,
-            row.email,
-            row.telegram,
-            row.phone,
-            ...row.tags,
-          ].join(" "),
-        );
-        return haystack.includes(phrase);
+        const haystack = [
+          row.supplier,
+          row.item,
+          row.kind,
+          row.detail,
+          row.terms,
+          row.specs,
+          row.market,
+          row.email,
+          row.telegram,
+          row.phone,
+          ...row.tags,
+        ].join(" ");
+        return finds(haystack, query);
       }),
     )
     .filter((rows) => rows.length)
     .sort((a, b) => b[0].date.localeCompare(a[0].date));
 }
+
+// How sure we are that they sell it: a price, their word, a listing, then a guess
+// from the type of shop. A no comes last.
+export const certainty = (rows: RecordLine[]) =>
+  Math.max(
+    ...rows.map((r) =>
+      r.perUnit != null
+        ? 4
+        : r.kind === "Says yes"
+          ? 3
+          : r.kind === "Public listing"
+            ? 2
+            : ["Says no", "Declined"].includes(r.kind)
+              ? 0
+              : 1,
+    ),
+  );
 
 // Compare explicit, evidence-checked unit prices only. No averages derived from
 // order totals. Keep each supplier's latest price for identical buying terms.

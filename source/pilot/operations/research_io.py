@@ -283,6 +283,14 @@ def run(data):
         with client.open(request, timeout=40) as response:
             print("HTTP", response.status)
         return
+    if action == "book":
+        # Remember suppliers from outside any request. The environment adds the token.
+        payload = json.dumps({"book": data["book"]}, ensure_ascii=False).encode()
+        request = urllib.request.Request(ORIGIN + "/api/research", data=payload,
+                                         headers={"Content-Type": "application/json"})
+        with client.open(request, timeout=40) as response:
+            print("HTTP", response.status)
+        return
     if action == "quote":
         # Save one supplier's reply and prices. The environment adds the token.
         quote = {k: data[k] for k in ("reference", "completed", "supplier", "reply",

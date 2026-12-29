@@ -60,3 +60,16 @@ export const researchCopies = sqliteTable("research_copies", {
     .notNull()
     .$type<import("../lib/research").Research>(),
 });
+
+// Suppliers known from outside the desk's requests, such as older chats. Those on
+// a request are read from the request itself.
+export const suppliers = sqliteTable("suppliers", {
+  // The name as supplierKey writes it, so one shop has one row.
+  key: text("key").primaryKey(),
+  updated: text("updated")
+    .notNull()
+    .default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
+  record: text("record", { mode: "json" })
+    .notNull()
+    .$type<import("../lib/book").KnownSupplier>(),
+});

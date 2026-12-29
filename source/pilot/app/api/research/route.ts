@@ -5,9 +5,11 @@ import {
   requests,
   researchCopies as copies,
   researchJobs as jobs,
+  suppliers,
   updates,
 } from "@/db/schema";
 import { addResearch, job, lead, report, photo, registration } from "@/lib/research";
+import { addToBook, known as knownSupplier } from "@/lib/book";
 import { supplierKey } from "@/lib/pilot";
 import { env } from "cloudflare:workers";
 import { access, hasToken } from "@/lib/operator";
@@ -22,7 +24,7 @@ const isResearcher = (req: Request) => hasToken(req, env.RESEARCH_TOKEN);
 export async function GET(req: Request) {
   if (!(await isResearcher(req))) return response(401);
   const db = getDb();
-  const [waiting, past, history] = await db.batch([
+  const [waiting, past, history, book] = await db.batch([
     db
       .select({
         reference: jobs.reference,
@@ -62,10 +64,12 @@ export async function GET(req: Request) {
       )
       .orderBy(desc(updates.created))
       .limit(500),
+    db.select({ record: suppliers.record }).from(suppliers),
   ]);
   return Response.json(
     {
       jobs: waiting,
+      book: book.map((b) => b.record),
       past: past.map((p) => ({
         reference: p.reference,
         completed: p.completed,
@@ -107,6 +111,32 @@ export async function POST(req: Request) {
     body = JSON.parse(text);
   } catch {
     return response(400);
+  }
+  // Save suppliers known from outside any request. It adds and updates, and
+  // never removes one.
+  if (body?.book !== undefined) {
+    if (!(await isResearcher(req))) return response(401);
+    const input = z.array(knownSupplier).min(1).max(80).safeParse(body.book);
+    if (!input.success) return response(422);
+    const db = getDb();
+    const rows = await db.select().from(suppliers);
+    const changed = addToBook(
+      rows.map((r) => r.record),
+      input.data,
+    );
+    if (!changed) return response(422);
+    const updated = new Date().toISOString();
+    const [first, ...rest] = changed.map((record) =>
+      db
+        .insert(suppliers)
+        .values({ key: supplierKey(record.supplier), record, updated })
+        .onConflictDoUpdate({
+          target: suppliers.key,
+          set: { record, updated },
+        }),
+    );
+    await db.batch([first, ...rest]);
+    return response(204);
   }
   const parsed = ref.safeParse(body?.reference);
   if (!parsed.success) return response(400);

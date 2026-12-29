@@ -58,6 +58,8 @@ A voice note attached to a reply can be played and turned into Khmer text on the
 
 "Add their reply" saves the words, files, prices and papers in one `POST /api/pilot`. The extra entries go in `also`, and all are saved or none. The desk no longer writes `Price record` or `For review` entries, but old ones stay valid and show in the history and in All suppliers.
 
+All suppliers also shows the supplier book: shops known from outside any request, saved by the helper's "book" action into the `suppliers` table. A new request lists the ones that sell the same goods first, best repliers first, so nobody searches for them again. Goods match on the item's name or terms, never on the category alone.
+
 ## Quotes Claude saves
 
 Suppliers answer in chats, PDFs and voice notes, and nobody types those into a form. So Claude reads the reply and saves it with the helper's "quote" action (`operations/quotes.md`), through `POST /api/quotes`: the words, the original files, and a price for each item.
