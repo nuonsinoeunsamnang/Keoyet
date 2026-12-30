@@ -255,11 +255,37 @@ try {
     body: quote,
   });
   assert.equal(saved.status, 201);
+  // Another shop shows the goods and names no price.
+  const photo = new FormData();
+  photo.append(
+    "quote",
+    JSON.stringify({
+      ...JSON.parse(quote.get("quote")),
+      id: crypto.randomUUID(),
+      supplier: "Supplier F",
+      reply: undefined,
+      offers: undefined,
+      proofs: [{ said: "Photo only, 60 cm.", about: { line: 3, photo: 0 } }],
+    }),
+  );
+  photo.append("file", new Blob([picture]), "shop.png");
+  const seen = await fetch(origin + "/api/quotes", {
+    method: "POST",
+    headers: claude,
+    body: photo,
+  });
+  assert.equal(seen.status, 201);
   await desk.reload();
   await requests.selectOption({
     label: labels.find((l) => l.startsWith("Pilot rehearsal")),
   });
   await step("3. Buyer");
+  const unpriced = desk.locator(".shortlist tr", { hasText: "Photo only" });
+  await unpriced.getByText("Price not given yet").waitFor();
+  await unpriced.getByText("Hidden from the buyer").waitFor();
+  await unpriced.getByRole("button", { name: "Ask for the price" }).click();
+  await unpriced.getByLabel("Message to Supplier F").waitFor();
+  await unpriced.getByRole("button", { name: "Ask for the price" }).click();
   for (const name of ["Supplier C", "Supplier D", "Supplier E"])
     await desk.getByText(name).filter({ visible: true }).first().waitFor();
   await desk.getByText("3 of 3 items have a price").waitFor();

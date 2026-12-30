@@ -265,6 +265,26 @@ export function shortlist(r: Inquiry, updates: Update[], now = Date.now()) {
     // all this supplier has, so it and newer prices replace what came before.
     const seen = new Map<string, Set<string>>();
     const closed = new Set<string>();
+    // Never carry an answer over to a reworded item or past a refusal, and
+    // leave out what the owner has since ruled out or taken off the supplier.
+    const stale = ({ created, entry: { supplier } }: Update) => {
+      const key = supplierKey(supplier);
+      const reply = replies.find((x) => supplierKey(x.entry.supplier) === key);
+      const picked = mine.find(
+        ({ entry: e }) =>
+          e.stage === "Match" && supplierKey(e.supplier) === key,
+      );
+      return (
+        !!closure(updates, key) ||
+        !!misfit(updates, r.reference, key) ||
+        (!!item.correctedAt &&
+          Date.parse(created) < Date.parse(item.correctedAt)) ||
+        (reply?.entry.stage === "Declined" && reply.created > created) ||
+        (!!picked &&
+          picked.created > created &&
+          !picked.entry.items!.includes(item.name))
+      );
+    };
     const rows = mine.flatMap((u) => {
       const o = u.entry.offer;
       const key = supplierKey(u.entry.supplier);
@@ -273,24 +293,7 @@ export function shortlist(r: Inquiry, updates: Update[], now = Date.now()) {
       if (!o.model) closed.add(key);
       if (o.model ? models.has(modelKey(o)) : models.size) return [];
       seen.set(key, models.add(modelKey(o)));
-      if (closure(updates, key) || misfit(updates, r.reference, key)) return [];
-      // Never carry a price over to a reworded item or past a refusal.
-      const reply = replies.find((x) => supplierKey(x.entry.supplier) === key);
-      const picked = mine.find(
-        ({ entry: e }) =>
-          e.stage === "Match" && supplierKey(e.supplier) === key,
-      );
-      if (
-        o.item !== item.name ||
-        (item.correctedAt &&
-          Date.parse(u.created) < Date.parse(item.correctedAt)) ||
-        (reply?.entry.stage === "Declined" && reply.created > u.created) ||
-        // The owner has since taken this item off the supplier.
-        (picked &&
-          picked.created > u.created &&
-          !picked.entry.items!.includes(o.item))
-      )
-        return [];
+      if (o.item !== item.name || stale(u)) return [];
       const source = paperHistory(r.reference, updates, u.entry.supplier);
       const register = onRegister(r, updates, u.entry.supplier);
       const held = papers(source, u.entry.supplier).map((p) => ({
@@ -437,12 +440,31 @@ export function shortlist(r: Inquiry, updates: Update[], now = Date.now()) {
         b.offer.currency.localeCompare(a.offer.currency) ||
         a.offer.unitPrice - b.offer.unitPrice,
     );
+    // Shops that showed the goods and have not named a price. For the owner
+    // only: there is nothing here for a buyer to choose yet.
+    const priced = new Set(rows.map((x) => supplierKey(x.supplier)));
+    const shown = new Map<string, Update[]>();
+    for (const u of mine) {
+      const { proof: p, supplier } = u.entry;
+      const key = supplierKey(supplier);
+      if (p?.line === index + 1 && !priced.has(key) && !stale(u))
+        shown.set(key, [...(shown.get(key) ?? []), u]);
+    }
+    const noPrice = [...shown.values()].flatMap((all) => {
+      const photos = all.flatMap(
+        ({ entry: { proof: p, files } }) => files?.[p!.photo ?? -1] ?? [],
+      );
+      const read = all.find((u) => u.entry.proof!.meets)?.entry.proof!.meets;
+      const { supplier, note } = all[0].entry;
+      return photos.length ? [{ supplier, note, photos, read }] : [];
+    });
     // Only the newest suggestion for an item stands.
     const [picked] = rows
       .filter((x) => x.offer.pick && !x.offer.out)
       .sort((a, b) => b.created.localeCompare(a.created));
     return {
       item,
+      noPrice,
       rows: rows.map((x) =>
         x === picked ? x : { ...x, offer: { ...x.offer, pick: undefined } },
       ),
@@ -585,7 +607,9 @@ export function buyerDocument(
     const options = buyerOptions(rows, n);
     const wanted = r.research?.photos?.find((p) => p.line === n + 1);
     const km = lang === "km" ? item.khmer : undefined;
-    const [lowest] = priceSummary([{ item, rows: options, ready: 0 }]).lowest;
+    const [lowest] = priceSummary([
+      { item, noPrice: [], rows: options, ready: 0 },
+    ]).lowest;
     // The first spelling of each name is the one shown.
     const names = new Map<string, string>();
     for (const { name } of options.flatMap((x) => readFacts(x.offer.facts)))
