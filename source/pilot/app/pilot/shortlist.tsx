@@ -224,7 +224,7 @@ export default function BuyerPanel({
               <th>Still open</th>
             </tr>
           </thead>
-          {lines.map(({ item, rows, ready }, n) => {
+          {lines.map(({ item, rows, noPrice, ready }, n) => {
             const codes = new Map(
               buyerOptions(rows, n).map((x) => [
                 x.supplier + modelKey(x.offer),
@@ -440,7 +440,52 @@ export default function BuyerPanel({
                     </tr>
                   );
                 })}
-                {!rows.length && (
+                {noPrice.map(({ supplier, note, photos, read }) => (
+                  <tr key={supplier}>
+                    <td>
+                      {photos.map((f, i) => (
+                        <Media
+                          key={i}
+                          file={f}
+                          label={item.name + " from " + supplier}
+                        />
+                      ))}
+                    </td>
+                    <td>
+                      <b>{supplier}</b>
+                      {read?.map((m) => (
+                        <small key={m.need}>
+                          {m.ok ? "✓ " : "✗ "}
+                          {m.need}: {m.because.en}
+                        </small>
+                      ))}
+                      <p>{note}</p>
+                      <small>Hidden from the buyer</small>
+                    </td>
+                    <td>
+                      <b>Price not given yet</b>
+                    </td>
+                    <td>
+                      <button
+                        className="channel"
+                        aria-expanded={asking === supplier + n}
+                        onClick={() =>
+                          ask(asking === supplier + n ? "" : supplier + n)
+                        }
+                      >
+                        Ask for the price
+                      </button>
+                      {asking === supplier + n && (
+                        <Rest
+                          request={r}
+                          history={history}
+                          supplier={supplier}
+                        />
+                      )}
+                    </td>
+                  </tr>
+                ))}
+                {!rows.length && !noPrice.length && (
                   <tr>
                     <td colSpan={4}>No price yet</td>
                   </tr>

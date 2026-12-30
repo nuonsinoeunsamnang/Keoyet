@@ -322,6 +322,38 @@ test("a price shows its photo, its proof and what is still to ask", () => {
   assert.deepEqual(dearer.gaps, []);
 });
 
+test("a shop that showed the goods without a price is listed for the owner only", () => {
+  const shown = (name, supplier = "B") =>
+    log(supplier, {
+      stage: "Proof",
+      note: "Photo, no price",
+      proof: { line: 1, photo: 0 },
+      files: [{ name, bytes: 1, path: "/" + supplier + "/" + name }],
+    });
+  const updates = [
+    ...complete("A"),
+    shown("a.jpg", "A"),
+    shown("one.jpg"),
+    shown("two.jpg"),
+    log("C", { stage: "Proof", proof: { line: 1, ask: [] } }),
+  ];
+  const { rows, noPrice, ready } = only(updates);
+  // Not one that has a price already, or one we only have questions for.
+  assert.deepEqual(
+    noPrice.map((x) => [x.supplier, x.photos.map((f) => f.name)]),
+    [["B", ["two.jpg", "one.jpg"]]],
+  );
+  assert.equal(rows.length, 1);
+  assert.equal(ready, 1);
+  assert.doesNotMatch(
+    buyerDocument(request, updates, "en", now),
+    /\/B\/|Photo, no price/,
+  );
+  // Gone once they refuse or name a price.
+  for (const next of [log("B", { stage: "Declined" }), offer("B")])
+    assert.deepEqual(only([...updates, next]).noPrice, []);
+});
+
 test("the price summary compares full dollar quotes and names what is missing", () => {
   const [fan] = request.research.items;
   const two = {
