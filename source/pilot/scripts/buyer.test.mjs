@@ -91,7 +91,6 @@ test("the buyer sees counts, never a supplier, price or note", () => {
 test("an answer stays with its questions, and a skipped one is not confirmed", () => {
   const answer = {
     page: "p1",
-    needed: true,
     picks: [{ question: 1, option: 1, text: "Slim" }],
     note: "",
   };
@@ -107,4 +106,8 @@ test("an answer stays with its questions, and a skipped one is not confirmed", (
     { name: "One", confirmed: false, text: "Guess" },
     { name: "Two", confirmed: true, text: "Other: Slim" },
   ]);
+  // Answers saved when every page first asked "still needed?" keep their meaning.
+  const bought = (needed) =>
+    answerLines({ answer: { ...answer, needed }, page: made.page }).length;
+  assert.deepEqual([bought(true), bought(false)], [2, 0]);
 });

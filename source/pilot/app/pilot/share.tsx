@@ -147,7 +147,11 @@ export default function SharePage({
       </p>
       {last && (
         <div className="answer">
-          <b>{last.answer.needed ? "The buyer answered" : "Already bought"}</b>
+          <b>
+            {last.answer.needed === false
+              ? "Already bought"
+              : "The buyer answered"}
+          </b>
           <small>
             Answered{" "}
             {new Date(last.on).toLocaleString("en-GB", {

@@ -1265,7 +1265,6 @@ try {
             id,
             answer: {
               page: pageId,
-              needed: true,
               picks: [{ question: 0, option: 1, text: "Blue" }],
               note: "",
               ...over,

@@ -203,7 +203,8 @@ export const page = z
 export const answer = z
   .object({
     page: z.string().uuid(),
-    needed: z.boolean(),
+    // Older pages asked this first. Now a page asks it like any other question.
+    needed: z.boolean().optional(),
     picks: z
       .array(
         z
