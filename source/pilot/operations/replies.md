@@ -45,6 +45,8 @@ Write the reason for each question as "If yes ..., if no ...". Samnang sees it b
 - One or two short, polite lines in the shop's language. Use their own word for the goods. Refer to the photo they sent.
 - Make it easy to answer with one word, a number or a photo: "$1,999 with the battery, correct?"
 - Never say we will order, never share another shop's price, and never name the buyer unless Samnang agreed.
+- Be warm. If we are late, open with a short apology. Say what happens next, such as "I will contact you when the buyer decides", and close with thanks.
+- Say a quote is with the buyer only when it has really been sent.
 - Say it is only a quote once in a conversation, not in every message.
 
 ## Before Samnang sees it
