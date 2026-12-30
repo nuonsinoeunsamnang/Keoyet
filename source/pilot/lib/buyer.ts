@@ -77,7 +77,7 @@ export function buyerView(
     progress: progress(r, updates),
     answer:
       last?.page === open.id
-        ? { needed: last.needed, picks: last.picks, note: last.note }
+        ? { picks: last.picks, note: last.note }
         : undefined,
   };
 }
@@ -87,7 +87,7 @@ export function answerLines({
   answer,
   page: p,
 }: NonNullable<ReturnType<typeof latestAnswer>>) {
-  if (!answer.needed) return [];
+  if (answer.needed === false) return [];
   return p.questions.map((q, n) => {
     const pick = answer.picks.find((x) => x.question === n);
     const chosen = pick && q.options[pick.option];

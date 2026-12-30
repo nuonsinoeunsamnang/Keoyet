@@ -3,15 +3,6 @@ import type { Answer, BuyerView } from "@/lib/buyer";
 import type { Text } from "@/lib/shortlist";
 
 const ui = {
-  still: {
-    en: "Do you still need these items?",
-    km: "តើនៅតែត្រូវការទំនិញទាំងនេះទេ?",
-  },
-  yes: { en: "Yes, still needed", km: "នៅត្រូវការ" },
-  no: {
-    en: "Already bought, use my next request",
-    km: "ទិញរួចហើយ សូមប្រើសំណើបន្ទាប់របស់ខ្ញុំ",
-  },
   buyer: { en: "Your photo", km: "រូបភាពរបស់បង" },
   supplier: { en: "Supplier’s photo", km: "រូបភាពអ្នកផ្គត់ផ្គង់" },
   guess: { en: "Our guess", km: "ការសន្មតរបស់យើង" },
@@ -20,7 +11,6 @@ const ui = {
     km: "យើងក៏សន្មតថា។ សូមប្រាប់យើង តែបើមានអ្វីមិនត្រឹមត្រូវ។",
   },
   other: { en: "Anything else? (optional)", km: "មានអ្វីផ្សេងទៀតទេ? (មិនចាំបាច់)" },
-  next: { en: "What do you need next?", km: "តើបងត្រូវការអ្វីបន្ទាប់?" },
   send: { en: "Send my answers", km: "ផ្ញើចម្លើយ" },
   rest: {
     en: "Send, and use your guesses for the rest",
@@ -60,9 +50,8 @@ function progressText(p: BuyerView["progress"][number]): Text {
 }
 
 type Picks = Record<number, { option: number; text: string }>;
-type Draft = { needed?: boolean; picks: Picks; note: string };
+type Draft = { picks: Picks; note: string };
 const fromAnswer = (a?: Answer): Draft => ({
-  needed: a?.needed,
   picks: Object.fromEntries(
     a?.picks.map(({ question, ...pick }) => [question, pick]) ?? [],
   ),
@@ -99,7 +88,7 @@ export default function BuyerPage({
   const [state, set] = useState<"" | "sending" | "sent" | "failed">(
     view.answer && !unsent ? "sent" : "",
   );
-  const { needed, picks, note } = draft;
+  const { picks, note } = draft;
   const t = (text: Text) => text[lang];
   function edit(change: Partial<Draft>) {
     const next = { ...draft, ...change };
@@ -115,10 +104,10 @@ export default function BuyerPage({
     set("sending");
     try {
       await send({
-        needed: needed !== false,
-        picks: Object.entries(needed === false ? {} : picks).map(
-          ([n, chosen]) => ({ question: Number(n), ...chosen }),
-        ),
+        picks: Object.entries(picks).map(([n, chosen]) => ({
+          question: Number(n),
+          ...chosen,
+        })),
         note,
       });
       keep(view.id);
@@ -127,8 +116,7 @@ export default function BuyerPage({
       set("failed");
     }
   }
-  const all =
-    needed === false || Object.keys(picks).length === view.questions.length;
+  const all = Object.keys(picks).length === view.questions.length;
   return (
     <main className="buyer" lang={lang}>
       <div className="top">
@@ -150,72 +138,57 @@ export default function BuyerPage({
       <h1>{t(view.title)}</h1>
       <p>{t(view.intro)}</p>
       <form onSubmit={submit}>
-        <fieldset className="card">
-          <legend>{t(ui.still)}</legend>
-          {([true, false] as const).map((value) => (
-            <label key={String(value)} className="option">
-              <input
-                type="radio"
-                name="needed"
-                checked={needed === value}
-                onChange={() => edit({ needed: value })}
-              />
-              <span>{t(value ? ui.yes : ui.no)}</span>
-            </label>
-          ))}
-        </fieldset>
-        {needed !== false &&
-          view.questions.map((q, n) => (
-            <fieldset key={n} className="card">
-              <legend>
-                <small>
-                  {n + 1}. {t(q.name)}
-                </small>
-                {t(q.ask)}
-              </legend>
-              {!!q.photos.length && (
-                <div className="photos">
-                  {q.photos.map((x, i) => (
-                    <figure key={i}>
-                      <img src={x.src} alt="" />
-                      <figcaption>{t(ui[x.from])}</figcaption>
-                    </figure>
-                  ))}
-                </div>
-              )}
-              <p>{t(q.why)}</p>
-              {q.options.map((o, i) => (
-                <label key={i} className="option">
-                  <input
-                    type="radio"
-                    name={"q" + n}
-                    checked={picks[n]?.option === i}
-                    onChange={() => pick(n, i)}
-                  />
-                  <span>
-                    {t(o.label)}
-                    {i === 0 && <em>{t(ui.guess)}</em>}
-                  </span>
-                </label>
-              ))}
-              {q.options.map(
-                (o, i) =>
-                  o.prompt &&
-                  picks[n]?.option === i && (
-                    <label key={i}>
-                      {t(o.prompt)}
-                      <textarea
-                        maxLength={500}
-                        rows={2}
-                        value={picks[n].text}
-                        onChange={(e) => pick(n, i, e.target.value)}
-                      />
-                    </label>
-                  ),
-              )}
-            </fieldset>
-          ))}
-        {needed !== false && !!view.assumed.length && (
+        {view.questions.map((q, n) => (
+          <fieldset key={n} className="card">
+            <legend>
+              <small>
+                {n + 1}. {t(q.name)}
+              </small>
+              {t(q.ask)}
+            </legend>
+            {!!q.photos.length && (
+              <div className="photos">
+                {q.photos.map((x, i) => (
+                  <figure key={i}>
+                    <img src={x.src} alt="" />
+                    <figcaption>{t(ui[x.from])}</figcaption>
+                  </figure>
+                ))}
+              </div>
+            )}
+            <p>{t(q.why)}</p>
+            {q.options.map((o, i) => (
+              <label key={i} className="option">
+                <input
+                  type="radio"
+                  name={"q" + n}
+                  checked={picks[n]?.option === i}
+                  onChange={() => pick(n, i)}
+                />
+                <span>
+                  {t(o.label)}
+                  {i === 0 && <em>{t(ui.guess)}</em>}
+                </span>
+              </label>
+            ))}
+            {q.options.map(
+              (o, i) =>
+                o.prompt &&
+                picks[n]?.option === i && (
+                  <label key={i}>
+                    {t(o.prompt)}
+                    <textarea
+                      maxLength={500}
+                      rows={2}
+                      value={picks[n].text}
+                      onChange={(e) => pick(n, i, e.target.value)}
+                    />
+                  </label>
+                ),
+            )}
+          </fieldset>
+        ))}
+        {!!view.assumed.length && (
           <div className="card">
             <b>{t(ui.assumed)}</b>
             <ul className="assumed">
@@ -226,7 +199,7 @@ export default function BuyerPage({
           </div>
         )}
         <label>
-          {t(needed === false ? ui.next : ui.other)}
+          {t(ui.other)}
           <textarea
             maxLength={1000}
             rows={2}
