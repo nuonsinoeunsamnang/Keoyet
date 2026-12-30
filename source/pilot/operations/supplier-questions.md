@@ -32,6 +32,7 @@ Shops ask these whatever the item is: how many, where to deliver, by what date, 
 | Cargo tricycles | Pedal, electric or petrol, bed size, load | Battery included, box height, road papers |
 | Carts and other metalwork | Outside size, material, wheel size, load | Metal thickness; one drawing with sizes on it |
 | Hand tools | Length, material, how it grips | Similar tools share one name, so send the photo |
+| Ladders | Type, length closed and open, rail material, load | Fiberglass or aluminium; the rungs in the photo give a rough length |
 
 ## Keep it true
 
