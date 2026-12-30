@@ -34,7 +34,7 @@ Then choose one move:
 | Tell the buyer | The open point is a difference to accept |
 | Wait | The last message is ours and the time to follow up has not come. Or we said we are waiting for the buyer, and they only said yes or thanks |
 | Call | They have not opened our message. Another message will not help |
-| Offer another way | They said no to the exact item, or it is out of stock, and we have not yet asked about a version or type that would do the same job. Describe the job, ask once, and in the same message ask who else makes it if they cannot |
+| Offer another way | They said no to the exact item, or it is out of stock, and we have not yet asked about a version or type that would do the same job. If its website or catalog lists one, ask about that item by name. Otherwise describe the job. Ask once, and in the same message ask who else makes it if they cannot |
 | Close | They said no to that too, or cannot beat an option we have. Give one true reason |
 
 Write the reason for each question as "If yes ..., if no ...". Samnang sees it beside the draft. A question without a reason is not sent. Never ask because a field is empty.
