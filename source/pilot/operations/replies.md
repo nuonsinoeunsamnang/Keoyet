@@ -32,7 +32,7 @@ Then choose one move:
 | Answer | They asked us something. Answer it first, from "specs" and "questions", and say when it is our guess |
 | Update | They gave everything, or want news. Thank them, say we are comparing, ask nothing. Never ask again for a price or quantity already in the chat. One exception: if the register check found nothing, ask whether the shop is registered and under what company name |
 | Tell the buyer | The open point is a difference to accept |
-| Wait | The last message is ours and the time to follow up has not come |
+| Wait | The last message is ours and the time to follow up has not come. Or we said we are waiting for the buyer, and they only said yes or thanks |
 | Call | They have not opened our message. Another message will not help |
 | Offer another way | They said no to the exact item, and we have not yet asked about a version or type that would do the same job. Describe the job, ask once, and in the same message ask who else makes it if they cannot |
 | Close | They said no to that too, or cannot beat an option we have. Give one true reason |
