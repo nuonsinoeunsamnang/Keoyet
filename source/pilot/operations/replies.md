@@ -28,7 +28,7 @@ Then choose one move:
 
 | Move | When |
 | --- | --- |
-| Ask | One question passed. Two at most. For a price that was only spoken, list what we noted so the shop can confirm it in one go. If it gave the fact for another model, ask whether this one is the same |
+| Ask | One question passed. Two at most. If the option we want to show has a price that was only spoken, list what we noted so the shop can confirm it in one go. Leave a second choice alone until it is needed. If it gave the fact for another model, ask whether this one is the same |
 | Answer | They asked us something. Answer it first, from "specs" and "questions", and say when it is our guess |
 | Update | They gave everything, or want news. Thank them, say we are comparing, ask nothing. Never ask again for a price or quantity already in the chat. One exception: if the register check found nothing, ask whether the shop is registered and under what company name |
 | Tell the buyer | The open point is a difference to accept |
