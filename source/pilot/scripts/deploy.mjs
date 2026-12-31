@@ -100,6 +100,7 @@ writeFileSync(
     compatibility_flags: ["nodejs_compat"],
     workers_dev: true,
     preview_urls: false,
+    observability: { enabled: true },
     assets: { directory: "dist/client", run_worker_first: ["/api/*"] },
     d1_databases: [
       {

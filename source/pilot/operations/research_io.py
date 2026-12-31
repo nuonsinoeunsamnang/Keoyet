@@ -61,14 +61,28 @@ def unpack(path):
                   if not i.is_dir() and not i.filename.startswith("__MACOSX/")]
         if any(i.filename in ("[Content_Types].xml", "mimetype") for i in inside):
             return None
-        if len(inside) > 60 or sum(i.file_size for i in inside) > 200 * 1024 * 1024:
+        limit = 200 * 1024 * 1024
+        if len(inside) > 60 or sum(i.file_size for i in inside) > limit:
             raise ValueError("ZIP too large to open at once")
         found = []
+        total = 0
         for i in inside:
             suffix = re.sub(r"[^a-z0-9.]", "", os.path.splitext(i.filename)[1].lower())
             name = "file-" + uuid.uuid4().hex[:8] + suffix
-            with open(name, "wb") as f:
-                f.write(archive.read(i))
+            try:
+                with archive.open(i) as src, open(name, "wb") as f:
+                    while chunk := src.read(65536):
+                        total += len(chunk)
+                        if total > limit:
+                            raise ValueError("ZIP too large to open at once")
+                        f.write(chunk)
+            except Exception:
+                if os.path.exists(name):
+                    os.remove(name)
+                for prev, _ in found:
+                    if os.path.exists(prev):
+                        os.remove(prev)
+                raise
             found.append((name, os.path.basename(i.filename)))
         return found
 
