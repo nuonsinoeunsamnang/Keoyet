@@ -40,6 +40,14 @@ const fail = (error: string, status = 400) =>
   Response.json({ error }, { status });
 const ok = (reference: string) =>
   Response.json({ reference }, { headers: { "Cache-Control": "no-store" } });
+const errorCode = (err: unknown) => {
+  if (!err || typeof err !== "object") return "unknown";
+  const e = err as { code?: unknown; name?: unknown; cause?: { code?: unknown } };
+  const raw = e.cause?.code ?? e.code ?? e.name;
+  return typeof raw === "string" && /^[A-Za-z0-9_.:-]{1,48}$/.test(raw)
+    ? raw
+    : "unknown";
+};
 export async function POST(request: Request) {
   const origin = request.headers.get("origin");
   const fromPages =
@@ -86,15 +94,21 @@ async function acceptRequest(request: Request) {
       .from(requests)
       .where(eq(requests.submissionId, spec.submissionId))
       .get();
-  const previous = await lookup();
-  if (previous) return ok(previous.reference);
-  const reference =
-    "KY-" + crypto.randomUUID().replaceAll("-", "").slice(0, 10).toUpperCase();
   let uploaded: StoredFile[] = [];
+  let stage: "db_read" | "r2_put" | "db_write" = "db_read";
+  let reference = "";
   try {
+    const previous = await lookup();
+    if (previous) return ok(previous.reference);
+    reference =
+      "KY-" + crypto.randomUUID().replaceAll("-", "").slice(0, 10).toUpperCase();
     // These private retrieval paths exist only in the owner's database. They
     // are never returned in the receipt or derived from a public reference.
-    if (files.length) uploaded = await storeFiles(env.BUCKET!, files);
+    if (files.length) {
+      stage = "r2_put";
+      uploaded = await storeFiles(env.BUCKET!, files);
+    }
+    stage = "db_write";
     const write = db
       .insert(requests)
       .values({ ...spec, reference, files: uploaded });
@@ -107,9 +121,16 @@ async function acceptRequest(request: Request) {
           .values({ reference, writeKey: crypto.randomUUID() }),
       ]);
     return ok(reference);
-  } catch {
+  } catch (err) {
+    console.error(
+      JSON.stringify({
+        event: "intake_save_failed",
+        stage,
+        code: errorCode(err),
+      }),
+    );
     const saved = await lookup().catch(() => undefined);
-    if (saved?.reference === reference) return ok(reference);
+    if (reference && saved?.reference === reference) return ok(reference);
     if (uploaded.length) await removeFiles(env.BUCKET!, uploaded);
     return saved ? ok(saved.reference) : fail("unavailable", 503);
   }

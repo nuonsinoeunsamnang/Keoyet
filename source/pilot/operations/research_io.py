@@ -234,11 +234,28 @@ def contact_sheet(client, rows):
         return sheet
 
 
+def heartbeat(client, fail=False):
+    """Ping the optional dead-man switch URL only when a run finishes (or fails)."""
+    url = os.environ.get("KEOYET_HEALTHCHECK_URL", "").strip()
+    if not url:
+        print("heartbeat skipped")
+        return
+    if not url.startswith("https://") or re.search(r"[\s\x00-\x1f\x7f]", url):
+        raise ValueError()
+    target = url.rstrip("/") + ("/fail" if fail else "")
+    request = urllib.request.Request(target, data=b"", method="POST")
+    with client.open(request, timeout=10) as response:
+        print("heartbeat HTTP", response.status)
+
+
 def run(data):
     client = urllib.request.build_opener(FixedOrigin)
     # Cloudflare refuses the default Python name.
     client.addheaders = [("User-Agent", "keoyet-research")]
     action = data["action"]
+    if action == "heartbeat":
+        heartbeat(client, bool(data.get("fail")))
+        return
     if action == "register":
         print(json.dumps(registry.register(client, data), ensure_ascii=False))
         return
