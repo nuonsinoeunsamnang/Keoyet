@@ -13,6 +13,7 @@
     "test": "node --test source/pages.test.mjs source/pilot/scripts/*.test.mjs",
     "test:api": "cd source/pilot && node scripts/pilot-integration.mjs",
     "test:browser": "cd source/pilot && node scripts/journey.mjs",
+    "check:design": "cd source/pilot && node scripts/check-design.mjs",
     "deploy": "cd source/pilot && node scripts/deploy.mjs"
   },
   "dependencies": {

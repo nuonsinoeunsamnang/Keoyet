@@ -1,8 +1,7 @@
 .kyops {
   min-height: 100svh;
-  background: #f5f8fc;
-  color: var(--text);
-  --ink: #164fcf;
+  background: var(--surface);
+  color: var(--ink);
   overflow-wrap: anywhere;
 }
 .kyops header,
@@ -22,22 +21,22 @@
   flex-wrap: wrap;
 }
 .kyops header {
-  background: white;
-  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
   padding: 17px max(5%, calc((100% - 1160px) / 2));
 }
 .kyops header div {
-  font-size: 1.35rem;
-  font-weight: 720;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
   letter-spacing: -0.055em;
 }
 .kyops header span {
   padding-left: 16px;
-  border-left: 1px solid var(--border);
-  font-size: 1rem;
+  border-left: 1px solid var(--line);
+  font-size: var(--text-md);
   letter-spacing: -0.02em;
-  color: var(--sub);
-  font-weight: 500;
+  color: var(--ink-muted);
+  font-weight: var(--weight-medium);
 }
 .kyops .frame {
   width: min(1160px, 92%);
@@ -45,38 +44,39 @@
   padding: 36px 0 80px;
 }
 .kyops h1 {
-  font-size: clamp(1.8rem, 4vw, 2.4rem);
+  font-size: var(--text-2xl);
   line-height: 1.2;
-  font-weight: 650;
+  font-weight: var(--weight-semibold);
   letter-spacing: -0.05em;
 }
 .kyops h2 {
-  font-size: 1.55rem;
+  font-size: var(--text-xl);
   margin: 7px 0;
-  font-weight: 650;
+  font-weight: var(--weight-semibold);
   letter-spacing: -0.03em;
 }
 .kyops h3 {
-  font-size: 1.18rem;
+  font-size: var(--text-lg);
   letter-spacing: -0.025em;
 }
 .kyops h3 span,
 .kyops p,
 .kyops small,
 .kyops .toolbar button:not(.action) {
-  color: var(--sub);
+  color: var(--ink-muted);
 }
 .kyops small {
-  font-size: 0.82rem;
+  font-size: var(--text-xs);
   display: block;
 }
 .kyops a,
 .kyops button,
 .kyops summary {
   cursor: pointer;
-  color: var(--ink);
-  font-size: 0.925rem;
-  font-weight: 580;
+  color: var(--brand);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  min-height: 44px;
   display: inline-flex;
   gap: 7px;
   align-items: center;
@@ -88,21 +88,21 @@
   text-decoration: underline;
 }
 .kyops .action {
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   padding: 11px 17px;
-  color: white;
-  background: var(--blue);
+  color: var(--bg);
+  background: var(--brand);
 }
 .kyops .action:hover {
-  background: var(--ink);
+  background: var(--brand);
   text-decoration: none;
 }
 .kyops .gate,
 .kyops section {
-  background: white;
-  border: 1px solid var(--border);
-  border-radius: 18px;
-  box-shadow: 0 3px 8px #182d4a04;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: 0 3px 8px color-mix(in srgb, var(--ink) 4%, transparent);
 }
 .kyops .gate {
   width: min(450px, 92%);
@@ -114,37 +114,51 @@
 }
 .kyops .stamp {
   margin: auto;
-  background: #eaf2ff;
+  background: var(--brand-soft);
   padding: 16px;
-  border-radius: 18px;
-  color: var(--blue);
-  font-size: 1.5rem;
+  border-radius: var(--radius-md);
+  color: var(--brand);
+  font-size: var(--text-xl);
 }
 .kyops em {
   font-style: normal;
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   padding: 3px 9px;
-  background: #e6edff;
-  color: #1445ae;
-  font-size: 0.875rem;
-  font-weight: 560;
+  background: var(--brand-soft);
+  color: var(--brand-deep);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
   width: fit-content;
 }
 .kyops .registration.confirmed {
-  background: #dcf5e6;
-  color: #11603a;
+  background: var(--ok-soft);
+  color: var(--ok);
 }
 .kyops .registration.likely {
-  background: #fff6e1;
-  color: #72490f;
+  background: var(--warn-soft);
+  color: var(--warn);
 }
-.kyops .registration.not,
+.kyops .registration.likely::before {
+  content: "~ ";
+}
+.kyops .registration.not {
+  background: var(--warn-soft);
+  color: var(--warn);
+  border: 1px dashed var(--control);
+}
+.kyops .registration.not::before {
+  content: "△ ";
+}
 .kyops .registration.unchecked {
-  background: #eceff4;
-  color: #4a5568;
+  background: var(--surface);
+  color: var(--ink-muted);
+  border: 1px dashed var(--control);
+}
+.kyops .registration.unchecked::before {
+  content: "○ ";
 }
 .kyops section {
   padding: clamp(18px, 3vw, 32px);
@@ -161,7 +175,7 @@
   overflow-wrap: anywhere;
 }
 .kyops .bar {
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--line);
   padding: 24px 0 12px;
   margin-top: 24px;
 }
@@ -169,8 +183,8 @@
 .kyops form {
   margin: 16px 0;
   padding: 20px;
-  border: 1px solid var(--border);
-  border-radius: 13px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
 }
 .kyops .line {
   flex-wrap: wrap;
@@ -182,16 +196,16 @@
 }
 .kyops article p {
   padding: 12px 15px;
-  background: #f2f6fc;
-  border-radius: 8px;
-  color: #344663;
+  background: var(--surface);
+  border-radius: var(--radius-sm);
+  color: var(--ink-muted);
 }
 .kyops article button {
   margin-top: 15px;
 }
 .kyops details,
 .kyops .log {
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--line);
   padding-top: 14px;
 }
 .kyops form,
@@ -203,26 +217,26 @@
   grid-template-columns: 1fr 1fr;
 }
 .kyops form label {
-  font-size: 0.9rem;
-  font-weight: 550;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
   min-width: 0;
 }
 .kyops form :is(input:not([type="checkbox"]), textarea, select) {
-  color: var(--text);
+  color: var(--ink);
   margin-top: 5px;
-  background: white;
+  background: var(--bg);
   display: block;
   width: 100%;
-  font-size: 1rem;
-  font-weight: 400;
-  border: 1px solid #c9d3e2;
-  border-radius: 8px;
+  font-size: var(--text-md);
+  font-weight: var(--weight-regular);
+  border: 1px solid var(--control);
+  border-radius: var(--radius-sm);
   padding: 9px 11px;
   resize: vertical;
 }
 .kyops [role="status"]:not(:empty) {
   padding: 12px 0;
-  font-weight: 560;
+  font-weight: var(--weight-medium);
 }
 @media (max-width: 760px) {
   .kyops .pair {
@@ -251,7 +265,7 @@
 }
 .kyops .sourcing .part {
   padding: 16px 0;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--line);
 }
 .kyops .sourcing .part p,
 .kyops .sourcing .match {
@@ -264,9 +278,9 @@
 .kyops .sourcing .ask {
   margin: 16px 0;
   padding: 15px;
-  border-radius: 10px;
-  background: #fff6e1;
-  color: #72490f;
+  border-radius: var(--radius-sm);
+  background: var(--warn-soft);
+  color: var(--warn);
 }
 .kyops .sourcing ul {
   margin: 4px 0 0;
@@ -283,8 +297,8 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 0.9rem;
-  color: var(--sub);
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
 }
 .kyops .sourcing .match p {
   margin: 8px 0 14px;
@@ -293,8 +307,8 @@
   display: block;
   width: 100%;
   padding: 10px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  border: 1px solid var(--control);
+  border-radius: var(--radius-sm);
   margin-top: 12px;
   resize: vertical;
 }
@@ -306,23 +320,19 @@
   gap: 10px;
 }
 .kyops .sourcing fieldset legend {
-  font-weight: bold;
+  font-weight: var(--weight-semibold);
   margin-bottom: 10px;
 }
 .kyops .sourcing details textarea[hidden] {
   display: none;
 }
-.kyops .sourcing [lang="km"] {
-  line-height: 1.85;
-  letter-spacing: normal;
-}
 .kyops .sourcing details [aria-pressed] {
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   padding: 5px 12px;
 }
 .kyops .sourcing details [aria-pressed="true"] {
-  background: #e6efff;
-  color: #143b93;
+  background: var(--brand-soft);
+  color: var(--brand-deep);
 }
 .kyops .sourcing .photos {
   flex-wrap: wrap;
@@ -330,11 +340,11 @@
 }
 .kyops .sourcing .photos a {
   flex-direction: column;
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
   padding: 10px;
   max-width: 100%;
-  font-size: 0.82rem;
+  font-size: var(--text-xs);
 }
 .kyops .sourcing .photos img {
   object-fit: contain;
@@ -393,8 +403,8 @@
 .kyops .catalog input[type="search"] {
   width: 100%;
   padding: 12px 15px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  border: 1px solid var(--control);
+  border-radius: var(--radius-sm);
   margin: 16px 0;
 }
 .kyops .catalog > select {
@@ -402,9 +412,9 @@
   max-width: 100%;
   min-height: 44px;
   padding: 0 12px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: #fff;
+  border: 1px solid var(--control);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
 }
 .kyops .catalog details {
   margin-top: 14px;
@@ -413,12 +423,12 @@
   width: 100%;
   justify-content: space-between;
   text-align: left;
-  font-size: 1rem;
+  font-size: var(--text-md);
 }
 .kyops .catalog summary span {
-  color: var(--sub);
-  font-weight: 400;
-  font-size: 0.9rem;
+  color: var(--ink-muted);
+  font-weight: var(--weight-regular);
+  font-size: var(--text-sm);
   flex-shrink: 0;
 }
 .kyops .catalog summary::before {
@@ -432,18 +442,18 @@
 }
 .kyops .catalog summary small {
   display: block;
-  font-weight: 400;
+  font-weight: var(--weight-regular);
 }
 .kyops .catalog article strong {
   display: block;
   margin: 12px 0;
-  color: #0c6755;
+  color: var(--ok);
 }
 .kyops .catalog article .line button {
   margin: 0;
 }
 .kyops .outreach {
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--line);
   padding-top: 14px;
   margin-top: 14px;
 }
@@ -465,16 +475,16 @@
   margin-bottom: 10px;
 }
 .kyops .channel {
-  min-height: 40px;
+  min-height: 44px;
   padding: 8px 12px;
-  background: #edf4ff;
-  border: 1px solid #d1e1ff;
-  border-radius: 9px;
+  background: var(--brand-soft);
+  border: 1px solid var(--brand-soft);
+  border-radius: var(--radius-sm);
   max-width: 100%;
   overflow-wrap: anywhere;
 }
 .kyops .channel:hover {
-  background: #deebff;
+  background: var(--brand-soft);
   text-decoration: none;
 }
 .kyops button:disabled {
@@ -483,8 +493,8 @@
 }
 .kyops .voice {
   padding: 14px;
-  background: #f5f8fc;
-  border-radius: 10px;
+  background: var(--surface);
+  border-radius: var(--radius-sm);
   margin: 12px 0;
 }
 .kyops .voice audio {
@@ -518,8 +528,8 @@
   place-items: center;
   width: 136px;
   height: 100px;
-  border: 1px dashed #c9d3e2;
-  border-radius: 8px;
+  border: 1px dashed var(--control);
+  border-radius: var(--radius-sm);
 }
 .kyops .shortlist .picture {
   display: block;
@@ -534,9 +544,9 @@
   width: 136px;
   height: 100px;
   object-fit: contain;
-  background: white;
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
 }
 .kyops .shortlist .wanted {
   margin-bottom: 8px;
@@ -553,10 +563,10 @@
   padding: 12px;
   text-align: center;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
 }
 .kyops .shortlist dialog::backdrop {
-  background: #0a1832b3;
+  background: color-mix(in srgb, var(--ink) 70%, transparent);
 }
 .kyops .shortlist dialog img {
   display: block;
@@ -592,7 +602,7 @@
 }
 .kyops .shortlist .model {
   display: block;
-  font-weight: 500;
+  font-weight: var(--weight-medium);
 }
 .kyops .shortlist td .line {
   margin-top: 8px;
@@ -602,32 +612,33 @@
   min-width: 0;
 }
 .kyops .shortlist [data-out="true"] td:not(:last-child) {
-  opacity: 0.55;
+  color: var(--ink-muted);
+  text-decoration: line-through;
 }
 .kyops .shortlist iframe {
   width: 100%;
   height: 460px;
   margin-top: 12px;
-  background: white;
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
 }
 .kyops .choose-lang button {
   padding: 6px 10px;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
 }
 .kyops .choose-lang [aria-pressed="true"] {
-  background: #e6efff;
-  color: #143b93;
+  background: var(--brand-soft);
+  color: var(--brand-deep);
 }
 .kyops .comparisons {
   padding: 16px;
-  background: #f3f7fc;
-  border-radius: 12px;
+  background: var(--surface);
+  border-radius: var(--radius-md);
   margin-bottom: 22px;
 }
 .kyops .comparisons h3 {
-  font-weight: 630;
+  font-weight: var(--weight-semibold);
   margin-bottom: 5px;
 }
 .kyops .comparisons p,
@@ -639,8 +650,8 @@
   gap: 10px;
 }
 .kyops .comparisons summary strong {
-  color: #0c6755;
-  font-size: 0.9rem;
+  color: var(--ok);
+  font-size: var(--text-sm);
 }
 .kyops .comparisons summary b {
   min-width: min(100%, 170px);
@@ -649,7 +660,7 @@
   display: block;
   margin-top: 12px;
   width: 100%;
-  accent-color: var(--blue);
+  accent-color: var(--brand);
 }
 .kyops .voice .voice-credit {
   margin-top: 10px;
@@ -674,9 +685,9 @@
   height: 20px;
 }
 .kyops .ready {
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: white;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--bg);
   padding: 14px 18px;
   margin: 16px 0;
 }
@@ -694,8 +705,8 @@
   padding: 0;
 }
 .kyops .ready fieldset {
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
 }
 .kyops .outreach .ask p {
   background: none;
@@ -719,12 +730,12 @@
   min-width: 0;
   max-width: 100%;
   padding: 10px 12px;
-  border: 1px solid #c9d3e2;
-  border-radius: 10px;
-  background: white;
-  color: var(--text);
+  border: 1px solid var(--control);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--ink);
   font: inherit;
-  font-weight: 560;
+  font-weight: var(--weight-medium);
 }
 .kyops .toolbar {
   margin-bottom: 18px;
@@ -738,7 +749,7 @@
   align-items: stretch;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   margin-bottom: 26px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--line);
 }
 .kyops nav button {
   display: flex;
@@ -748,19 +759,19 @@
   gap: 2px;
   padding: 4px 12px 14px;
   text-align: left;
-  color: var(--sub);
+  color: var(--ink-muted);
   border-bottom: 3px solid transparent;
 }
 .kyops nav button:hover {
   text-decoration: none;
-  color: var(--ink);
+  color: var(--brand);
 }
 .kyops nav button[aria-pressed="true"] {
-  color: var(--text);
-  border-color: var(--blue);
+  color: var(--ink);
+  border-color: var(--brand);
 }
 .kyops nav b {
-  font-size: 1.05rem;
+  font-size: var(--text-md);
 }
 .kyops .suppliers {
   display: grid;
@@ -773,9 +784,9 @@
 }
 .kyops h4 {
   margin: 20px 0 6px;
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--sub);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  color: var(--ink-muted);
 }
 .kyops .names button {
   display: block;
@@ -783,26 +794,26 @@
   padding: 9px 12px;
   text-align: left;
   color: inherit;
-  border-radius: 9px;
+  border-radius: var(--radius-sm);
 }
 .kyops .names button:hover {
-  background: #f1f5fb;
+  background: var(--surface);
   text-decoration: none;
 }
 .kyops .names button[aria-pressed="true"] {
-  background: #e6efff;
+  background: var(--brand-soft);
 }
 .kyops .names small {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-weight: 400;
+  font-weight: var(--weight-regular);
 }
 .kyops .names .add {
   display: flex;
   justify-content: flex-start;
   margin-top: 14px;
-  color: var(--ink);
+  color: var(--brand);
 }
 .kyops .back {
   display: none;
@@ -822,9 +833,9 @@
 .kyops .supplier p.missing {
   margin: 14px 0;
   padding: 10px 14px;
-  border-radius: 9px;
-  background: #fff6e1;
-  color: #72490f;
+  border-radius: var(--radius-sm);
+  background: var(--warn-soft);
+  color: var(--warn);
 }
 .kyops .modes {
   display: grid;
@@ -832,18 +843,18 @@
   gap: 4px;
   margin: 18px 0;
   padding: 4px;
-  border-radius: 11px;
-  background: #eef3fa;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
 }
 .kyops .modes button {
   padding: 9px;
-  border-radius: 8px;
-  color: var(--sub);
+  border-radius: var(--radius-sm);
+  color: var(--ink-muted);
 }
 .kyops .modes button[aria-pressed="true"] {
-  background: white;
-  color: var(--ink);
-  box-shadow: 0 1px 4px #182d4a24;
+  background: var(--bg);
+  color: var(--brand);
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--ink) 14%, transparent);
 }
 .kyops .choices {
   justify-content: space-between;
@@ -858,13 +869,9 @@
   display: block;
   width: 100%;
   padding: 12px 14px;
-  border: 1px solid #c9d3e2;
-  border-radius: 10px;
+  border: 1px solid var(--control);
+  border-radius: var(--radius-sm);
   resize: vertical;
-}
-.kyops [lang="km"] {
-  letter-spacing: normal;
-  line-height: 1.85;
 }
 .kyops .supplier form {
   margin: 0;
@@ -880,12 +887,12 @@
   margin: 0;
   padding: 14px 0 0;
   border: 0;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--line);
 }
 .kyops .supplier legend {
   float: left;
   width: 100%;
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
 }
 .kyops .price {
   display: grid;
@@ -901,18 +908,22 @@
 }
 .kyops .wanted {
   margin: 14px 0;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--line);
 }
 .kyops .wanted > div:not([role="status"]) {
   padding: 12px 0;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--line);
 }
 .kyops .wanted [role="group"] .line {
   margin-top: 8px;
 }
 .kyops em[data-none="true"]:not([data-ok]) {
-  color: #4a5568;
-  background: #eceff4;
+  color: var(--ink-muted);
+  background: var(--surface);
+  border: 1px dashed var(--control);
+}
+.kyops em[data-none="true"]:not([data-ok])::before {
+  content: "○ ";
 }
 .kyops .have {
   margin: 20px 0;
@@ -921,12 +932,18 @@
   margin-top: 10px;
 }
 .kyops em[data-ok="true"] {
-  color: #0c6755;
-  background: #e4f8ef;
+  color: var(--ok);
+  background: var(--ok-soft);
+}
+.kyops em[data-ok="true"]::before {
+  content: "✓ ";
 }
 .kyops em[data-ok="false"] {
-  color: #85500a;
-  background: #fff5da;
+  color: var(--warn);
+  background: var(--warn-soft);
+}
+.kyops em[data-ok="false"]::before {
+  content: "△ ";
 }
 .kyops .supplier > details {
   border-bottom: 0;
@@ -944,17 +961,17 @@
   width: 100%;
   min-width: 620px;
   border-collapse: collapse;
-  font-size: 0.95rem;
+  font-size: var(--text-sm);
 }
 .kyops :is(th, td) {
   padding: 10px 12px 10px 0;
   text-align: left;
   vertical-align: top;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--line);
 }
 .kyops thead th {
-  font-size: 0.85rem;
-  color: var(--sub);
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
 }
 .kyops tbody th {
   padding-top: 20px;
@@ -986,7 +1003,7 @@
     padding: 0 4px 10px;
   }
   .kyops nav b {
-    font-size: 0.95rem;
+    font-size: var(--text-sm);
   }
   .kyops .suppliers {
     display: block;
@@ -1015,20 +1032,20 @@
   flex: 1 1 220px;
   min-width: 0;
   padding: 9px 11px;
-  border: 1px solid #c9d3e2;
-  border-radius: 8px;
+  border: 1px solid var(--control);
+  border-radius: var(--radius-sm);
 }
 .kyops .answer {
   margin-top: 12px;
   padding: 14px;
-  border-radius: 10px;
-  background: #e9f7ef;
+  border-radius: var(--radius-sm);
+  background: var(--ok-soft);
 }
 .kyops .ready iframe {
   display: block;
   width: min(390px, 100%);
   height: 640px;
   margin: 12px auto 0;
-  border: 1px solid var(--border);
-  border-radius: 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
 }

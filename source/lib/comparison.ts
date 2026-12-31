@@ -1,50 +1,51 @@
 import type { L } from "../app/site";
+
 export type SampleOffer = {
   id: string;
+  en: string;
+  km: string;
   stock: number;
   unit: number;
-  shipping: number | null;
-  mocChecked: boolean;
-  patent: "2026" | "missing";
-  invoice: "vat" | "commercial" | "unknown";
-  payment: "net15" | "deposit50" | "unknown";
-  quoteAttached: boolean;
+  registered: boolean;
+  tax2026: boolean;
+  vat: "yes" | "no" | "unknown";
 };
+
+export const wantedQty = 30;
+
 export const offers: SampleOffer[] = [
   {
     id: "A",
-    stock: 40,
-    unit: 130,
-    shipping: 0,
-    mocChecked: true,
-    patent: "2026",
-    invoice: "vat",
-    payment: "net15",
-    quoteAttached: true,
+    en: "Shop A",
+    km: "ហាង ក",
+    stock: 30,
+    unit: 55,
+    registered: true,
+    tax2026: true,
+    vat: "yes",
   },
   {
     id: "B",
-    stock: 40,
-    unit: 122,
-    shipping: 160,
-    mocChecked: true,
-    patent: "2026",
-    invoice: "commercial",
-    payment: "deposit50",
-    quoteAttached: true,
+    en: "Shop B",
+    km: "ហាង ខ",
+    stock: 30,
+    unit: 52.6666667,
+    registered: true,
+    tax2026: true,
+    vat: "no",
   },
   {
     id: "C",
+    en: "Shop C",
+    km: "ហាង គ",
     stock: 12,
-    unit: 115,
-    shipping: null,
-    mocChecked: true,
-    patent: "missing",
-    invoice: "unknown",
-    payment: "unknown",
-    quoteAttached: false,
+    unit: 49,
+    registered: true,
+    tax2026: false,
+    vat: "unknown",
   },
 ];
+
 export const total = (o: SampleOffer) =>
-  o.shipping === null || o.stock < 40 ? null : o.unit * 40 + o.shipping;
-export const name = (l: L, id: string) => l("Supplier ", "អ្នកផ្គត់ផ្គង់ ") + id;
+  o.stock < wantedQty ? null : Math.round(o.unit * wantedQty);
+export const name = (l: L, o: SampleOffer) => l(o.en, o.km);

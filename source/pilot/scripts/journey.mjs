@@ -59,7 +59,7 @@ try {
 
   const site = await open("/");
   await fits(site, "site");
-  await site.locator(".hero .primary").click();
+  await site.locator("[data-open-form]").first().click();
   await site.locator("#brief").fill("12 office chairs");
   // One refused file never costs the buyer the good ones.
   const file = (name) => ({ name, mimeType: "", buffer: Buffer.from("x") });

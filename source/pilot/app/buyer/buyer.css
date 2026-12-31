@@ -6,11 +6,6 @@
   gap: 16px;
   overflow-wrap: anywhere;
 }
-.buyer[lang="km"],
-.buyer [lang="km"] {
-  line-height: 1.8;
-  letter-spacing: normal;
-}
 .buyer .top,
 .buyer .progress li {
   display: flex;
@@ -22,20 +17,20 @@
   max-width: 100%;
 }
 .buyer h1 {
-  font-size: 1.6rem;
+  font-size: var(--text-xl);
   line-height: 1.35;
-  font-weight: 650;
+  font-weight: var(--weight-semibold);
 }
 .buyer h2,
 .buyer legend {
-  font-size: 1.1rem;
-  font-weight: 650;
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
 }
 .buyer p,
 .buyer footer,
 .buyer legend small,
 .buyer figcaption {
-  color: var(--sub);
+  color: var(--ink-muted);
 }
 .buyer form,
 .buyer .card {
@@ -46,9 +41,9 @@
   margin: 0;
   padding: 16px;
   min-width: 0;
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  background: white;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--bg);
 }
 .buyer .card legend {
   float: left;
@@ -69,19 +64,25 @@
 }
 .buyer figcaption,
 .buyer footer {
-  font-size: 0.85rem;
+  font-size: var(--text-xs);
 }
 .buyer legend small {
   display: block;
-  font-weight: 500;
+  font-weight: var(--weight-medium);
 }
 .buyer li b[data-ready="true"] {
-  color: #12703f;
+  background: var(--ok-soft);
+  color: var(--ok);
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-sm);
+}
+.buyer li b[data-ready="true"]::before {
+  content: "✓ ";
 }
 .buyer button {
   min-height: 44px;
   padding: 8px 16px;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   font: inherit;
   cursor: pointer;
 }
@@ -91,13 +92,13 @@
   align-items: center;
   min-height: 48px;
   padding: 8px 14px;
-  border: 1px solid #c9d3e2;
-  border-radius: 10px;
+  border: 1px solid var(--control);
+  border-radius: var(--radius-sm);
   cursor: pointer;
 }
 .buyer .option:has(:checked) {
-  background: #e6efff;
-  border-color: var(--blue);
+  background: var(--brand-soft);
+  border: 2px solid var(--brand);
 }
 .buyer .option span {
   display: flex;
@@ -113,32 +114,32 @@
 }
 .buyer .option em {
   padding: 0 8px;
-  border-radius: 6px;
-  background: #dcf5e6;
-  color: #11603a;
-  font-size: 0.8rem;
+  border-radius: var(--radius-sm);
+  background: var(--ok-soft);
+  color: var(--ok);
+  font-size: var(--text-xs);
   font-style: normal;
 }
 .buyer [aria-pressed="true"] {
-  background: #e6efff;
-  color: #143b93;
-  font-weight: 600;
+  background: var(--brand-soft);
+  color: var(--brand-deep);
+  font-weight: var(--weight-semibold);
 }
 .buyer textarea {
   display: block;
   width: 100%;
   margin-top: 6px;
   padding: 10px 12px;
-  border: 1px solid #c9d3e2;
-  border-radius: 10px;
+  border: 1px solid var(--control);
+  border-radius: var(--radius-sm);
   font: inherit;
   resize: vertical;
 }
 .buyer .send {
   min-height: 52px;
-  background: var(--blue);
-  color: white;
-  font-weight: 600;
+  background: var(--brand);
+  color: var(--bg);
+  font-weight: var(--weight-semibold);
 }
 .buyer .send:disabled {
   opacity: 0.55;
@@ -147,30 +148,46 @@
   display: none;
 }
 .buyer [data-state="sent"] {
-  color: #12703f;
+  background: var(--ok-soft);
+  color: var(--ok);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  border-left: 4px solid var(--ok);
+}
+.buyer [data-state="sent"]::before {
+  content: "✓ ";
+  font-weight: var(--weight-semibold);
 }
 .buyer [data-state="failed"] {
-  color: #a32020;
+  background: var(--bad-soft);
+  color: var(--bad);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  border-left: 4px solid var(--bad);
+}
+.buyer [data-state="failed"]::before {
+  content: "× ";
+  font-weight: var(--weight-semibold);
 }
 .buyer .assumed {
   padding-left: 20px;
   list-style: disc;
-  color: var(--sub);
+  color: var(--ink-muted);
 }
 .buyer .progress {
   margin-top: 10px;
 }
 .buyer .progress li {
   padding: 10px 0;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--line);
 }
 .buyer li b {
   flex: none;
   max-width: 50%;
   text-align: right;
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
 }
 .buyer footer {
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--line);
   padding-top: 16px;
 }
