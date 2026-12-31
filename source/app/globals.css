@@ -569,12 +569,12 @@ dialog h2 {
 }
 .close {
   position: absolute;
-  right: 21px;
-  top: 21px;
+  right: 16px;
+  top: 16px;
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   color: var(--ink-muted);
   background: var(--surface);
@@ -817,23 +817,21 @@ textarea:focus {
 }
 
 /* Khmer stacks vowels and subscripts, so it needs open lines and no tracking. */
-.khmer,
-.khmer :is(h1, h2, strong, button, summary, p) {
+:lang(km),
+.khmer {
+  letter-spacing: 0;
+  line-height: 1.75;
+}
+:lang(km) :is(h1, h2, h3, strong, button, summary, p),
+.khmer :is(h1, h2, h3, strong, button, summary, p) {
   letter-spacing: 0;
 }
-.khmer {
-  line-height: 1.7;
-}
-.khmer h1 {
-  font-size: var(--text-2xl);
-  line-height: 1.48;
-}
-.khmer h2 {
-  font-size: var(--text-xl);
-  line-height: 1.55;
+:lang(km) :is(h1, h2, h3),
+.khmer :is(h1, h2, h3) {
+  line-height: 1.5;
 }
 .khmer :is(summary, .primary, figcaption strong, label) {
-  line-height: 1.6;
+  line-height: 1.65;
 }
 .khmer dialog h2 {
   font-size: var(--text-xl);

@@ -6,11 +6,6 @@
   gap: 16px;
   overflow-wrap: anywhere;
 }
-.buyer[lang="km"],
-.buyer [lang="km"] {
-  line-height: 1.8;
-  letter-spacing: normal;
-}
 .buyer .top,
 .buyer .progress li {
   display: flex;

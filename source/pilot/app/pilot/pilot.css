@@ -76,6 +76,7 @@
   color: var(--brand);
   font-size: var(--text-sm);
   font-weight: var(--weight-medium);
+  min-height: 44px;
   display: inline-flex;
   gap: 7px;
   align-items: center;
@@ -325,10 +326,6 @@
 .kyops .sourcing details textarea[hidden] {
   display: none;
 }
-.kyops .sourcing [lang="km"] {
-  line-height: 1.85;
-  letter-spacing: normal;
-}
 .kyops .sourcing details [aria-pressed] {
   border-radius: var(--radius-sm);
   padding: 5px 12px;
@@ -478,7 +475,7 @@
   margin-bottom: 10px;
 }
 .kyops .channel {
-  min-height: 40px;
+  min-height: 44px;
   padding: 8px 12px;
   background: var(--brand-soft);
   border: 1px solid var(--brand-soft);
@@ -875,10 +872,6 @@
   border: 1px solid var(--control);
   border-radius: var(--radius-sm);
   resize: vertical;
-}
-.kyops [lang="km"] {
-  letter-spacing: normal;
-  line-height: 1.85;
 }
 .kyops .supplier form {
   margin: 0;
