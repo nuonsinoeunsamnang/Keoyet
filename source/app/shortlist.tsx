@@ -1,82 +1,82 @@
-import { AlertTriangle, Check, Clock3, FileText } from "lucide-react";
+import { AlertTriangle, Check, Circle } from "lucide-react";
 import type { L } from "./site";
 import { offers, total, name } from "../lib/comparison";
 
 const usd = (n: number) => "$" + n.toLocaleString("en-US");
 
-// Example of what a buyer receives. Suppliers and prices are invented.
+// Example of what a buyer receives. Suppliers, prices, and photo are made up.
 export function Shortlist({ l }: { l: L }) {
   return (
     <figure className="sheet">
-      <figcaption>
-        <strong>{l("40 water dispensers", "ម៉ាស៊ីនទឹកក្តៅទឹកត្រជាក់ ៤០ គ្រឿង")}</strong>
-        <span>{l("Delivered to Phnom Penh", "ដឹកដល់ភ្នំពេញ")}</span>
+      <div className="sheet-before" aria-hidden="true">
+        <span className="sheet-chip">{l("List", "បញ្ជី")}</span>
+        <span className="sheet-chip">{l("Photo", "រូបថត")}</span>
+        <span className="sheet-chip">{l("Voice", "សារសំឡេង")}</span>
+        <span className="sheet-arrow">→ {l("One file", "ឯកសារមួយ")}</span>
+      </div>
+      <figcaption className="sheet-head">
+        <img
+          className="sheet-thumb"
+          src="/sample-dispenser.jpg"
+          width="68"
+          height="68"
+          alt=""
+        />
+        <div>
+          <strong>
+            {l("40 water dispensers", "ម៉ាស៊ីនទឹកក្តៅទឹកត្រជាក់ 40 គ្រឿង")}
+          </strong>
+          <span>{l("Delivered to Phnom Penh", "ដឹកដល់ភ្នំពេញ")}</span>
+        </div>
       </figcaption>
-      <ul>
+      <ul className="sheet-rows">
         {offers.map((o) => {
           const sum = total(o);
-          const term =
-            o.payment === "net15"
-              ? l("Incl. delivery · Net 15", "រួមថ្លៃដឹក · ទូទាត់ ១៥ ថ្ងៃ")
-              : o.payment === "deposit50"
-                ? l("Incl. delivery · 50% deposit", "រួមថ្លៃដឹក · កក់ ៥០%")
-                : l("Delivery cost pending", "មិនទាន់មានថ្លៃដឹក");
           return (
             <li key={o.id}>
               <div className="offer">
                 <strong>{name(l, o.id)}</strong>
                 <b className={sum === null ? "gap" : ""}>
                   {sum === null
-                    ? l(`Only ${o.stock} in stock`, "មានតែ ១២ គ្រឿង")
+                    ? l(`Only ${o.stock} left`, `សល់ ${o.stock}`)
                     : usd(sum)}
                 </b>
               </div>
-              <div className="terms">{term}</div>
               <div className="papers">
-                <span>
+                <span className="pill pill-ok">
                   <Check aria-hidden="true" />
-                  {o.mocChecked
-                    ? l("MoC (QR checked)", "MoC (ស្កេន QR រួច)")
-                    : l("MoC", "MoC")}
+                  {l("Registered", "ចុះបញ្ជីរួច")}
                 </span>
                 {o.patent === "2026" ? (
-                  <span>
+                  <span className="pill pill-ok">
                     <Check aria-hidden="true" />
-                    {l("2026 patent", "ប៉ាតង់ ២០២៦")}
+                    {l("2026 tax", "ប៉ាតង់ 2026")}
                   </span>
                 ) : (
-                  <span className="gap">
-                    <Clock3 aria-hidden="true" />
-                    {l("Patent not sent", "មិនទាន់ផ្ញើប៉ាតង់")}
+                  <span className="pill pill-off">
+                    <Circle aria-hidden="true" />
+                    {l("Tax paper not sent", "មិនទាន់ផ្ញើប៉ាតង់")}
                   </span>
                 )}
                 {o.invoice === "vat" ? (
-                  <span>
+                  <span className="pill pill-ok">
                     <Check aria-hidden="true" />
-                    {l("VAT invoice (10%)", "វិក្កយបត្រអាករ (VAT)")}
+                    {l("VAT", "មាន VAT")}
                   </span>
                 ) : o.invoice === "commercial" ? (
-                  <span className="warn">
+                  <span className="pill pill-warn">
                     <AlertTriangle aria-hidden="true" />
-                    {l("Commercial invoice (no VAT credit)", "វិក្កយបត្រពាណិជ្ជកម្ម")}
+                    {l("No VAT", "គ្មាន VAT")}
                   </span>
                 ) : null}
-                {o.quoteAttached && (
-                  <span>
-                    <FileText aria-hidden="true" />
-                    {l("Written quote PDF", "សម្រង់តម្លៃដើម PDF")}
-                  </span>
-                )}
               </div>
             </li>
           );
         })}
       </ul>
-      <p>
-        {l(
-          "Example only—invented suppliers and prices. A tick means we received the file and checked its QR code where available. Your team makes the final check.",
-          "គំរូប៉ុណ្ណោះ (អ្នកផ្គត់ផ្គង់ និងតម្លៃប្រឌិត)។ សញ្ញា ✓ មានន័យថាយើងទទួលឯកសារ ហើយបានស្កេន QR បើមាន។ ក្រុមការងារអ្នកជាអ្នកពិនិត្យចុងក្រោយ។",
-        )}
+      <p className="sheet-foot">
+        <span>{l("Sample only (made up)", "គំរូប៉ុណ្ណោះ (ប្រឌិត)")}</span>
+        <span>{l("Shows seen & missing", "បង្ហាញឯកសារឃើញ និងខ្វះ")}</span>
       </p>
     </figure>
   );
