@@ -18,7 +18,7 @@ See [AGENTS.md](../../AGENTS.md) for the commands. `npm run build` creates the f
 
 ## Release
 
-A push to main runs the checks and then `scripts/deploy.mjs`. The script creates the database, bucket and sign-in rule if they are missing, applies new migrations, releases the Worker, and fails if the desk API is open, `/pilot` does not ask for sign-in, or `/version.txt` does not show the released commit. It is safe to rerun. Until `CLOUDFLARE_API_TOKEN` exists the release job skips itself.
+A push to main runs the checks, releases the back end with `scripts/deploy.mjs`, and publishes the site only after the back end passes. The script creates the database, bucket and sign-in rule if they are missing, applies new migrations, releases the Worker, and checks `/version.txt`, `/api/pilot` (`401`), `/pilot` sign-in redirect, `/api/health`, and one marked `TEST ONLY` intake request (which it deletes right after). If a check fails and no D1 migration was applied, it rolls the Worker back automatically. Missing `CLOUDFLARE_API_TOKEN` or `PILOT_OWNER_EMAIL` fails the release. It is safe to rerun.
 
 | GitHub Actions secret  | Purpose                                                                                                                                                                                                     |
 | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
