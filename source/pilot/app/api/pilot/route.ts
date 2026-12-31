@@ -37,7 +37,7 @@ export async function GET(req: Request) {
     if (!Number.isInteger(index) || index < 0 || index >= 24)
       return json(null, 400);
     const row = await db
-      .select({ report: jobs.report })
+      .select({ report: jobs.report, photoKeys: jobs.photoKeys })
       .from(jobs)
       .where(
         and(
@@ -46,6 +46,19 @@ export async function GET(req: Request) {
         ),
       )
       .get();
+    const refPhoto = row?.photoKeys?.[index];
+    if (refPhoto) {
+      const obj = await env.BUCKET?.get(refPhoto.key);
+      if (!obj) return json(null, 404);
+      return new Response(obj.body, {
+        headers: {
+          "Content-Type": refPhoto.contentType,
+          "Cache-Control": "private, no-store",
+          "X-Content-Type-Options": "nosniff",
+          "Cross-Origin-Resource-Policy": "same-origin",
+        },
+      });
+    }
     const photo = row?.report?.photos?.[index];
     if (!photo) return json(null, 404);
     const [header, raw] = photo.data.split(",");
@@ -82,8 +95,9 @@ export async function GET(req: Request) {
     db
       .select({
         ...columns,
-        // Strip base64 photo bytes in SQL before returning reports to the Worker.
+        // Strip base64 photo bytes in SQL for legacy inline rows; new rows use R2 photoKeys.
         research: sql<string | null>`case when json_type(${jobs.report}, '$.photos') = 'array' then json_set(${jobs.report}, '$.photos', (select json_group_array(json_object('line', json_extract(value, '$.line'), 'label', json_extract(value, '$.label'), 'data', '')) from json_each(${jobs.report}, '$.photos'))) else ${jobs.report} end`,
+        photoKeys: jobs.photoKeys,
         checkedAt: jobs.completed,
         queued: sql`case when ${jobs.writeKey} is null then 0 else 1 end`,
       })
@@ -93,10 +107,17 @@ export async function GET(req: Request) {
     db.select().from(updates).orderBy(desc(updates.created), desc(updates.id)),
     db.select({ record: suppliers.record }).from(suppliers),
   ]);
-  const inbox = inboxRows.map((row) => ({
-    ...row,
-    research: JSON.parse(row.research ?? "null") as Research | null,
-  }));
+  const inbox = inboxRows.map(({ photoKeys, ...row }) => {
+    const parsed = JSON.parse(row.research ?? "null") as Research | null;
+    if (parsed && photoKeys?.length) {
+      parsed.photos = photoKeys.map((p) => ({
+        line: p.line,
+        label: p.label,
+        data: "",
+      }));
+    }
+    return { ...row, research: parsed };
+  });
   // Avoid sending image bytes on every background refresh.
   for (const row of inbox) {
     row.research?.photos?.forEach((photo, index) => {

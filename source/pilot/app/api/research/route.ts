@@ -7,6 +7,7 @@ import {
   researchJobs as jobs,
   suppliers,
   updates,
+  type PhotoRef,
 } from "@/db/schema";
 import { addResearch, job, lead, report, photo, registration } from "@/lib/research";
 import { addToBook, known as knownSupplier } from "@/lib/book";
@@ -18,6 +19,31 @@ const ref = z.string().regex(/^KY-[A-F0-9]{10}$/);
 const response = (status: number) =>
   new Response(null, { status, headers: { "Cache-Control": "no-store" } });
 const isResearcher = (req: Request) => hasToken(req, env.RESEARCH_TOKEN);
+
+// Store research photos content-addressed in private R2 so D1 holds only small metadata.
+async function storePhotos(
+  reference: string,
+  photos: { line: number; label: string; data: string }[],
+): Promise<PhotoRef[]> {
+  return Promise.all(
+    photos.map(async (p) => {
+      const [header, raw] = p.data.split(",");
+      const bytes = Uint8Array.from(atob(raw), (c) => c.charCodeAt(0));
+      const contentType = header.startsWith("data:image/png")
+        ? "image/png"
+        : "image/jpeg";
+      const ext = contentType === "image/png" ? "png" : "jpg";
+      const hash = Array.from(
+        new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
+      )
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
+      const key = `research-photos/${reference}/${hash}.${ext}`;
+      await env.BUCKET!.put(key, bytes, { httpMetadata: { contentType } });
+      return { line: p.line, label: p.label, key, contentType };
+    }),
+  );
+}
 
 // Waiting jobs, plus what earlier searches learned about suppliers. Buyer names,
 // contacts and organizations stay out: research does not need them.
@@ -304,11 +330,12 @@ export async function POST(req: Request) {
       sql`json_extract(${jobs.report}, '$.version') IS NULL AND json_extract(${jobs.report}, '$.photoLines') IS NULL`,
     );
     const row = await db
-      .select({ value: jobs.report })
+      .select({ value: jobs.report, photoKeys: jobs.photoKeys })
       .from(jobs)
       .where(guard)
       .get();
-    if (!row?.value || row.value.photos?.length) return response(403);
+    if (!row?.value || row.value.photos?.length || row.photoKeys?.length)
+      return response(403);
     const photos = input.data.photos;
     const value = {
       photoLines: photos.map((p) => p.line),
@@ -316,26 +343,53 @@ export async function POST(req: Request) {
       photos,
     };
     if (!report.safeParse(value).success) return response(422);
-    const saved = await change({ report: value, writeKey: null }, guard);
+    const photoKeys = env.BUCKET
+      ? await storePhotos(reference, photos)
+      : null;
+    const stored = photoKeys ? { ...value, photos: undefined } : value;
+    const saved = await change(
+      { report: stored, photoKeys, writeKey: null },
+      guard,
+    );
     return response(saved ? 204 : 403);
   }
   const data = report.safeParse(body.report);
   if (!data.success) return response(422);
   const mine = and(eq(jobs.reference, reference), eq(jobs.writeKey, key));
   const before = await db
-    .select({ value: jobs.report })
+    .select({ value: jobs.report, photoKeys: jobs.photoKeys })
     .from(jobs)
     .where(mine)
     .get();
   if (!before) return response(403);
   const value = before.value ? addResearch(before.value, data.data) : data.data;
   if (!value) return response(422);
+  let photoKeys = before.photoKeys ?? null;
+  let stored = value;
+  if (env.BUCKET) {
+    const incoming = value.photos ?? [];
+    if (incoming.length) {
+      const uploaded = await storePhotos(reference, incoming);
+      const replaced = new Set(uploaded.map((p) => p.line));
+      photoKeys = [
+        ...(before.photoKeys ?? []).filter((p) => !replaced.has(p.line)),
+        ...uploaded,
+      ];
+    }
+    if (photoKeys?.length) {
+      stored = {
+        ...value,
+        photos: undefined,
+        photoLines: photoKeys.map((p) => p.line),
+      };
+    }
+  } else if (value.photos?.length) {
+    stored = { ...value, photoLines: value.photos.map((p) => p.line) };
+  }
   const saved = await change(
     {
-      report: {
-        ...value,
-        photoLines: value.photos?.map((p) => p.line),
-      },
+      report: stored,
+      photoKeys: photoKeys?.length ? photoKeys : null,
       completed: new Date().toISOString(),
       writeKey: null,
     },
@@ -361,6 +415,7 @@ async function change(
             "replaced",
           ),
           report: jobs.report,
+          photoKeys: jobs.photoKeys,
         })
         .from(jobs)
         .where(and(where, isNotNull(jobs.report))),
@@ -385,13 +440,13 @@ export async function PATCH(req: Request) {
   if (back.success) {
     const { reference, restore } = back.data;
     const copy = await getDb()
-      .select({ report: copies.report })
+      .select({ report: copies.report, photoKeys: copies.photoKeys })
       .from(copies)
       .where(and(eq(copies.id, restore), eq(copies.reference, reference)))
       .get();
     if (!copy) return response(404);
     const saved = await change(
-      { report: copy.report, writeKey: null },
+      { report: copy.report, photoKeys: copy.photoKeys, writeKey: null },
       eq(jobs.reference, reference),
     );
     return response(saved ? 204 : 409);
@@ -422,7 +477,7 @@ export async function PATCH(req: Request) {
     isNull(jobs.writeKey),
   );
   const current = await db
-    .select({ value: jobs.report })
+    .select({ value: jobs.report, photoKeys: jobs.photoKeys })
     .from(jobs)
     .where(ready)
     .get();
@@ -444,13 +499,16 @@ export async function PATCH(req: Request) {
       correctedAt: new Date().toISOString(),
     }),
   }));
+  const keptKeys = current.photoKeys?.filter((p) => !reworded(p.line - 1));
   const saved = await change(
     {
       report: {
         ...value,
         items: edited,
         photos: value.photos?.filter((p) => !reworded(p.line - 1)),
+        ...(keptKeys && { photoLines: keptKeys.map((p) => p.line) }),
       },
+      photoKeys: keptKeys?.length ? keptKeys : null,
       writeKey: crypto.randomUUID(),
     },
     ready,
