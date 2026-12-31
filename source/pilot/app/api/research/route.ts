@@ -24,7 +24,7 @@ const isResearcher = (req: Request) => hasToken(req, env.RESEARCH_TOKEN);
 export async function GET(req: Request) {
   if (!(await isResearcher(req))) return response(401);
   const db = getDb();
-  const [waiting, past, history, book] = await db.batch([
+  const [waiting, past, globalDecisions, recentHistory, book] = await db.batch([
     db
       .select({
         reference: jobs.reference,
@@ -52,6 +52,7 @@ export async function GET(req: Request) {
       .where(and(isNotNull(jobs.completed), isNull(jobs.writeKey)))
       .orderBy(desc(jobs.completed))
       .limit(50),
+    // Keep owner-wide Closed and Registration decisions regardless of how many newer updates exist.
     db
       .select({
         reference: updates.reference,
@@ -60,12 +61,26 @@ export async function GET(req: Request) {
       })
       .from(updates)
       .where(
-        sql`json_extract(${updates.entry}, '$.stage') in ('Price record', 'Offer', 'Proof', 'Paper', 'Declined', 'Closed', 'Fit', 'Registration')`,
+        sql`json_extract(${updates.entry}, '$.stage') in ('Closed', 'Registration')`,
+      )
+      .orderBy(desc(updates.created)),
+    db
+      .select({
+        reference: updates.reference,
+        created: updates.created,
+        entry: updates.entry,
+      })
+      .from(updates)
+      .where(
+        sql`json_extract(${updates.entry}, '$.stage') in ('Price record', 'Offer', 'Proof', 'Paper', 'Declined', 'Fit')`,
       )
       .orderBy(desc(updates.created))
       .limit(500),
     db.select({ record: suppliers.record }).from(suppliers),
   ]);
+  const history = [...globalDecisions, ...recentHistory].sort((a, b) =>
+    a.created < b.created ? 1 : a.created > b.created ? -1 : 0,
+  );
   return Response.json(
     {
       jobs: waiting,

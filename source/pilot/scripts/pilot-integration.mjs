@@ -1304,6 +1304,105 @@ try {
       "PASS: the buyer's link opens one page, saves answers once, hides private data and can be switched off",
     );
   }
+  {
+    // A large quote reply (1 reply + 20 offers + 20 proofs = 41 rows, 123 bound params)
+    // must save atomically without hitting D1's 100-parameter statement limit.
+    const bigId = crypto.randomUUID();
+    const bigQuote = {
+      reference,
+      completed: (await job()).completed,
+      id: bigId,
+      supplier: "Shop",
+      reply: "Full catalog reply",
+      offers: Array.from({ length: 20 }, (_, i) => ({
+        line: 1,
+        model: "Model " + (i + 1),
+        quantity: 7,
+        unitPrice: i + 1,
+        currency: "USD",
+        vat: "Included",
+        delivery: "Phnom Penh",
+        payment: "",
+        written: true,
+      })),
+      proofs: Array.from({ length: 20 }, (_, i) => ({
+        said: "Message line " + (i + 1),
+        about: { line: 1, model: "Model " + (i + 1), proof: { unitPrice: i + 1 } },
+      })),
+    };
+    const bigForm = new FormData();
+    bigForm.set("quote", JSON.stringify(bigQuote));
+    bigForm.append("file", new Blob(["%PDF catalog"]), "catalog.pdf");
+    const bigEncoded = new Response(bigForm);
+    await check(
+      origin + "/api/quotes",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": bigEncoded.headers.get("content-type"),
+          authorization: "Bearer " + researchToken,
+        },
+        body: await bigEncoded.arrayBuffer(),
+      },
+      201,
+    );
+    const savedRows = await db
+      .prepare("SELECT COUNT(*) AS n FROM pilot_updates WHERE reference=?")
+      .bind(reference)
+      .first();
+    assert.ok(savedRows.n >= 41);
+    // Owner-wide Closed and Registration decisions must still appear in GET /api/research
+    // even when more than 500 newer Fit/Offer rows exist.
+    const fillerIds = [];
+    const inserts = [];
+    const future = "2099-01-01T00:00:00.000Z";
+    for (let i = 0; i < 505; i++) {
+      const fid = crypto.randomUUID();
+      fillerIds.push(fid);
+      inserts.push(
+        db
+          .prepare(
+            "INSERT INTO pilot_updates (id, reference, created, entry) VALUES (?, ?, ?, ?)",
+          )
+          .bind(
+            fid,
+            reference,
+            future,
+            JSON.stringify({
+              supplier: "Filler",
+              stage: "Fit",
+              fit: false,
+              items: ["Sample"],
+              note: "Noise " + i,
+              total: "",
+              next: "",
+              verified: false,
+            }),
+          ),
+      );
+    }
+    await db.batch(inserts);
+    try {
+      const full = await (
+        await check(
+          origin + "/api/research",
+          { headers: { authorization: "Bearer " + researchToken } },
+          200,
+        )
+      ).json();
+      assert.ok(full.suppliers.some((x) => x.stage === "Closed"));
+      assert.ok(full.suppliers.some((x) => x.stage === "Registration"));
+    } finally {
+      await db.batch(
+        fillerIds.map((fid) =>
+          db.prepare("DELETE FROM pilot_updates WHERE id=?").bind(fid),
+        ),
+      );
+    }
+    console.log(
+      "PASS: 41-row quote replies save atomically and Closed/Registration survive >500 newer rows",
+    );
+  }
   assert.equal((await fetchData()).inbox[0].research.items[0].quantity, 7);
   assert.notEqual((await job()).write_key, key);
   console.log(
