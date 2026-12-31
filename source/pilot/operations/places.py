@@ -10,7 +10,10 @@ import re
 
 import registry
 
-FILE = "/mnt/project-files/supplier-data/cambodia-places.csv.gz"
+FILE = os.environ.get(
+    "KEOYET_PLACES_FILE",
+    "/mnt/project-files/supplier-data/cambodia-places.csv.gz",
+)
 FIELDS = ("title", "category", "address", "phone", "email", "website", "link", "confidence")
 BUCKET = "https://overturemaps-us-west-2.s3.us-west-2.amazonaws.com/"
 
