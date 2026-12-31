@@ -1,6 +1,16 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Check, Plus, Send, X } from "lucide-react";
+import {
+  Check,
+  ClipboardList,
+  MessageCircleMore,
+  Minus,
+  Plus,
+  Send,
+  ShieldCheck,
+  Table2,
+  X,
+} from "lucide-react";
 import { content, profile, translate } from "./site";
 import { Shortlist } from "./shortlist";
 import { Intake } from "./intake";
@@ -12,26 +22,27 @@ function Logo() {
     </a>
   );
 }
-
+const stepIcons = [ClipboardList, MessageCircleMore, Table2];
 export default function Home() {
   const [km, setKm] = useState(false);
   const [open, setOpen] = useState(false);
+  const [category, setCategory] = useState(-1);
   const [locked, setLocked] = useState(false);
   const dlg = useRef<HTMLDialogElement>(null);
   const l = translate(km),
     msg = content(l);
   const tgUrl = profile.telegram ? `https://t.me/${profile.telegram}` : "";
-  const phoneHref = profile.phone ? `tel:${profile.phone.replace(/\s+/g, "")}` : "";
-  const regLine =
-    profile.registrationEn || profile.registrationKm
-      ? l(profile.registrationEn, profile.registrationKm)
-      : msg.unregistered;
-  const ownerBits = [
-    profile.founderName,
-    l("Phnom Penh", "ភ្នំពេញ"),
-  ].filter(Boolean);
-
-  const openForm = () => setOpen(true);
+  const hasContact = Boolean(
+    profile.founderName ||
+      profile.telegram ||
+      profile.phone ||
+      profile.email ||
+      profile.registrationEn,
+  );
+  const order = (k = -1) => {
+    setCategory(k);
+    setOpen(true);
+  };
   const close = () => {
     if (!locked) {
       dlg.current?.close();
@@ -70,23 +81,6 @@ export default function Home() {
       document.body.style.overflow = "";
     };
   }, [open]);
-
-  const primaryCta = tgUrl ? (
-    <a className="primary gold" href={tgUrl} target="_blank" rel="noopener">
-      <Send aria-hidden="true" />
-      {msg.telegramCta}
-    </a>
-  ) : (
-    <button
-      type="button"
-      className="primary gold"
-      data-open-form=""
-      onClick={openForm}
-    >
-      {msg.formCta}
-    </button>
-  );
-
   return (
     <div id="top" className={km ? "khmer site" : "site"}>
       <a href="#main" className="skip">
@@ -103,129 +97,257 @@ export default function Home() {
           >
             {km ? "English" : "ខ្មែរ"}
           </button>
+          <button type="button" className="primary top-button" onClick={() => order()}>
+            {msg.startShort}
+          </button>
         </div>
       </header>
       <main id="main">
         <section className="hero">
-          <div className="shell hero-grid">
-            <div className="hero-copy">
+          <div className="shell">
+            <div>
               <p className="eyebrow">{msg.eyebrow}</p>
               <h1>{msg.headline}</h1>
               <p className="lead">{msg.lead}</p>
               <div className="cta-group">
-                {primaryCta}
-                {tgUrl && (
-                  <button
-                    type="button"
-                    className="ghost-link"
-                    data-open-form=""
-                    onClick={openForm}
-                  >
-                    {msg.formLink}
+                {tgUrl ? (
+                  <>
+                    <a className="primary gold tg-primary" href={tgUrl} target="_blank" rel="noopener">
+                      <Send aria-hidden="true" />
+                      {msg.telegramCta}
+                    </a>
+                    <button type="button" className="ghost-link form-secondary" data-open-form="" onClick={() => order()}>
+                      {msg.uploadAlt}
+                    </button>
+                    <button type="button" className="primary gold form-desktop" data-open-form="" onClick={() => order()}>
+                      {msg.start}
+                    </button>
+                    <a className="ghost-link tg-desktop" href={tgUrl} target="_blank" rel="noopener">
+                      <Send aria-hidden="true" />
+                      {msg.telegramAsk}
+                    </a>
+                  </>
+                ) : (
+                  <button type="button" className="primary gold" data-open-form="" onClick={() => order()}>
+                    {msg.start}
                   </button>
                 )}
               </div>
-              <p className="fee">{msg.priceLine}</p>
-              <p className="hero-owner">
-                {profile.photo && (
-                  <img
-                    className="hero-avatar"
-                    src={profile.photo}
-                    width="24"
-                    height="24"
-                    alt=""
-                  />
-                )}
-                <span>{ownerBits.join(", ")}</span>
-              </p>
+              <p className="fee">{msg.fee}</p>
+              {profile.founderName && (
+                <p className="hero-owner">
+                  {l(
+                    `Run by ${profile.founderName}, Phnom Penh · Human-checked`,
+                    `ដឹកនាំដោយ ${profile.founderName} នៅភ្នំពេញ · ពិនិត្យដោយមនុស្សផ្ទាល់`,
+                  )}
+                </p>
+              )}
             </div>
-            <div className="sample-col">
-              <Shortlist l={l} />
-              <p className="steps-line">{msg.steps}</p>
-            </div>
+            <Shortlist l={l} />
           </div>
         </section>
-
-        <section className="owner shell">
-          <h2>{msg.ownerHeading}</h2>
-          <div className="owner-row">
-            {profile.photo && (
-              <img
-                className="owner-photo"
-                src={profile.photo}
-                width="64"
-                height="64"
-                alt={profile.founderName || "Keoyet"}
-              />
+        <section className="pain shell">
+          <h2>
+            {l(
+              "Finding the item is easy. Finding a supplier you’re allowed to buy from is hard.",
+              "រកទំនិញគឺងាយ។ រកអ្នកផ្គត់ផ្គង់ដែលស្ថាប័នអាចទិញបាន ទើបពិបាក។",
             )}
-            <div className="owner-info">
-              <p className="owner-name">{ownerBits.join(", ")}</p>
-              {(phoneHref || tgUrl || profile.email) && (
-                <div className="contact-links">
-                  {phoneHref && <a href={phoneHref}>{profile.phone}</a>}
-                  {tgUrl && (
-                    <a href={tgUrl} target="_blank" rel="noopener">
-                      @{profile.telegram}
-                    </a>
-                  )}
-                  {profile.email && (
-                    <a href={`mailto:${profile.email}`}>{profile.email}</a>
-                  )}
-                </div>
-              )}
-              <p className="owner-status">{regLine}</p>
-            </div>
-          </div>
-          <ul className="trust-list">
-            {msg.trust.map((item, i) => (
+          </h2>
+          <ul>
+            {msg.pains.map(([problem, answer], i) => (
               <li key={i}>
-                <Check aria-hidden="true" />
-                <span>{item}</span>
+                <p>{problem}</p>
+                <strong>{answer}</strong>
               </li>
             ))}
           </ul>
         </section>
-
-        <section className="faq-band">
+        <section className="how">
           <div className="shell">
-            <h2>{msg.faqHeading}</h2>
-            <div className="faq-list">
-              {msg.faqs.map(([question, answer], i) => (
-                <details key={i}>
-                  <summary>
-                    {question}
-                    <Plus aria-hidden="true" />
-                  </summary>
-                  <p>{answer}</p>
-                </details>
+            <h2>{l("How it works", "របៀបប្រើប្រាស់")}</h2>
+            <ol>
+              {msg.steps.map(([heading, body], i) => {
+                const Icon = stepIcons[i];
+                return (
+                  <li key={i}>
+                    <Icon aria-hidden="true" />
+                    <h3>{heading}</h3>
+                    <p>{body}</p>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+        </section>
+        <section className="trust shell">
+          <h2>
+            {l(
+              "Why buyers can trust this with a real list",
+              "ហេតុអ្វីអ្នកទិញអាចទុកចិត្តផ្ញើបញ្ជីមកយើង",
+            )}
+          </h2>
+          <ul className="trust-grid">
+            {msg.trust.map(([title, body], i) => (
+              <li key={i}>
+                <ShieldCheck aria-hidden="true" />
+                <div>
+                  <h3>{title}</h3>
+                  <p>{body}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+          {hasContact && (
+            <div className="owner-strip">
+              {profile.founderName && (
+                <strong>
+                  {l(
+                    `${profile.founderName} · Keoyet, Phnom Penh`,
+                    `${profile.founderName} · Keoyet ភ្នំពេញ`,
+                  )}
+                </strong>
+              )}
+              {(profile.registrationEn || profile.registrationKm) && (
+                <p>{l(profile.registrationEn, profile.registrationKm)}</p>
+              )}
+              <div className="contact-links">
+                {tgUrl && (
+                  <a href={tgUrl} target="_blank" rel="noopener">
+                    @{profile.telegram}
+                  </a>
+                )}
+                {profile.phone && (
+                  <a href={`tel:${profile.phone.replace(/\s+/g, "")}`}>
+                    {profile.phone}
+                  </a>
+                )}
+                {profile.email && (
+                  <a href={`mailto:${profile.email}`}>{profile.email}</a>
+                )}
+                {profile.linkedin && (
+                  <a href={profile.linkedin} target="_blank" rel="noopener">
+                    LinkedIn
+                  </a>
+                )}
+              </div>
+            </div>
+          )}
+        </section>
+        <section className="pilot">
+          <div className="shell">
+            <div className="pilot-card">
+              <h2>{msg.pilot.heading}</h2>
+              <p className="pilot-lead">{msg.pilot.lead}</p>
+              <div className="pilot-cols">
+                <div>
+                  <h3>{msg.pilot.includedTitle}</h3>
+                  <ul>
+                    {msg.pilot.included.map((item, i) => (
+                      <li key={i}>
+                        <Check aria-hidden="true" />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <div>
+                  <h3>{msg.pilot.excludedTitle}</h3>
+                  <ul className="excluded">
+                    {msg.pilot.excluded.map((item, i) => (
+                      <li key={i}>
+                        <Minus aria-hidden="true" />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+              <p className="pilot-pay">{msg.pilot.pay}</p>
+              <div className="cta-group">
+                <button type="button" className="primary" onClick={() => order()}>
+                  {l("Start $99 pilot — send list", "ចាប់ផ្ដើមសាកល្បង $99 — ផ្ញើបញ្ជី")}
+                </button>
+                {tgUrl && (
+                  <a className="text-link inline-cta" href={tgUrl} target="_blank" rel="noopener">
+                    <Send aria-hidden="true" />
+                    {msg.telegramAsk}
+                  </a>
+                )}
+              </div>
+            </div>
+          </div>
+        </section>
+        <section className="faq shell">
+          <h2>{l("Questions", "សំណួរ")}</h2>
+          <div>
+            {msg.faqs.map(([question, answer], i) => (
+              <details key={i}>
+                <summary>
+                  {question}
+                  <Plus aria-hidden="true" />
+                </summary>
+                <p>{answer}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+        <section className="close-cta">
+          <div className="shell">
+            <h2>
+              {l(
+                "Have a list waiting in your inbox or Telegram?",
+                "មានបញ្ជីទំនិញរង់ចាំទិញមែនទេ?",
+              )}
+            </h2>
+            <div className="kits">
+              {msg.kits.map(([title, examples], i) => (
+                <button type="button" key={i} onClick={() => order(i)}>
+                  <strong>{title}</strong>
+                  <span>{examples}</span>
+                </button>
               ))}
             </div>
-            <div className="close-action">
-              {primaryCta}
+            <div className="cta-group">
+              <button type="button" className="primary gold" onClick={() => order()}>
+                {msg.start}
+              </button>
               {tgUrl && (
-                <button
-                  type="button"
-                  className="text-link inline-cta"
-                  onClick={openForm}
-                >
-                  {msg.formLink}
-                </button>
+                <a className="ghost-link" href={tgUrl} target="_blank" rel="noopener">
+                  <Send aria-hidden="true" />
+                  {msg.telegramAsk}
+                </a>
               )}
             </div>
           </div>
         </section>
       </main>
-      <footer className="shell footer">
-        <span>
-          {[
-            "Keoyet",
-            l("Phnom Penh", "ភ្នំពេញ"),
-            profile.phone,
-            profile.telegram ? `@${profile.telegram}` : "",
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-        </span>
+      <footer className="shell">
+        <Logo />
+        <div className="footer-meta">
+          <span>
+            {l(
+              `© ${new Date().getFullYear()} Keoyet · Phnom Penh · Your list stays private.`,
+              `© ${new Date().getFullYear()} Keoyet · ភ្នំពេញ · រក្សាការសម្ងាត់បញ្ជីរបស់អ្នក។`,
+            )}
+          </span>
+          {hasContact && (
+            <div className="contact-links">
+              {tgUrl && (
+                <a href={tgUrl} target="_blank" rel="noopener">
+                  @{profile.telegram}
+                </a>
+              )}
+              {profile.phone && (
+                <a href={`tel:${profile.phone.replace(/\s+/g, "")}`}>
+                  {profile.phone}
+                </a>
+              )}
+              {profile.email && (
+                <a href={`mailto:${profile.email}`}>{profile.email}</a>
+              )}
+            </div>
+          )}
+        </div>
       </footer>
       <dialog
         ref={dlg}
@@ -254,6 +376,7 @@ export default function Home() {
               selectLanguage={selectLanguage}
               l={l}
               km={km}
+              category={category}
               finish={close}
               setLocked={setLocked}
             />
