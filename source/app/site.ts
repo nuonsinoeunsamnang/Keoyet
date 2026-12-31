@@ -24,12 +24,12 @@ export function content(l: L) {
       "សម្រាប់អង្គការ និងគម្រោងនៅកម្ពុជា",
     ),
     headline: l(
-      "Find registered Cambodian suppliers—with the papers checked.",
-      "រកអ្នកផ្គត់ផ្គង់ដែលបានចុះបញ្ជីនៅកម្ពុជា ដោយពិនិត្យឯកសារជូនរួច។",
+      "Find registered Cambodian suppliers—with registration checked.",
+      "រកអ្នកផ្គត់ផ្គង់ដែលបានចុះបញ្ជីនៅកម្ពុជា ដោយពិនិត្យបញ្ជីរដ្ឋជូនជាមុន។",
     ),
     lead: l(
-      "Send your purchase list. We contact local suppliers, collect written quotes and tax papers, check what can be checked, and send you one clear file. You approve and pay the supplier directly.",
-      "ផ្ញើបញ្ជីទំនិញដែលអ្នកត្រូវទិញ។ យើងទាក់ទងអ្នកផ្គត់ផ្គង់ក្នុងស្រុក សុំសម្រង់តម្លៃជាលាយលក្ខណ៍អក្សរ និងឯកសារពន្ធដារ ផ្ទៀងផ្ទាត់អ្វីដែលអាចពិនិត្យបាន រួចរៀបចំជាឯកសារមួយងាយសម្រាប់សម្រេចចិត្ត។ អ្នកអនុម័ត និងបង់ប្រាក់ឱ្យអ្នកផ្គត់ផ្គង់ដោយផ្ទាល់។",
+      "Send your purchase list. We contact local suppliers, ask for quotes and tax papers, check the government register, and send one clear file showing what we have seen and what is missing. The shop’s name is on your order and invoice.",
+      "ផ្ញើបញ្ជីទំនិញដែលអ្នកត្រូវទិញ។ យើងទាក់ទងអ្នកផ្គត់ផ្គង់ក្នុងស្រុក សុំសម្រង់តម្លៃ និងឯកសារពន្ធ ពិនិត្យបញ្ជីក្រសួងពាណិជ្ជកម្ម រួចផ្ញើឯកសារច្បាស់មួយដែលប្រាប់ថា យើងបានឃើញឯកសារណា និងខ្វះអ្វីខ្លះ។ ការបញ្ជាទិញ និងវិក្កយបត្រមានឈ្មោះហាង។",
     ),
     start: l("Send your list", "ផ្ញើបញ្ជីទំនិញ"),
     startShort: l("Send a list", "ផ្ញើបញ្ជី"),
@@ -37,8 +37,8 @@ export function content(l: L) {
     telegramAsk: l("Message on Telegram", "ទាក់ទងតាម Telegram"),
     uploadAlt: l("Or upload your list here", "ឬបញ្ចូលបញ្ជីនៅទីនេះ"),
     fee: l(
-      "$99 flat pilot per list (up to 10 items) · Pay only if we deliver 2+ eligible written offers · $0 supplier commission.",
-      "តម្លៃសាកល្បង $99 ក្នុងមួយបញ្ជី (ដល់ ១០ មុខ) · បង់ប្រាក់តែពេលរកបានសម្រង់តម្លៃសមស្របយ៉ាងតិច ២ · មិនយកកម្រៃជើងសាពីអ្នកផ្គត់ផ្គង់ទេ។",
+      "$99 flat pilot per list (up to 10 items) · Pay only if we deliver (rules agreed before we start) · Shops never pay us.",
+      "តម្លៃសាកល្បង $99 ក្នុងមួយបញ្ជី (ដល់ 10 មុខ) · បង់ប្រាក់តែពេលទទួលបានលទ្ធផលតាមលក្ខខណ្ឌដែលព្រមព្រៀងជាមុន · យើងមិនយកប្រាក់ពីហាងទេ។",
     ),
     pains: [
       [
@@ -80,21 +80,21 @@ export function content(l: L) {
       [
         l("We contact & check", "យើងទាក់ទង និងពិនិត្យ"),
         l(
-          "We request written quotes, stock, delivery, payment terms and MoC/GDT papers, and scan QR codes on verify.gov.kh and GDT Check & Track when present.",
-          "យើងសុំសម្រង់តម្លៃ ស្តុក ការដឹកជញ្ជូន លក្ខខណ្ឌទូទាត់ និងឯកសារ MoC/GDT រួចស្កេន QR លើ verify.gov.kh និង GDT Check & Track បើមាន។",
+          "We ask for written quotes, stock, delivery, payment terms, the Ministry of Commerce register, and tax papers. If a shop doesn’t say, we show the gap. If a price was only spoken, we mark it ‘spoken’.",
+          "យើងសុំសម្រង់តម្លៃ ស្តុក ការដឹកជញ្ជូន លក្ខខណ្ឌទូទាត់ បញ្ជីរបស់ក្រសួងពាណិជ្ជកម្ម និងឯកសារពន្ធ។ បើហាងមិនប្រាប់ យើងបង្ហាញថាខ្វះ។ បើប្រាប់តែផ្ទាល់មាត់ យើងដាក់សម្គាល់ថា «និយាយផ្ទាល់មាត់»។",
         ),
       ],
       [
         l("You approve & pay direct", "អ្នកអនុម័ត និងបង់ផ្ទាល់"),
         l(
-          "Review one page with original quotes, invoice types, gaps flagged and a contact log. Your team chooses, approves and pays the supplier directly.",
-          "ពិនិត្យតារាងប្រៀបធៀបមួយទំព័រ ដែលមានសម្រង់តម្លៃដើម ប្រភេទវិក្កយបត្រ និងកំណត់ត្រាការទាក់ទង។ ស្ថាប័នអ្នកអនុម័ត និងបង់ប្រាក់ឱ្យអ្នកផ្គត់ផ្គង់ដោយផ្ទាល់។",
+          "Review one page with quotes, which papers we have seen or not seen, gaps flagged, and the list of every shop we asked and why it was left out. The shop’s name is on your order and invoice.",
+          "ពិនិត្យឯកសារមួយទំព័រ ដែលប្រាប់តម្លៃ ឯកសារដែលបានឃើញ និងមិនទាន់ឃើញ ចំណុចខ្វះខាត និងបញ្ជីហាងដែលយើងបានសួរ និងមូលហេតុដែលមិនបានជ្រើសរើស។ ការបញ្ជាទិញ និងវិក្កយបត្រមានឈ្មោះហាង។",
         ),
       ],
     ],
     trust: [
       [
-        l("Zero supplier commissions", "គ្មានកម្រៃជើងសាពីអ្នកផ្គត់ផ្គង់"),
+        l("Shops never pay us", "យើងមិនយកប្រាក់ពីហាងទេ"),
         l(
           "Only the buyer pays us. We never accept kickbacks or referral fees, and we send the same request to every supplier.",
           "មានតែអ្នកទិញប៉ុណ្ណោះដែលបង់ឱ្យយើង។ យើងមិនយកកម្រៃជើងសាពីហាងទេ ហើយផ្ញើសំណើដូចគ្នាទៅគ្រប់អ្នកផ្គត់ផ្គង់។",
@@ -103,37 +103,37 @@ export function content(l: L) {
       [
         l("Your list stays private", "រក្សាការសម្ងាត់បញ្ជីរបស់អ្នក"),
         l(
-          "Only Keoyet reads your file. We keep your organization name and budget private unless you ask us to share them.",
-          "មានតែ Keoyet ប៉ុណ្ណោះដែលមើលឯកសារអ្នក។ យើងមិនបង្ហាញឈ្មោះស្ថាប័ន ឬថវិកាអ្នកទេ បើអ្នកមិនស្នើសុំ។",
+          "Keoyet, and the AI tools we use to sort it and search, read your file. We keep your organization name and budget private unless you ask us to share them.",
+          "Keoyet និងឧបករណ៍ AI ដែលយើងប្រើដើម្បីរៀបចំ និងស្វែងរក មើលឯកសារអ្នក។ យើងមិនបង្ហាញឈ្មោះស្ថាប័ន ឬថវិកាអ្នកទេ បើអ្នកមិនស្នើសុំ។",
         ),
       ],
       [
         l("AI assists, a person checks", "AI ជួយរៀបចំ មនុស្សពិនិត្យចុងក្រោយ"),
         l(
-          "AI helps sort lists and draft Khmer/English messages. Spoken prices are never final—a person verifies every quote against the written reply.",
-          "AI ជួយរៀបចំបញ្ជី និងព្រាងសារ។ តម្លៃនិយាយផ្ទាល់មាត់មិនត្រូវយកជាផ្លូវការទេ — មនុស្សជាអ្នកផ្ទៀងផ្ទាត់តួលេខទាំងអស់ជាមួយសារលាយលក្ខណ៍អក្សរ។",
+          "AI helps sort lists and draft Khmer/English messages. A person checks each quote before sending, and marks spoken prices clearly as ‘spoken’.",
+          "AI ជួយរៀបចំបញ្ជី និងព្រាងសារ។ មនុស្សពិនិត្យតម្លៃមុនផ្ញើ ហើយបើហាងប្រាប់តែផ្ទាល់មាត់ យើងដាក់សម្គាល់ច្បាស់ថា «និយាយផ្ទាល់មាត់»។",
         ),
       ],
       [
-        l("Original quotes, no fake badges", "មានឯកសារដើម មិនបន្លំលទ្ធផល"),
+        l("Original quotes, honest gaps", "មានឯកសារដើម បង្ហាញចំណុចខ្វះច្បាស់"),
         l(
-          "We attach each supplier’s written offer and state plainly what we verified and what we could not. We never claim blanket donor approval.",
-          "យើងភ្ជាប់សម្រង់តម្លៃដើមរបស់អ្នកផ្គត់ផ្គង់ និងបញ្ជាក់ច្បាស់អ្វីដែលបានពិនិត្យ និងអ្វីដែលមិនទាន់បានពិនិត្យ។",
+          "Your file says which papers we have seen, and which we have not. We attach written offers when shops send them. Your rules decide, so we can’t promise donor approval.",
+          "ឯកសាររបស់អ្នកប្រាប់ថា យើងបានឃើញឯកសារណា និងមិនទាន់ឃើញឯកសារណា។ យើងភ្ជាប់សម្រង់តម្លៃដើមពេលហាងផ្ញើមក។ អាស្រ័យលើគោលការណ៍របស់អ្នក ដូច្នេះយើងមិនអាចធានាការអនុម័តពីម្ចាស់ជំនួយទេ។",
         ),
       ],
     ],
     pilot: {
       heading: l("Pilot offer: $99 per request", "សេវាសាកល្បង៖ $99 ក្នុងមួយសំណើ"),
       lead: l(
-        "Pay only after we deliver at least 2 eligible written offers matching your agreed spec and paper rules. If we cannot, you pay $0 and keep our outreach log.",
-        "បង់ប្រាក់តែក្រោយពេលយើងរកបានសម្រង់តម្លៃជាលាយលក្ខណ៍អក្សរយ៉ាងតិច ២ ដែលត្រូវតាមលក្ខខណ្ឌទំនិញ និងឯកសារ។ បើរកមិនបាន អ្នកបង់ $0 ហើយនៅតែទទួលបានកំណត់ត្រាការទាក់ទង។",
+        "Before we start, we agree in writing what counts as a delivered file (per item or per list, and which papers you need). If we cannot meet it, you pay $0 and still get the list of every shop we asked and why it was left out.",
+        "មុនចាប់ផ្ដើម យើងព្រមព្រៀងជាលាយលក្ខណ៍អក្សរថា តើរាប់តាមមុខទំនិញ ឬតាមបញ្ជីទាំងមូល និងត្រូវការឯកសារអ្វីខ្លះ។ បើរកមិនបានតាមនោះ អ្នកបង់ $0 ហើយនៅតែទទួលបានបញ្ជីហាងដែលយើងបានសួរ និងមូលហេតុដែលមិនបានជ្រើសរើស។",
       ),
       includedTitle: l("Included", "រួមបញ្ចូល"),
       included: [
         l("Up to 10 line items in 1 category (1–2 Cambodia locations)", "រហូតដល់ ១០ មុខទំនិញក្នុង ១ ប្រភេទ (១–២ ទីតាំងនៅកម្ពុជា)"),
-        l("Targeted supplier outreach for written price, stock, delivery & payment terms", "ទាក់ទងអ្នកផ្គត់ផ្គង់សុំតម្លៃ ស្តុក ការដឹកជញ្ជូន និងលក្ខខណ្ឌទូទាត់"),
-        l("MoC, patent & invoice-type check (VAT vs. commercial vs. receipt) + QR scan when present", "ពិនិត្យ MoC ប៉ាតង់ និងប្រភេទវិក្កយបត្រ (VAT / ពាណិជ្ជកម្ម / បង្កាន់ដៃ) ព្រមទាំងស្កេន QR"),
-        l("One comparison file with original written quotes and contact log", "តារាងប្រៀបធៀបមួយ ភ្ជាប់ដោយសម្រង់តម្លៃដើម និងកំណត់ត្រាការទាក់ទង"),
+        l("Supplier outreach asking for price, stock, delivery & payment terms (gaps shown if missing; spoken prices marked)", "ទាក់ទងអ្នកផ្គត់ផ្គង់សុំតម្លៃ ស្តុក ការដឹកជញ្ជូន និងលក្ខខណ្ឌទូទាត់ (បង្ហាញបើខ្វះ ឬនិយាយផ្ទាល់មាត់)"),
+        l("Ministry of Commerce register check, plus tax-paper status showing what we have seen and not seen", "ពិនិត្យបញ្ជីក្រសួងពាណិជ្ជកម្ម និងបង្ហាញស្ថានភាពឯកសារពន្ធដែលបានឃើញ និងមិនទាន់ឃើញ"),
+        l("One file with quotes received, what each shop can supply, and the list of every shop we asked", "ឯកសារមួយដែលមានសម្រង់តម្លៃ ទំនិញដែលហាងនីមួយៗផ្គត់ផ្គង់បាន និងបញ្ជីហាងដែលបានសួរ"),
       ],
       excludedTitle: l("Not included", "មិនរួមបញ្ចូល"),
       excluded: [
@@ -142,8 +142,8 @@ export function content(l: L) {
         l("No tax/legal advice, portal submissions (e.g. UNGM) or regulated/clinical goods", "មិនផ្ដល់ប្រឹក្សាពន្ធ/ច្បាប់ មិនដាក់ឯកសារក្នុងប្រព័ន្ធ UNGM ឬទំនិញពេទ្យ"),
       ],
       pay: l(
-        "How to pay: Invoiced after delivery via bank transfer, cheque, or KHQR (Net 7; Net 15–30 if your finance cycle requires). Tell us upfront if 15% resident service WHT applies to your invoice.",
-        "ការទូទាត់៖ ចេញវិក្កយបត្រក្រោយប្រគល់ឯកសារ តាមផ្ទេរប្រាក់ធនាគារ មូលប្បទានបត្រ ឬ KHQR។ សូមប្រាប់ជាមុន បើស្ថាប័នអ្នកត្រូវកាត់ពន្ធកាត់ទុក (WHT 15%)។",
+        "How to pay: Invoiced after delivery via bank transfer, cheque, or KHQR (Net 7; Net 15–30 if your finance cycle requires). Keoyet is not a registered business yet—check with your finance team about payment and any withholding tax (15% WHT) before starting.",
+        "ការទូទាត់៖ ចេញវិក្កយបត្រក្រោយប្រគល់ឯកសារ តាមផ្ទេរប្រាក់ធនាគារ មូលប្បទានបត្រ ឬ KHQR។ សព្វថ្ងៃ Keoyet មិនទាន់បានចុះបញ្ជីអាជីវកម្មនៅឡើយទេ — សូមពិនិត្យជាមួយផ្នែកហិរញ្ញវត្ថុអ្នកអំពីការបង់ប្រាក់ និងពន្ធកាត់ទុក (15% WHT) មុនចាប់ផ្ដើម។",
       ),
     },
     kits: [
@@ -187,15 +187,15 @@ export function content(l: L) {
           "ចុះបើរកមិនបាន ៣ ឬមិនបាន ២?",
         ),
         l(
-          "We never invent quotes or slip an unregistered shop into your file. If we cannot deliver at least 2 eligible written offers meeting your agreed rules, you pay $0—and we still send our log of who we contacted and why they didn’t qualify or reply.",
-          "យើងមិនប្រឌិតសម្រង់តម្លៃ ឬដាក់ហាងមិនបានចុះបញ្ជីចូលបញ្ជីអ្នកទេ។ បើយើងរកមិនបានសម្រង់តម្លៃសមស្របយ៉ាងតិច ២ តាមលក្ខខណ្ឌ អ្នកបង់ $0 ហើយយើងនៅតែផ្ញើកំណត់ត្រាការទាក់ទង។",
+          "We never invent quotes. If a shop is not found on the register, we mark it ‘not found—ask for its certificate’ so you can decide. If we cannot meet the agreed delivery rule, you pay $0—and still get the list of every shop we asked and why it was left out.",
+          "យើងមិនប្រឌិតសម្រង់តម្លៃទេ។ បើរកមិនឃើញហាងក្នុងបញ្ជីរដ្ឋ យើងដាក់សម្គាល់ថា «រកមិនឃើញ — សូមសុំវិញ្ញាបនបត្រ» ដើម្បីឱ្យអ្នកសម្រេច។ បើមិនគ្រប់តាមលក្ខខណ្ឌដែលព្រមព្រៀង អ្នកបង់ $0 ហើយនៅតែទទួលបានបញ្ជីហាងដែលយើងបានសួរ និងមូលហេតុដែលមិនបានជ្រើសរើស។",
         ),
       ],
       [
         l("Which supplier papers do you collect and check?", "តើអ្នកសុំ និងពិនិត្យឯកសារអ្វីខ្លះ?"),
         l(
-          "MoC business registration, current-year patent tax certificate, and tax-invoice type (VAT tax invoice, small-taxpayer commercial invoice, or ordinary receipt). We scan QR codes on verify.gov.kh and GDT Check & Track when present. Tell us if your donor needs extra files. Your team makes the final check.",
-          "វិញ្ញាបនបត្រចុះបញ្ជីពាណិជ្ជកម្ម MoC ប័ណ្ណប៉ាតង់ឆ្នាំនេះ និងប្រភេទវិក្កយបត្រ (វិក្កយបត្រអាករ VAT វិក្កយបត្រពាណិជ្ជកម្ម ឬបង្កាន់ដៃធម្មតា)។ យើងស្កេន QR លើ verify.gov.kh និង GDT Check & Track បើមាន។ ក្រុមការងារអ្នកជាអ្នកពិនិត្យចុងក្រោយ។",
+          "We check the Ministry of Commerce register and ask for the current-year patent tax certificate and invoice type (VAT invoice, commercial invoice, or receipt). Your file says which papers we have seen and which we have not. QR codes are scanned when present. Your team makes the final check.",
+          "យើងពិនិត្យបញ្ជីរបស់ក្រសួងពាណិជ្ជកម្ម និងសុំប័ណ្ណប៉ាតង់ឆ្នាំនេះ និងប្រភេទវិក្កយបត្រ (VAT ពាណិជ្ជកម្ម ឬបង្កាន់ដៃ)។ ឯកសាររបស់អ្នកប្រាប់ថា យើងបានឃើញឯកសារណា និងមិនទាន់ឃើញឯកសារណា។ យើងស្កេន QR បើមាន។ ក្រុមការងារអ្នកជាអ្នកពិនិត្យចុងក្រោយ។",
         ),
       ],
       [
@@ -204,18 +204,18 @@ export function content(l: L) {
           "តើយើងអាចប្រើសេវាអ្នកក្រោមគោលការណ៍ម្ចាស់ជំនួយបានទេ?",
         ),
         l(
-          "Rules vary by donor and award—we never claim blanket approval. Your team keeps control of vendor onboarding, evaluation, POs and payments. If items come from different suppliers, we show each supplier’s papers upfront before you choose. Check with your finance or procurement lead first.",
-          "គោលការណ៍ខុសគ្នាតាមម្ចាស់ជំនួយ។ ស្ថាប័នអ្នកគ្រប់គ្រងការចុះឈ្មោះអ្នកផ្គត់ផ្គង់ ការអនុម័ត PO និងការបង់ប្រាក់ដោយផ្ទាល់។ បើទំនិញមកពីហាងផ្សេងៗគ្នា យើងបង្ហាញឯកសាររបស់ហាងនីមួយៗជាមុន។ សូមពិនិត្យជាមួយផ្នែកហិរញ្ញវត្ថុអ្នកជាមុន។",
+          "Your rules decide, so we can’t promise donor approval. The shop’s name is on your order and invoice, and we show what each shop can supply so you can use fewer vendors. Check with your finance or procurement lead first.",
+          "អាស្រ័យលើគោលការណ៍របស់អ្នក ដូច្នេះយើងមិនអាចធានាការអនុម័តទេ។ ការបញ្ជាទិញ និងវិក្កយបត្រមានឈ្មោះហាង ហើយយើងបង្ហាញថាហាងនីមួយៗអាចផ្គត់ផ្គង់អ្វីខ្លះ ដើម្បីឱ្យអ្នកប្រើហាងតិចជាង។ សូមពិនិត្យជាមួយផ្នែកហិរញ្ញវត្ថុអ្នកជាមុន។",
         ),
       ],
       [
         l(
-          "How do we pay $99, and what about tax or 15% WHT?",
-          "តើត្រូវបង់ $99 យ៉ាងណា និងពន្ធកាត់ទុក (WHT 15%) គិតយ៉ាងណា?",
+          "Are you registered, and how do we pay $99?",
+          "តើ Keoyet ចុះបញ្ជីហើយឬនៅ និងត្រូវបង់ $99 យ៉ាងណា?",
         ),
         l(
-          "You pay only after delivery, by bank transfer, cheque, or KHQR. We confirm our current invoice type before starting. If your finance team must withhold 15% resident service WHT where no VAT invoice applies, tell us upfront so gross and net amounts are clear on the invoice.",
-          "អ្នកបង់ប្រាក់ក្រោយទទួលឯកសារ តាមផ្ទេរប្រាក់ធនាគារ មូលប្បទានបត្រ ឬ KHQR។ យើងបញ្ជាក់ប្រភេទវិក្កយបត្រមុនចាប់ផ្ដើម។ បើស្ថាប័នអ្នកត្រូវកាត់ពន្ធកាត់ទុក 15% (WHT) សូមប្រាប់ជាមុន ដើម្បីបញ្ជាក់ទឹកប្រាក់សរុប និងសុទ្ធឱ្យច្បាស់។",
+          "Not yet—Keoyet is not a registered business today. You pay only after delivery, by bank transfer, cheque, or KHQR. Tell us upfront if your finance team must withhold 15% tax (WHT) so gross and net amounts are clear.",
+          "មិនទាន់ទេ — សព្វថ្ងៃ Keoyet មិនទាន់បានចុះបញ្ជីអាជីវកម្មនៅឡើយទេ។ អ្នកបង់ប្រាក់ក្រោយទទួលឯកសារ តាមផ្ទេរប្រាក់ធនាគារ មូលប្បទានបត្រ ឬ KHQR។ សូមប្រាប់ជាមុន បើស្ថាប័នអ្នកត្រូវកាត់ពន្ធកាត់ទុក (15% WHT) ដើម្បីបញ្ជាក់ទឹកប្រាក់ឱ្យច្បាស់។",
         ),
       ],
       [
