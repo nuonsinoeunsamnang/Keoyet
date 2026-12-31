@@ -46,19 +46,21 @@ export async function saveReply(
   const find = () =>
     db.select().from(updates).where(eq(updates.id, main.id)).get();
   const write = async (stored?: StoredFile[]) => {
-    const rows = await db
-      .insert(updates)
-      .values(
-        all.map((u) => ({
+    const [first, ...rest] = all.map((u) =>
+      db
+        .insert(updates)
+        .values({
           reference,
           id: u.id,
           entry:
             stored && (u === main || u.entry.paper || u.entry.proof)
               ? { ...u.entry, files: stored }
               : u.entry,
-        })),
-      )
-      .returning();
+        })
+        .returning(),
+    );
+    // Batch single-row inserts so replies stay atomic past D1's 100-parameter statement limit.
+    const rows = (await db.batch([first, ...rest])).flat();
     const saved = rows.find((x) => x.id === main.id)!;
     return all.length > 1
       ? { ...saved, also: rows.filter((x) => x !== saved) }
