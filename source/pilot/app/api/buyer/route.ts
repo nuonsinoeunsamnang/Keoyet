@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import { desc, eq, getTableColumns, sql } from "drizzle-orm";
+import { desc, eq, getTableColumns, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { requests, updates, researchJobs as jobs } from "@/db/schema";
@@ -62,8 +62,17 @@ export async function GET(req: Request) {
       .from(requests)
       .leftJoin(jobs, eq(requests.reference, jobs.reference))
       .where(eq(requests.reference, open.reference)),
-    // Every request, because a shop marked closed is closed everywhere.
-    db.select().from(updates).orderBy(desc(updates.created)),
+    // Only this request's updates, plus owner-wide Closed and Registration decisions.
+    db
+      .select()
+      .from(updates)
+      .where(
+        or(
+          eq(updates.reference, open.reference),
+          sql`json_extract(${updates.entry}, '$.stage') in ('Closed', 'Registration')`,
+        ),
+      )
+      .orderBy(desc(updates.created)),
     Promise.all((open.entry.files ?? []).map((f) => photoData(f.path))),
   ]);
   const research = JSON.parse(row.research ?? "null") as Research | null;

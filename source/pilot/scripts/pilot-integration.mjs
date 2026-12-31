@@ -1305,6 +1305,48 @@ try {
     );
   }
   {
+    // Verify secondary indexes are used instead of full-table scans on pilot_updates and research_copies.
+    const explain = async (query, ...params) =>
+      (await db.prepare("EXPLAIN QUERY PLAN " + query).bind(...params).all())
+        .results.map((r) => r.detail)
+        .join(" | ");
+    assert.match(
+      await explain(
+        "SELECT * FROM pilot_updates WHERE reference=? ORDER BY created DESC",
+        reference,
+      ),
+      /idx_pilot_updates_ref_created/,
+    );
+    assert.match(
+      await explain(
+        "SELECT reference FROM pilot_updates WHERE json_extract(entry, '$.page.token') = ?",
+        "a1".repeat(32),
+      ),
+      /idx_pilot_updates_page_token/,
+    );
+    assert.match(
+      await explain(
+        "SELECT * FROM pilot_updates WHERE json_extract(entry, '$.stage') IN ('Closed', 'Registration') ORDER BY created DESC",
+      ),
+      /idx_pilot_updates_stage_created/,
+    );
+    const buyerPlan = await explain(
+      "SELECT * FROM pilot_updates WHERE reference=? OR json_extract(entry, '$.stage') IN ('Closed', 'Registration') ORDER BY created DESC",
+      reference,
+    );
+    assert.doesNotMatch(buyerPlan, /SCAN pilot_updates/);
+    assert.match(
+      await explain(
+        "SELECT id FROM research_copies WHERE reference=? ORDER BY id DESC LIMIT 30",
+        reference,
+      ),
+      /idx_research_copies_ref_id/,
+    );
+    console.log(
+      "PASS: secondary indexes cover buyer lookup, request history, owner decisions and report versions",
+    );
+  }
+  {
     // A large quote reply (1 reply + 20 offers + 20 proofs = 41 rows, 123 bound params)
     // must save atomically without hitting D1's 100-parameter statement limit.
     const bigId = crypto.randomUUID();
