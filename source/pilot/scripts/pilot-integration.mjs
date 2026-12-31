@@ -237,12 +237,15 @@ try {
   assert.deepEqual(saved.research, report);
   assert.equal(saved.queued, 0);
   assert.equal((await job()).write_key, null);
-  const upgrade = (timestamp, id = body.get("submissionId")) =>
+  const upgrade = (timestamp, id = body.get("submissionId"), status = 204, token = researchToken) =>
     check(
       endpoint,
       {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(token && { authorization: "Bearer " + token }),
+        },
         body: JSON.stringify({
           prepare: true,
           reference,
@@ -250,8 +253,9 @@ try {
           upgradeFrom: timestamp,
         }),
       },
-      204,
+      status,
     );
+  await upgrade(saved.checkedAt, body.get("submissionId"), 401, null);
   await upgrade(saved.checkedAt, crypto.randomUUID());
   assert.equal((await job()).write_key, null);
   await upgrade(saved.checkedAt);
@@ -342,6 +346,8 @@ try {
     img.headers.get("Content-Type"),
     process.env.SYNTHETIC_PDF ? "image/jpeg" : "image/png",
   );
+  // Read the streamed R2 response body right away rather than holding it open across later requests.
+  const imgBytes = Buffer.from(await img.arrayBuffer());
   assert.match(
     draftInquiry(next.research.leads[0], next.research.items, "km"),
     /គំរូ/,
@@ -534,7 +540,7 @@ try {
     "PASS: contacts, answers, corrections and linked payments persist",
   );
   assert.equal(
-    Buffer.from(await img.arrayBuffer()).toString("base64"),
+    imgBytes.toString("base64"),
     picture.data.split(",")[1],
   );
   // Verify dual-read: a legacy row with inline base64 photo still serves through ?photo=.
