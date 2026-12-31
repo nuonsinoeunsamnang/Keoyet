@@ -14,14 +14,50 @@
 }
 
 :root {
-  --text: #0a1832;
-  --sub: #4c5a70;
-  --blue: #1d4fd8;
-  --gold: #ffcf4a;
-  --border: #dfe5ed;
-  --bg: #f5f8fc;
+  /* Colors (16 hex tokens — WCAG 2.2 AA verified Dec 31, 2026) */
+  --bg: #ffffff;          /* Page and card background */
+  --surface: #f5f8fc;     /* Subtle bands, table headers, not-checked badge */
+  --ink: #0a1832;         /* Primary text (17.65:1 on bg; 16.57:1 on surface; 12.00:1 on accent) */
+  --ink-muted: #4c5a70;   /* Secondary text, hints, placeholders (6.99:1 on bg; 6.56:1 on surface) */
+  --line: #dfe5ed;        /* Decorative dividers and card outlines ONLY (1.27:1) */
+  --control: #6e7e94;     /* Input, radio, button and dashed borders (4.14:1 bg; 3.88:1 surface) */
+  --brand: #1d4fd8;       /* Primary brand surface, links, focus ring (6.64:1 with white) */
+  --brand-deep: #143b93;  /* Hover bg and pressed text on brand-soft (10.11:1 white; 8.74:1 soft) */
+  --brand-soft: #e6efff;  /* Selected option fill and waiting badge fill */
+  --accent: #ffcf4a;      /* Primary public CTA fill ONLY with --ink text (never on white: 1.47:1) */
+  --ok: #0f6a45;          /* Confirmed text/icon (6.63:1 bg; 5.90:1 ok-soft) */
+  --ok-soft: #e4f6ed;     /* Confirmed badge fill */
+  --warn: #7a4b00;        /* Likely / missing text/icon (7.41:1 bg; 6.76:1 warn-soft) */
+  --warn-soft: #fff4d6;   /* Likely / missing badge fill */
+  --bad: #a32020;         /* Failed / error text/icon (7.54:1 bg; 6.60:1 bad-soft) */
+  --bad-soft: #fdecec;    /* Failed / error badge fill */
+
+  /* Type scale (6 sizes; 14px minimum protects Khmer subscripts) */
+  --font-ui: Inter, Khmer, Arial, sans-serif;
+  --text-xs: 0.875rem;                          /* 14px: badges, captions, footnotes */
+  --text-sm: 0.9375rem;                         /* 15px: desk dense UI, labels */
+  --text-md: 1rem;                              /* 16px: body, inputs (prevents iOS zoom) */
+  --text-lg: 1.25rem;                           /* 20px: card titles, prices */
+  --text-xl: 1.625rem;                          /* 26px: section headings */
+  --text-2xl: clamp(1.875rem, 3.6vw, 2.75rem);  /* 30-44px: page H1 */
+
+  /* Weights (3 weights; 100-900 stays only in @font-face) */
+  --weight-regular: 400;   /* Body copy */
+  --weight-medium: 500;    /* Labels, secondary controls, metadata */
+  --weight-semibold: 600;  /* Headings, buttons, totals, status words */
+
+  /* Spacing (6 steps; 44px is touch floor, not a space step) */
+  --space-1: 4px;   /* Icon-to-label gap */
+  --space-2: 8px;   /* Tight inner gap, badge pad */
+  --space-3: 12px;  /* Compact stack, input pad */
+  --space-4: 16px;  /* Card pad, default gap */
+  --space-5: 24px;  /* Section inner gap */
+  --space-6: 40px;  /* Section vertical pad */
+
+  /* Radii (2 radii; 50% allowed ONLY for circular portraits) */
+  --radius-sm: 8px;   /* Buttons, inputs, badges, pills */
+  --radius-md: 12px;  /* Cards, dialogs, quote sheets */
   --size: 64px;
-  --ui: Inter, Khmer, Arial, sans-serif;
 }
 * {
   box-sizing: border-box;
@@ -33,9 +69,9 @@ html {
 }
 body {
   margin: 0;
-  background: white;
-  color: var(--text);
-  font: 400 1.0625rem/1.55 var(--ui);
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 1.0625rem/1.55 var(--font-ui);
   letter-spacing: -0.011em;
   -webkit-font-smoothing: antialiased;
 }
@@ -125,7 +161,7 @@ button:disabled {
   clip-path: none;
   top: 0;
   left: 0;
-  background: white;
+  background: var(--bg);
   padding: 12px;
 }
 .shell {
@@ -136,7 +172,7 @@ button:disabled {
   position: sticky;
   top: 0;
   z-index: 20;
-  background: white;
+  background: var(--bg);
   border-bottom: 1px solid #eef2f7;
 }
 .nav-bar {
@@ -162,8 +198,8 @@ button:disabled {
   border-radius: 8px;
 }
 .lang:hover {
-  color: var(--blue);
-  background: var(--bg);
+  color: var(--brand);
+  background: var(--surface);
 }
 .primary {
   display: inline-flex;
@@ -173,8 +209,8 @@ button:disabled {
   min-height: 52px;
   padding: 12px 26px;
   border-radius: 10px;
-  background: var(--blue);
-  color: white;
+  background: var(--brand);
+  color: var(--bg);
   font-weight: 620;
   line-height: 1.25;
   transition: background 0.15s;
@@ -183,8 +219,8 @@ button:disabled {
   background: #153fb4;
 }
 .gold {
-  background: var(--gold);
-  color: var(--text);
+  background: var(--accent);
+  color: var(--ink);
   font-size: 1.0625rem;
 }
 .gold:hover {
@@ -192,11 +228,11 @@ button:disabled {
 }
 .gold:focus-visible,
 .hero .ghost-link:focus-visible {
-  outline-color: white;
+  outline-color: var(--bg);
 }
 .hero {
-  background: var(--blue);
-  color: white;
+  background: var(--brand);
+  color: var(--bg);
 }
 .hero-grid {
   display: grid;
@@ -237,7 +273,7 @@ button:disabled {
   text-underline-offset: 4px;
 }
 .hero .ghost-link {
-  color: white;
+  color: var(--bg);
 }
 .fee {
   margin-top: 14px;
@@ -264,8 +300,8 @@ button:disabled {
   gap: 12px;
 }
 .sheet {
-  background: white;
-  color: var(--text);
+  background: var(--bg);
+  color: var(--ink);
   border-radius: 14px;
   padding: clamp(18px, 2.2vw, 24px);
   box-shadow: 0 20px 44px #061a5a4d;
@@ -280,12 +316,12 @@ button:disabled {
   font-weight: 640;
 }
 .sheet figcaption span {
-  color: var(--sub);
+  color: var(--ink-muted);
   font-size: 0.9rem;
 }
 .sheet li {
   padding: 12px 0;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--line);
 }
 .offer {
   display: flex;
@@ -307,7 +343,7 @@ button:disabled {
   gap: 4px 12px;
   margin-top: 6px;
   font-size: 0.875rem;
-  color: var(--sub);
+  color: var(--ink-muted);
 }
 .papers span {
   display: inline-flex;
@@ -351,7 +387,7 @@ button:disabled {
   height: 64px;
   border-radius: 50%;
   object-fit: cover;
-  border: 1px solid var(--border);
+  border: 1px solid var(--line);
 }
 .owner-info {
   display: grid;
@@ -374,7 +410,7 @@ button:disabled {
   text-underline-offset: 3px;
 }
 .owner-status {
-  color: var(--sub);
+  color: var(--ink-muted);
   font-size: 0.95rem;
 }
 .trust-list {
@@ -382,7 +418,7 @@ button:disabled {
   gap: 10px;
   margin-top: 20px;
   padding-top: 18px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--line);
 }
 .trust-list li {
   display: flex;
@@ -396,14 +432,14 @@ button:disabled {
   height: 18px;
 }
 .faq-band {
-  background: var(--bg);
+  background: var(--surface);
 }
 .faq-list {
   margin-top: 14px;
   max-width: 44rem;
 }
 details {
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--line);
 }
 summary {
   display: flex;
@@ -420,14 +456,14 @@ summary::-webkit-details-marker {
   display: none;
 }
 summary:hover {
-  color: var(--blue);
+  color: var(--brand);
 }
 details[open] summary svg {
   transform: rotate(45deg);
 }
 details p {
   padding: 0 28px 16px 0;
-  color: var(--sub);
+  color: var(--ink-muted);
 }
 .close-action {
   margin-top: 28px;
@@ -438,8 +474,8 @@ details p {
 }
 .footer {
   padding-block: 22px;
-  border-top: 1px solid var(--border);
-  color: var(--sub);
+  border-top: 1px solid var(--line);
+  color: var(--ink-muted);
   font-size: 0.9rem;
 }
 .text-link {
@@ -480,7 +516,7 @@ dialog {
   width: min(550px, calc(100% - 30px));
   max-height: calc(100dvh - 42px);
   max-width: 100%;
-  color: var(--text);
+  color: var(--ink);
 }
 dialog::backdrop {
   background: #101f39a3;
@@ -520,11 +556,11 @@ dialog h2 {
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  color: var(--sub);
+  color: var(--ink-muted);
   background: #f2f5fa;
 }
 .close:hover {
-  color: var(--text);
+  color: var(--ink);
   background: #e3eaf5;
 }
 .close svg {
@@ -541,7 +577,7 @@ dialog h2 {
 .dialog-kicker span {
   font-weight: 440;
   margin-left: 6px;
-  color: var(--sub);
+  color: var(--ink-muted);
 }
 .dialog-kicker svg {
   width: 19px;
@@ -550,7 +586,7 @@ dialog h2 {
 .input-hint,
 .confirmation p {
   line-height: 1.5;
-  color: var(--sub);
+  color: var(--ink-muted);
 }
 .brief-label {
   display: block;
@@ -565,7 +601,7 @@ form label {
 textarea,
 input:not([type="file"]) {
   width: 100%;
-  background: #fff;
+  background: var(--bg);
   padding: 11px 13px;
   border: 1px solid #cad3e0;
   border-radius: 9px;
@@ -593,7 +629,7 @@ textarea {
 }
 input:focus,
 textarea:focus {
-  border-color: var(--blue);
+  border-color: var(--brand);
   box-shadow: 0 0 0 3px #2163ef17;
   outline: none;
 }
@@ -612,11 +648,11 @@ textarea:focus {
 }
 .dropzone:hover,
 .dropzone.dragging {
-  border-color: var(--blue);
+  border-color: var(--brand);
   background: #edf4ff;
 }
 .dropzone svg {
-  color: var(--blue);
+  color: var(--brand);
   width: 23px;
   height: 23px;
   margin-bottom: 6px;
@@ -655,7 +691,7 @@ textarea:focus {
 }
 .uploaded,
 .summary-brief {
-  background: var(--bg);
+  background: var(--surface);
   gap: 9px;
   border-radius: 9px;
   padding: 11px 13px;
@@ -719,7 +755,7 @@ textarea:focus {
   margin-bottom: 15px;
 }
 .confirmation .ref strong {
-  color: var(--text);
+  color: var(--ink);
   font-weight: 570;
   font-variant-numeric: tabular-nums;
 }
@@ -746,7 +782,7 @@ textarea:focus {
   color: #415675;
 }
 .request-languages button[aria-pressed="true"] {
-  background: white;
+  background: var(--bg);
   color: #144fcf;
   box-shadow: 0 1px 3px #142c511f;
   font-weight: 600;

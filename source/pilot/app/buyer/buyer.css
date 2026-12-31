@@ -35,7 +35,7 @@
 .buyer footer,
 .buyer legend small,
 .buyer figcaption {
-  color: var(--sub);
+  color: var(--ink-muted);
 }
 .buyer form,
 .buyer .card {
@@ -46,9 +46,9 @@
   margin: 0;
   padding: 16px;
   min-width: 0;
-  border: 1px solid var(--border);
+  border: 1px solid var(--line);
   border-radius: 14px;
-  background: white;
+  background: var(--bg);
 }
 .buyer .card legend {
   float: left;
@@ -96,8 +96,8 @@
   cursor: pointer;
 }
 .buyer .option:has(:checked) {
-  background: #e6efff;
-  border-color: var(--blue);
+  background: var(--brand-soft);
+  border-color: var(--brand);
 }
 .buyer .option span {
   display: flex;
@@ -120,8 +120,8 @@
   font-style: normal;
 }
 .buyer [aria-pressed="true"] {
-  background: #e6efff;
-  color: #143b93;
+  background: var(--brand-soft);
+  color: var(--brand-deep);
   font-weight: 600;
 }
 .buyer textarea {
@@ -136,8 +136,8 @@
 }
 .buyer .send {
   min-height: 52px;
-  background: var(--blue);
-  color: white;
+  background: var(--brand);
+  color: var(--bg);
   font-weight: 600;
 }
 .buyer .send:disabled {
@@ -150,19 +150,19 @@
   color: #12703f;
 }
 .buyer [data-state="failed"] {
-  color: #a32020;
+  color: var(--bad);
 }
 .buyer .assumed {
   padding-left: 20px;
   list-style: disc;
-  color: var(--sub);
+  color: var(--ink-muted);
 }
 .buyer .progress {
   margin-top: 10px;
 }
 .buyer .progress li {
   padding: 10px 0;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--line);
 }
 .buyer li b {
   flex: none;
@@ -171,6 +171,6 @@
   font-weight: 600;
 }
 .buyer footer {
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--line);
   padding-top: 16px;
 }

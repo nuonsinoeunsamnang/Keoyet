@@ -1,8 +1,7 @@
 .kyops {
   min-height: 100svh;
-  background: #f5f8fc;
-  color: var(--text);
-  --ink: #164fcf;
+  background: var(--surface);
+  color: var(--ink);
   overflow-wrap: anywhere;
 }
 .kyops header,
@@ -22,8 +21,8 @@
   flex-wrap: wrap;
 }
 .kyops header {
-  background: white;
-  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
   padding: 17px max(5%, calc((100% - 1160px) / 2));
 }
 .kyops header div {
@@ -33,10 +32,10 @@
 }
 .kyops header span {
   padding-left: 16px;
-  border-left: 1px solid var(--border);
+  border-left: 1px solid var(--line);
   font-size: 1rem;
   letter-spacing: -0.02em;
-  color: var(--sub);
+  color: var(--ink-muted);
   font-weight: 500;
 }
 .kyops .frame {
@@ -64,7 +63,7 @@
 .kyops p,
 .kyops small,
 .kyops .toolbar button:not(.action) {
-  color: var(--sub);
+  color: var(--ink-muted);
 }
 .kyops small {
   font-size: 0.82rem;
@@ -74,7 +73,7 @@
 .kyops button,
 .kyops summary {
   cursor: pointer;
-  color: var(--ink);
+  color: var(--brand);
   font-size: 0.925rem;
   font-weight: 580;
   display: inline-flex;
@@ -90,17 +89,17 @@
 .kyops .action {
   border-radius: 10px;
   padding: 11px 17px;
-  color: white;
-  background: var(--blue);
+  color: var(--bg);
+  background: var(--brand);
 }
 .kyops .action:hover {
-  background: var(--ink);
+  background: var(--brand);
   text-decoration: none;
 }
 .kyops .gate,
 .kyops section {
-  background: white;
-  border: 1px solid var(--border);
+  background: var(--bg);
+  border: 1px solid var(--line);
   border-radius: 18px;
   box-shadow: 0 3px 8px #182d4a04;
 }
@@ -117,7 +116,7 @@
   background: #eaf2ff;
   padding: 16px;
   border-radius: 18px;
-  color: var(--blue);
+  color: var(--brand);
   font-size: 1.5rem;
 }
 .kyops em {
@@ -161,7 +160,7 @@
   overflow-wrap: anywhere;
 }
 .kyops .bar {
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--line);
   padding: 24px 0 12px;
   margin-top: 24px;
 }
@@ -169,7 +168,7 @@
 .kyops form {
   margin: 16px 0;
   padding: 20px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--line);
   border-radius: 13px;
 }
 .kyops .line {
@@ -191,7 +190,7 @@
 }
 .kyops details,
 .kyops .log {
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--line);
   padding-top: 14px;
 }
 .kyops form,
@@ -208,9 +207,9 @@
   min-width: 0;
 }
 .kyops form :is(input:not([type="checkbox"]), textarea, select) {
-  color: var(--text);
+  color: var(--ink);
   margin-top: 5px;
-  background: white;
+  background: var(--bg);
   display: block;
   width: 100%;
   font-size: 1rem;
@@ -251,7 +250,7 @@
 }
 .kyops .sourcing .part {
   padding: 16px 0;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--line);
 }
 .kyops .sourcing .part p,
 .kyops .sourcing .match {
@@ -284,7 +283,7 @@
   align-items: center;
   gap: 8px;
   font-size: 0.9rem;
-  color: var(--sub);
+  color: var(--ink-muted);
 }
 .kyops .sourcing .match p {
   margin: 8px 0 14px;
@@ -293,7 +292,7 @@
   display: block;
   width: 100%;
   padding: 10px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--line);
   border-radius: 10px;
   margin-top: 12px;
   resize: vertical;
@@ -321,8 +320,8 @@
   padding: 5px 12px;
 }
 .kyops .sourcing details [aria-pressed="true"] {
-  background: #e6efff;
-  color: #143b93;
+  background: var(--brand-soft);
+  color: var(--brand-deep);
 }
 .kyops .sourcing .photos {
   flex-wrap: wrap;
@@ -330,7 +329,7 @@
 }
 .kyops .sourcing .photos a {
   flex-direction: column;
-  border: 1px solid var(--border);
+  border: 1px solid var(--line);
   border-radius: 10px;
   padding: 10px;
   max-width: 100%;
@@ -393,7 +392,7 @@
 .kyops .catalog input[type="search"] {
   width: 100%;
   padding: 12px 15px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--line);
   border-radius: 10px;
   margin: 16px 0;
 }
@@ -402,9 +401,9 @@
   max-width: 100%;
   min-height: 44px;
   padding: 0 12px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--line);
   border-radius: 10px;
-  background: #fff;
+  background: var(--bg);
 }
 .kyops .catalog details {
   margin-top: 14px;
@@ -416,7 +415,7 @@
   font-size: 1rem;
 }
 .kyops .catalog summary span {
-  color: var(--sub);
+  color: var(--ink-muted);
   font-weight: 400;
   font-size: 0.9rem;
   flex-shrink: 0;
@@ -443,7 +442,7 @@
   margin: 0;
 }
 .kyops .outreach {
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--line);
   padding-top: 14px;
   margin-top: 14px;
 }
@@ -483,7 +482,7 @@
 }
 .kyops .voice {
   padding: 14px;
-  background: #f5f8fc;
+  background: var(--surface);
   border-radius: 10px;
   margin: 12px 0;
 }
@@ -534,8 +533,8 @@
   width: 136px;
   height: 100px;
   object-fit: contain;
-  background: white;
-  border: 1px solid var(--border);
+  background: var(--bg);
+  border: 1px solid var(--line);
   border-radius: 8px;
 }
 .kyops .shortlist .wanted {
@@ -608,8 +607,8 @@
   width: 100%;
   height: 460px;
   margin-top: 12px;
-  background: white;
-  border: 1px solid var(--border);
+  background: var(--bg);
+  border: 1px solid var(--line);
   border-radius: 8px;
 }
 .kyops .choose-lang button {
@@ -617,8 +616,8 @@
   border-radius: 7px;
 }
 .kyops .choose-lang [aria-pressed="true"] {
-  background: #e6efff;
-  color: #143b93;
+  background: var(--brand-soft);
+  color: var(--brand-deep);
 }
 .kyops .comparisons {
   padding: 16px;
@@ -649,7 +648,7 @@
   display: block;
   margin-top: 12px;
   width: 100%;
-  accent-color: var(--blue);
+  accent-color: var(--brand);
 }
 .kyops .voice .voice-credit {
   margin-top: 10px;
@@ -674,9 +673,9 @@
   height: 20px;
 }
 .kyops .ready {
-  border: 1px solid var(--border);
+  border: 1px solid var(--line);
   border-radius: 12px;
-  background: white;
+  background: var(--bg);
   padding: 14px 18px;
   margin: 16px 0;
 }
@@ -694,7 +693,7 @@
   padding: 0;
 }
 .kyops .ready fieldset {
-  border: 1px solid var(--border);
+  border: 1px solid var(--line);
   border-radius: 10px;
 }
 .kyops .outreach .ask p {
@@ -721,8 +720,8 @@
   padding: 10px 12px;
   border: 1px solid #c9d3e2;
   border-radius: 10px;
-  background: white;
-  color: var(--text);
+  background: var(--bg);
+  color: var(--ink);
   font: inherit;
   font-weight: 560;
 }
@@ -738,7 +737,7 @@
   align-items: stretch;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   margin-bottom: 26px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--line);
 }
 .kyops nav button {
   display: flex;
@@ -748,16 +747,16 @@
   gap: 2px;
   padding: 4px 12px 14px;
   text-align: left;
-  color: var(--sub);
+  color: var(--ink-muted);
   border-bottom: 3px solid transparent;
 }
 .kyops nav button:hover {
   text-decoration: none;
-  color: var(--ink);
+  color: var(--brand);
 }
 .kyops nav button[aria-pressed="true"] {
-  color: var(--text);
-  border-color: var(--blue);
+  color: var(--ink);
+  border-color: var(--brand);
 }
 .kyops nav b {
   font-size: 1.05rem;
@@ -775,7 +774,7 @@
   margin: 20px 0 6px;
   font-size: 0.85rem;
   font-weight: 600;
-  color: var(--sub);
+  color: var(--ink-muted);
 }
 .kyops .names button {
   display: block;
@@ -790,7 +789,7 @@
   text-decoration: none;
 }
 .kyops .names button[aria-pressed="true"] {
-  background: #e6efff;
+  background: var(--brand-soft);
 }
 .kyops .names small {
   overflow: hidden;
@@ -802,7 +801,7 @@
   display: flex;
   justify-content: flex-start;
   margin-top: 14px;
-  color: var(--ink);
+  color: var(--brand);
 }
 .kyops .back {
   display: none;
@@ -838,11 +837,11 @@
 .kyops .modes button {
   padding: 9px;
   border-radius: 8px;
-  color: var(--sub);
+  color: var(--ink-muted);
 }
 .kyops .modes button[aria-pressed="true"] {
-  background: white;
-  color: var(--ink);
+  background: var(--bg);
+  color: var(--brand);
   box-shadow: 0 1px 4px #182d4a24;
 }
 .kyops .choices {
@@ -880,7 +879,7 @@
   margin: 0;
   padding: 14px 0 0;
   border: 0;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--line);
 }
 .kyops .supplier legend {
   float: left;
@@ -901,11 +900,11 @@
 }
 .kyops .wanted {
   margin: 14px 0;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--line);
 }
 .kyops .wanted > div:not([role="status"]) {
   padding: 12px 0;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--line);
 }
 .kyops .wanted [role="group"] .line {
   margin-top: 8px;
@@ -950,11 +949,11 @@
   padding: 10px 12px 10px 0;
   text-align: left;
   vertical-align: top;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--line);
 }
 .kyops thead th {
   font-size: 0.85rem;
-  color: var(--sub);
+  color: var(--ink-muted);
 }
 .kyops tbody th {
   padding-top: 20px;
@@ -1029,6 +1028,6 @@
   width: min(390px, 100%);
   height: 640px;
   margin: 12px auto 0;
-  border: 1px solid var(--border);
+  border: 1px solid var(--line);
   border-radius: 18px;
 }
