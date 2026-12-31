@@ -354,8 +354,8 @@ export function Intake({ l, km, selectLanguage, category, finish, setLocked }: P
         />
         <p className="muted-note">
           {l(
-            "Only Keoyet receives this request. We’ll confirm the details and any fees with you before contacting suppliers.",
-            "មានតែ Keoyet ដែលទទួលសំណើនេះ។ យើងនឹងបញ្ជាក់តម្រូវការ និងថ្លៃសេវាជាមួយអ្នកមុនទាក់ទងអ្នកផ្គត់ផ្គង់។",
+            "Only Keoyet receives this request. We’ll confirm scope, target date and the $99 pay-on-delivery pilot before contacting suppliers.",
+            "មានតែ Keoyet ដែលទទួលសំណើនេះ។ យើងនឹងបញ្ជាក់វិសាលភាព កាលបរិច្ឆេទ និងតម្លៃសាកល្បង $99 (បង់ក្រោយទទួលឯកសារ) មុនទាក់ទងអ្នកផ្គត់ផ្គង់។",
           )}
         </p>
       </div>
