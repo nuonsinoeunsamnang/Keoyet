@@ -184,6 +184,7 @@ button:disabled {
 .wordmark {
   display: inline-flex;
   align-items: center;
+  min-height: 44px;
   margin-right: auto;
   font-size: var(--text-xl);
 }
@@ -541,19 +542,6 @@ dialog {
 dialog::backdrop {
   background: color-mix(in srgb, var(--ink) 64%, transparent);
   backdrop-filter: blur(6px);
-}
-dialog[open] {
-  animation: reveal 0.2s ease-out;
-}
-@keyframes reveal {
-  0% {
-    opacity: 0;
-    transform: translateY(9px);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0);
-  }
 }
 .dialog-body {
   position: relative;
@@ -932,5 +920,56 @@ textarea:focus {
   *::after {
     animation: none !important;
     transition: none !important;
+  }
+}
+
+/* Greyscale-safe A4 print output for NGO approval folders and audits. */
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+  .header,
+  .cta-group,
+  .close-action,
+  .skip,
+  nav,
+  button,
+  dialog {
+    display: none !important;
+  }
+  body,
+  .hero,
+  .hero .lead,
+  .fee,
+  .hero-owner,
+  .steps-line,
+  .eyebrow,
+  .faq-band,
+  .sheet,
+  .kyops,
+  .kyops section,
+  .kyops article,
+  .buyer .card {
+    background: var(--bg) !important;
+    color: var(--ink) !important;
+    border-color: var(--ink) !important;
+    box-shadow: none !important;
+  }
+  .hero-grid {
+    display: block;
+    padding-block: 0 var(--space-4);
+  }
+  .sheet,
+  .kyops article,
+  .buyer .card,
+  .owner-row {
+    border: 1px solid var(--ink);
+    border-radius: 0;
+    padding: var(--space-3);
+    break-inside: avoid;
+  }
+  a::after {
+    content: "";
   }
 }
