@@ -9,17 +9,16 @@ import {
   ClipboardList,
 } from "lucide-react";
 import { validContact, validateFiles, fileLimit, localDate } from "../pilot/lib/request";
-import { type L, content } from "./site";
+import { type L } from "./site";
 
 type Props = {
   l: L;
   km: boolean;
   selectLanguage: (km: boolean) => void;
-  category: number;
   finish: () => void;
   setLocked: (lock: boolean) => void;
 };
-export function Intake({ l, km, selectLanguage, category, finish, setLocked }: Props) {
+export function Intake({ l, km, selectLanguage, finish, setLocked }: Props) {
   const [stage, setStage] = useState(1);
   const [files, setFiles] = useState<File[]>([]);
   const [err, setErr] = useState("");
@@ -32,7 +31,6 @@ export function Intake({ l, km, selectLanguage, category, finish, setLocked }: P
   const title = useRef<HTMLHeadingElement>(null);
   const id = useRef("");
   const busy = useRef(false);
-  const kit = content(l).kits[category];
   const messages: Record<string, string> = {
     description: l(
       "Describe what you need or attach your list.",
@@ -121,7 +119,7 @@ export function Intake({ l, km, selectLanguage, category, finish, setLocked }: P
       return;
     }
     if (!id.current) id.current = crypto.randomUUID();
-    data.set("description", (kit ? kit[0] + "\n" : "") + brief.trim());
+    data.set("description", brief.trim());
     data.set("submissionId", id.current);
     data.set("locale", km ? "km" : "en");
     for (const f of files) data.append("attachment", f);
@@ -208,7 +206,7 @@ export function Intake({ l, km, selectLanguage, category, finish, setLocked }: P
           )}
         </p>
         <label className="brief-label" htmlFor="brief">
-          {kit?.[0] || l("Items and quantities", "ទំនិញ និងចំនួន")}
+          {l("Items and quantities", "ទំនិញ និងចំនួន")}
         </label>
         <textarea
           id="brief"
@@ -216,13 +214,10 @@ export function Intake({ l, km, selectLanguage, category, finish, setLocked }: P
           onChange={(e) => setBrief(e.target.value)}
           rows={4}
           maxLength={19800}
-          placeholder={
-            kit?.[2] ||
-            l(
-              "For example, 40 water dispensers for two schools in Phnom Penh, with a one-year warranty.",
-              "ឧទាហរណ៍ ម៉ាស៊ីនទឹកក្តៅទឹកត្រជាក់ ៤០ គ្រឿង សម្រាប់សាលា ២ នៅភ្នំពេញ មានធានា ១ ឆ្នាំ។",
-            )
-          }
+          placeholder={l(
+            "For example, 30 office chairs delivered in Phnom Penh.",
+            "ឧទាហរណ៍ កៅអីការិយាល័យ ៣០ ដឹកដល់ភ្នំពេញ។",
+          )}
         />
         <input
           type="file"
