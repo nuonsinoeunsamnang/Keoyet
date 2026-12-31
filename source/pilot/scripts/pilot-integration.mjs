@@ -317,6 +317,14 @@ try {
   await upgrade(next.checkedAt);
   assert.equal((await job()).write_key, null);
   assert.ok(!JSON.stringify(next).includes("base64"));
+  // Photos must live in R2 rather than inline base64 inside D1 JSON.
+  assert.ok(!(await job()).report.includes("base64"));
+  assert.equal(JSON.parse((await job()).photo_keys).length, 1);
+  const copiesWithPhotos = await db
+    .prepare("SELECT report FROM research_copies WHERE reference=?")
+    .bind(reference)
+    .all();
+  assert.ok(copiesWithPhotos.results.every((c) => !c.report.includes("base64")));
   const imageUrl = origin + next.research.photos[0].data;
   await check(imageUrl, {}, 401);
   await check(
@@ -529,6 +537,20 @@ try {
     Buffer.from(await img.arrayBuffer()).toString("base64"),
     picture.data.split(",")[1],
   );
+  // Verify dual-read: a legacy row with inline base64 photo still serves through ?photo=.
+  const legacyWithInline = {
+    ...next.research,
+    photos: [picture],
+  };
+  await db
+    .prepare("UPDATE research_jobs SET report=?, photo_keys=NULL WHERE reference=?")
+    .bind(JSON.stringify(legacyWithInline), reference)
+    .run();
+  const legacyImg = await check(origin + next.research.photos[0].data, { headers }, 200);
+  assert.equal(
+    Buffer.from(await legacyImg.arrayBuffer()).toString("base64"),
+    picture.data.split(",")[1],
+  );
   // Replay the old report in isolated storage. Photo repair must not reset
   // the existing supplier information, matching timestamp or quote eligibility.
   const legacy = {
@@ -537,7 +559,7 @@ try {
     leads: next.research.leads,
   };
   await db
-    .prepare("UPDATE research_jobs SET report=? WHERE reference=?")
+    .prepare("UPDATE research_jobs SET report=?, photo_keys=NULL WHERE reference=?")
     .bind(JSON.stringify(legacy), reference)
     .run();
   await upgrade(next.checkedAt);

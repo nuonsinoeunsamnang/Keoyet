@@ -34,6 +34,13 @@ export const updates = sqliteTable("pilot_updates", {
     .$type<import("../lib/pilot").Entry>(),
 });
 
+export type PhotoRef = {
+  line: number;
+  label: string;
+  key: string;
+  contentType: "image/jpeg" | "image/png";
+};
+
 // Each request has at most one research result. A queued write is single-use.
 export const researchJobs = sqliteTable("research_jobs", {
   reference: text("reference")
@@ -43,6 +50,8 @@ export const researchJobs = sqliteTable("research_jobs", {
   report: text("report", { mode: "json" }).$type<
     import("../lib/research").Research
   >(),
+  // Research photo references stored in private R2 so base64 bytes stay out of D1.
+  photoKeys: text("photo_keys", { mode: "json" }).$type<PhotoRef[]>(),
   completed: text("completed"),
 });
 
@@ -59,6 +68,7 @@ export const researchCopies = sqliteTable("research_copies", {
   report: text("report", { mode: "json" })
     .notNull()
     .$type<import("../lib/research").Research>(),
+  photoKeys: text("photo_keys", { mode: "json" }).$type<PhotoRef[]>(),
 });
 
 // Suppliers known from outside the desk's requests, such as older chats. Those on
