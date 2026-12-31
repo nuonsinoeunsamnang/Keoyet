@@ -1,7 +1,14 @@
 // Create anything missing in the Cloudflare account, then release. Safe to rerun.
 // Needs CLOUDFLARE_API_TOKEN and PILOT_OWNER_EMAIL. RESEARCH_TOKEN is optional.
 import { execFileSync } from "node:child_process";
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  attachmentObjectKeys,
+  hasPendingMigrations,
+  healthForRelease,
+  runWithRollback,
+} from "./release.mjs";
+import { runSmoke } from "./smoke.mjs";
 
 const name = "keoyet";
 const { CLOUDFLARE_API_TOKEN: token, PILOT_OWNER_EMAIL: owner } = process.env;
@@ -141,15 +148,58 @@ const wrangler = (...args) =>
     stdio: "inherit",
   });
 const dry = process.argv.includes("--dry-run");
+const queryD1 = async (sql, params = []) =>
+  api(`${account}/d1/database/${database.uuid}/query`, {
+    method: "POST",
+    body: { sql, params },
+  });
+const cleanupSmoke = async (reference) => {
+  const rows = await queryD1(
+    "SELECT attachments FROM sourcing_requests WHERE reference = ? AND description LIKE 'TEST ONLY%'",
+    [reference],
+  );
+  const raw = rows?.[0]?.results?.[0]?.attachments;
+  let files = [];
+  try {
+    files = raw ? JSON.parse(raw) : [];
+  } catch {
+    files = [];
+  }
+  await queryD1(
+    "DELETE FROM sourcing_requests WHERE reference = ? AND description LIKE 'TEST ONLY%'",
+    [reference],
+  );
+  for (const key of attachmentObjectKeys(files)) {
+    const res = await fetch(
+      `${base}${account}/r2/buckets/${name}/objects/${key}`,
+      { method: "DELETE", headers: { Authorization: "Bearer " + token } },
+    ).catch(() => null);
+    if (!res || (!res.ok && res.status !== 404))
+      console.warn(
+        `::warning::Could not remove smoke attachment (${res?.status ?? "network"}).`,
+      );
+  }
+};
+let migrationsChanged = false;
 try {
-  if (!dry) wrangler("d1", "migrations", "apply", name, "--remote");
+  if (!dry) {
+    const localFiles = readdirSync("drizzle")
+      .filter((f) => f.endsWith(".sql"))
+      .sort();
+    const appliedNames = await queryD1("SELECT name FROM d1_migrations")
+      .then((res) => (res?.[0]?.results ?? []).map((r) => r.name))
+      .catch(() => null);
+    migrationsChanged = hasPendingMigrations(localFiles, appliedNames);
+    wrangler("d1", "migrations", "apply", name, "--remote");
+  }
   wrangler("deploy", "--secrets-file", secrets, ...(dry ? ["--dry-run"] : []));
 } finally {
   rmSync(secrets, { force: true });
 }
 if (dry) process.exit();
 
-// The release fails loudly if the desk is open or the sign-in is not in place.
+// The release fails loudly if version, sign-in, health or live intake fails.
+// When no D1 migration was applied, revert the Worker automatically.
 const probe = async (path) => {
   for (let i = 0; ; i++) {
     const res = await fetch("https://" + host + path, {
@@ -159,19 +209,44 @@ const probe = async (path) => {
     await new Promise((done) => setTimeout(done, 3000));
   }
 };
-const api401 = (await probe("/api/pilot"))?.status;
-const login = await probe("/pilot");
-const to = login?.headers.get("location") ?? "";
-if (api401 !== 401 || !to.startsWith("https://" + team + "/"))
-  throw Error(`Sign-in check failed: API ${api401}, desk ${login?.status}.`);
-// The new version can take a few seconds to reach every location.
 const built = readFileSync("dist/client/version.txt", "utf8").trim();
-for (let i = 0; ; i++) {
-  const live = await fetch("https://" + host + "/version.txt?" + i)
-    .then((res) => res.text())
-    .catch(() => "");
-  if (live.trim() === built) break;
-  if (i === 10) throw Error(`Live version is not ${built}.`);
-  await new Promise((done) => setTimeout(done, 3000));
-}
-console.log(`Released ${built} at https://${domain}`);
+await runWithRollback({
+  migrationsChanged,
+  rollback: () =>
+    wrangler(
+      "rollback",
+      "--yes",
+      "-m",
+      "Auto-rollback after failed release check",
+    ),
+  verify: async () => {
+    // Wait until the new version reaches every location before probing behavior.
+    for (let i = 0; ; i++) {
+      const live = await fetch("https://" + host + "/version.txt?" + i)
+        .then((res) => res.text())
+        .catch(() => "");
+      if (live.trim() === built) break;
+      if (i === 10) throw Error(`Live version is not ${built}.`);
+      await new Promise((done) => setTimeout(done, 3000));
+    }
+    const api401 = (await probe("/api/pilot"))?.status;
+    const login = await probe("/pilot");
+    const to = login?.headers.get("location") ?? "";
+    if (api401 !== 401 || !to.startsWith("https://" + team + "/"))
+      throw Error(`Sign-in check failed: API ${api401}, desk ${login?.status}.`);
+    const healthRes = await fetch("https://" + host + "/api/health");
+    const healthBody = await healthRes.json().catch(() => null);
+    const health = healthForRelease(healthRes.status, healthBody);
+    if (!health.ok) throw Error(health.reason);
+    if (health.warning) console.warn("::warning::" + health.warning);
+    const { reference } = await runSmoke({ origin: "https://" + host });
+    try {
+      await cleanupSmoke(reference);
+    } catch (cleanupErr) {
+      console.warn(
+        `::warning::Smoke cleanup failed for ${reference}: ${cleanupErr?.message ?? cleanupErr}`,
+      );
+    }
+  },
+});
+console.log(`Released ${built} at https://${domain} (smoke request cleaned up)`);
