@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { access } from "../lib/operator.ts";
-import { correctionFor, current, entry } from "../lib/pilot.ts";
+import { access, hasToken } from "../lib/operator.ts";
+import { correctionFor, current, entry, supplierKey } from "../lib/pilot.ts";
 const owner = "owner@example.test",
   url = "https://example.test",
   headers = {
@@ -724,6 +724,24 @@ test("speech encoder produces MP3 frames from synthesized samples", () => {
   assert.ok(mp3.length > 3500);
   assert.equal(mp3[0], 0xff);
   assert.equal(mp3[1] & 0xe0, 0xe0);
+});
+
+test("supplierKey folds Khmer zero-width spaces and spelling variants like places.py", () => {
+  assert.equal(supplierKey("អ៊ីណុក"), supplierKey("អុីណុក"));
+  assert.equal(supplierKey("ហាង\u200bគំរូ\ufeff"), supplierKey("ហាងគំរូ"));
+  assert.equal(supplierKey("សម្អាត"), supplierKey("សំអាត"));
+  assert.equal(supplierKey("Shop   A"), "shop a");
+});
+
+test("hasToken checks bearer secrets without leaking mismatches or short secrets", async () => {
+  const secret = "s".repeat(32);
+  const req = (auth) =>
+    new Request(url, auth ? { headers: { authorization: auth } } : undefined);
+  assert.equal(await hasToken(req(`Bearer ${secret}`), secret), true);
+  assert.equal(await hasToken(req(`Bearer ${"x".repeat(32)}`), secret), false);
+  assert.equal(await hasToken(req(`Bearer ${secret}x`), secret), false);
+  assert.equal(await hasToken(req(`Bearer ${"s".repeat(20)}`), "s".repeat(20)), false);
+  assert.equal(await hasToken(req()), false);
 });
 
 import { addResearch } from "../lib/research.ts";

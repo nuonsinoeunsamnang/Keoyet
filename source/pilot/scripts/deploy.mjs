@@ -116,6 +116,11 @@ writeFileSync(
         namespace_id: "1",
         simple: { limit: 10, period: 60 },
       },
+      {
+        name: "BUYER_LIMIT",
+        namespace_id: "2",
+        simple: { limit: 60, period: 60 },
+      },
     ],
     vars: { TEAM_DOMAIN: "https://" + team, ACCESS_AUD: app.aud },
   }),

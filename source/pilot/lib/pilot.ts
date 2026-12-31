@@ -425,7 +425,18 @@ export function matchesQuote(quote: Entry, paid: Entry) {
 export const modelKey = (o: { line: number; model?: string }) =>
   o.line + " " + supplierKey(o.model ?? "");
 export const supplierKey = (s: string) =>
-  s.normalize("NFKC").toLowerCase().trim().replace(/\s+/gu, " ");
+  s
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[\u200b-\u200d\ufeff]/g, "")
+    .replace(/\u17d2\u178a/g, "\u17d2\u178f")
+    .replace(/\u1798\u17d2(?=[\u1780-\u17a2])/g, "\u17c6")
+    .replace(
+      /[\u17bb\u17c9\u17ca]*([\u17b7-\u17ba])[\u17bb\u17c9\u17ca]*/g,
+      "$1",
+    )
+    .trim()
+    .replace(/\s+/gu, " ");
 // The newest finding for this supplier name, from any request.
 export const correctionFor = (updates: Update[], supplier: string) =>
   updates.find(

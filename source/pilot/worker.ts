@@ -49,14 +49,17 @@ export default {
           attachment.GET(req, { params: Promise.resolve({ key }) }))
       : routes[pathname]?.[request.method];
     if (!handler) return new Response(null, { status: 404 });
-    // The two routes that need no sign-in.
-    if (
-      ["/api/requests", "/api/buyer"].includes(pathname) &&
-      env.INTAKE_LIMIT
-    ) {
+    // The two routes that need no sign-in. Buyer links allow a higher rate for shared office networks.
+    const limiter =
+      pathname === "/api/requests"
+        ? env.INTAKE_LIMIT
+        : pathname === "/api/buyer"
+          ? env.BUYER_LIMIT ?? env.INTAKE_LIMIT
+          : undefined;
+    if (limiter) {
       const ip =
         pathname + (request.headers.get("cf-connecting-ip") ?? "unknown");
-      if (!(await env.INTAKE_LIMIT.limit({ key: ip })).success)
+      if (!(await limiter.limit({ key: ip })).success)
         return new Response(null, { status: 429 });
     }
     // Only a verified sign-in may set this header. Drop any copy a caller sent.

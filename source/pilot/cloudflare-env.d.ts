@@ -3,6 +3,7 @@ declare namespace Cloudflare {
     DB?: D1Database;
     BUCKET?: R2Bucket;
     INTAKE_LIMIT?: RateLimit;
+    BUYER_LIMIT?: RateLimit;
     PILOT_OWNER_EMAIL?: string;
     TEAM_DOMAIN?: string;
     ACCESS_AUD?: string;

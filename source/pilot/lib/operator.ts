@@ -25,5 +25,7 @@ export async function hasToken(req: Request, secret?: string) {
   const sent = req.headers.get("authorization")?.match(/^Bearer (\S+)$/)?.[1];
   if (!secret || secret.length < 32 || !sent) return false;
   const [a, b] = await Promise.all([digest(secret), digest(sent)]);
-  return a.every((byte, i) => byte === b[i]);
+  let diff = a.length ^ b.length;
+  for (let i = 0; i < a.length; i++) diff |= a[i] ^ (b[i] ?? 0);
+  return diff === 0;
 }
