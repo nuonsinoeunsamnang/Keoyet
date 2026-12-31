@@ -186,6 +186,7 @@ export async function POST(req: Request) {
   // Enrol a submission received before the queue existed. No caller can
   // choose a key. Upgrade a legacy result once, preserving the original until saved.
   if (body.prepare === true) {
+    if (!(await isResearcher(req))) return response(401);
     if (!z.string().uuid().safeParse(body.submissionId).success)
       return response(400);
     const found = await db
