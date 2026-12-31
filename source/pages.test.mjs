@@ -29,6 +29,7 @@ test("only the public site is published", () => {
     "logo.svg",
     "og.png",
     "pilot",
+    "sample-dispenser.jpg",
     "version.txt",
   ]);
   assert.match(read("version.txt"), /^[a-f0-9]{40}\n$/);
