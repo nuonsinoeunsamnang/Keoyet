@@ -213,14 +213,58 @@ button:disabled {
 .hero h1 span {
   display: block;
 }
+.eyebrow {
+  display: inline-block;
+  margin-bottom: 14px;
+  padding: 5px 12px;
+  border: 1px solid #ffffff59;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 560;
+  line-height: 1.4;
+}
 .hero .lead {
-  margin: 24px 0 30px;
-  max-width: 33em;
-  font-size: clamp(1.1rem, 1.5vw, 1.27rem);
+  margin: 20px 0 26px;
+  max-width: 34em;
+  font-size: clamp(1.06rem, 1.45vw, 1.2rem);
+}
+.cta-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+}
+.ghost-link,
+.inline-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-weight: 560;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.hero .ghost-link,
+.close-cta .ghost-link {
+  color: white;
+}
+.hero .ghost-link:focus-visible,
+.close-cta .ghost-link:focus-visible {
+  outline-color: white;
+}
+.tg-primary,
+.form-secondary {
+  display: none;
 }
 .fee {
   margin-top: 16px;
-  font-size: 0.95rem;
+  font-size: 0.93rem;
+  max-width: 38em;
+}
+.hero-owner {
+  margin-top: 10px;
+  font-size: 0.875rem;
+  color: #e6eeff;
 }
 .sheet {
   background: white;
@@ -267,12 +311,17 @@ button:disabled {
   font-weight: 640;
   font-variant-numeric: tabular-nums;
 }
+.terms {
+  margin-top: 3px;
+  color: var(--sub);
+  font-size: 0.875rem;
+}
 .papers {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 16px;
-  margin-top: 6px;
-  font-size: 0.93rem;
+  gap: 5px 14px;
+  margin-top: 8px;
+  font-size: 0.875rem;
 }
 .papers span {
   display: inline-flex;
@@ -281,7 +330,11 @@ button:disabled {
 }
 .papers svg {
   color: #08724f;
-  stroke-width: 2.6;
+  stroke-width: 2.4;
+}
+.warn,
+.papers .warn svg {
+  color: #8a5300;
 }
 .gap,
 .papers .gap svg {
@@ -290,33 +343,123 @@ button:disabled {
 .offer b.gap {
   font-size: 1rem;
 }
-/* Dark, because the Bakheng logo has white lettering. */
-.clients {
-  background: var(--text);
-  color: white;
-}
-.clients .shell,
-.clients ul {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 20px clamp(32px, 6vw, 80px);
-}
-.clients .shell {
-  padding-block: 28px;
-}
-.clients h2,
-.khmer .clients h2 {
-  font-size: 1.15rem;
-  letter-spacing: 0;
-}
-.clients a:focus-visible {
-  outline-color: white;
-}
 .pain,
 .how,
+.trust,
+.pilot,
 .faq {
-  padding-block: clamp(60px, 7.5vw, 108px);
+  padding-block: clamp(54px, 7vw, 96px);
+}
+.trust h2 {
+  max-width: 18em;
+}
+.trust-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px 44px;
+  margin-top: clamp(26px, 3.4vw, 42px);
+}
+.trust-grid li {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+.trust-grid svg {
+  width: 26px;
+  height: 26px;
+  margin-top: 2px;
+  color: var(--blue);
+}
+.trust-grid h3 {
+  font-size: 1.15rem;
+  font-weight: 620;
+  margin-bottom: 4px;
+}
+.trust-grid p {
+  color: var(--sub);
+  font-size: 0.96rem;
+}
+.owner-strip {
+  margin-top: 32px;
+  padding: 20px 22px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.owner-strip p {
+  color: var(--sub);
+  font-size: 0.94rem;
+}
+.contact-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  font-size: 0.94rem;
+  font-weight: 540;
+}
+.contact-links a {
+  color: #1656db;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.pilot {
+  background: var(--bg);
+}
+.pilot-card {
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: clamp(24px, 3.5vw, 42px);
+}
+.pilot-lead {
+  margin-top: 12px;
+  max-width: 44em;
+  color: var(--sub);
+  font-size: 1.06rem;
+}
+.pilot-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px 44px;
+  margin-block: 26px;
+}
+.pilot-cols h3 {
+  font-size: 1rem;
+  font-weight: 640;
+  margin-bottom: 10px;
+}
+.pilot-cols ul {
+  display: grid;
+  gap: 9px;
+}
+.pilot-cols li {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 9px;
+  align-items: start;
+  font-size: 0.95rem;
+}
+.pilot-cols svg {
+  width: 18px;
+  height: 18px;
+  margin-top: 4px;
+  color: #08724f;
+  stroke-width: 2.4;
+}
+.pilot-cols .excluded svg {
+  color: var(--sub);
+}
+.pilot-pay {
+  margin-bottom: 22px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  color: var(--sub);
+  font-size: 0.94rem;
+  max-width: 52em;
 }
 .pain h2 {
   max-width: 17em;
@@ -430,13 +573,18 @@ details p {
 }
 footer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  gap: 12px 24px;
   min-height: 104px;
+  padding-block: 24px;
 }
 footer .wordmark {
   font-size: 1.4rem;
 }
-footer > span {
+.footer-meta {
+  display: grid;
+  gap: 4px;
   color: var(--sub);
   font-size: 0.93rem;
 }
@@ -764,7 +912,7 @@ textarea:focus {
   line-height: 1.75;
 }
 .khmer h1 {
-  font-size: clamp(1.9rem, 3.7vw, 3.05rem);
+  font-size: clamp(1.75rem, 3.3vw, 2.75rem);
   line-height: 1.5;
 }
 .khmer h2 {
@@ -805,14 +953,38 @@ textarea:focus {
     font-size: 0.95rem;
     padding: 0 10px;
   }
-  .hero .lead {
-    margin: 18px 0 24px;
+  .hero .shell {
+    padding-block: 28px 36px;
   }
-  .hero .gold {
+  .hero .lead {
+    margin: 14px 0 20px;
+  }
+  .hero .gold,
+  .pilot-card .primary,
+  .close-cta .gold {
     width: 100%;
   }
+  .tg-primary,
+  .form-secondary {
+    display: inline-flex;
+  }
+  .form-desktop,
+  .tg-desktop {
+    display: none;
+  }
+  .cta-group {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .hero .ghost-link,
+  .close-cta .ghost-link,
+  .pilot-card .inline-cta {
+    justify-content: center;
+  }
   .pain li,
-  .how ol {
+  .how ol,
+  .trust-grid,
+  .pilot-cols {
     grid-template-columns: minmax(0, 1fr);
   }
   .how li {
