@@ -2,6 +2,7 @@
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import * as attachment from "./app/api/attachment/[key]/route";
 import * as buyer from "./app/api/buyer/route";
+import * as health from "./app/api/health/route";
 import * as pilot from "./app/api/pilot/route";
 import * as quotes from "./app/api/quotes/route";
 import * as requests from "./app/api/requests/route";
@@ -11,6 +12,7 @@ import { ownerHeader } from "./lib/operator";
 type Handler = (req: Request) => Promise<Response>;
 const routes: Record<string, Partial<Record<string, Handler>>> = {
   "/api/buyer": buyer,
+  "/api/health": health,
   "/api/pilot": pilot,
   "/api/quotes": quotes,
   "/api/requests": requests,
@@ -49,11 +51,11 @@ export default {
           attachment.GET(req, { params: Promise.resolve({ key }) }))
       : routes[pathname]?.[request.method];
     if (!handler) return new Response(null, { status: 404 });
-    // The two routes that need no sign-in. Buyer links allow a higher rate for shared office networks.
+    // Public routes that need no sign-in. Buyer and health share the higher rate.
     const limiter =
       pathname === "/api/requests"
         ? env.INTAKE_LIMIT
-        : pathname === "/api/buyer"
+        : pathname === "/api/buyer" || pathname === "/api/health"
           ? env.BUYER_LIMIT ?? env.INTAKE_LIMIT
           : undefined;
     if (limiter) {

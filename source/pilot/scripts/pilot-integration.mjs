@@ -3,6 +3,7 @@ import { buyerDocument, shortlist } from "../lib/shortlist.ts";
 import { generateKeyPair } from "jose";
 import fs from "node:fs";
 import assert from "node:assert/strict";
+import { Miniflare } from "miniflare";
 import { owner, researchToken, startWorker } from "./local.mjs";
 const { mf, db, signIn } = await startWorker();
 try {
@@ -1481,6 +1482,78 @@ try {
   console.log(
     "PASS: anonymous and nonowner denied, PDF-only submission, inbox, download, supplier log, history",
   );
+  // Health check reports only pass/fail and failed component names, never PII or counts.
+  const healthUrl = origin + "/api/health";
+  const okHealth = await check(healthUrl, {}, 200);
+  assert.equal(okHealth.headers.get("cache-control"), "no-store");
+  assert.equal(okHealth.headers.get("x-robots-tag"), "noindex");
+  assert.equal(okHealth.headers.get("x-content-type-options"), "nosniff");
+  assert.deepEqual(await okHealth.json(), { ok: true, failed: [] });
+  await check(healthUrl, { method: "POST" }, 404);
+  const staleRef = "KY-DEADBEEF01";
+  await db.batch([
+    db
+      .prepare(
+        "INSERT INTO sourcing_requests (reference, submission_id, received_at, name, contact, locale, description, attachments) VALUES (?, ?, datetime('now', '-3 hours'), 'Secret Buyer', '@secret', 'en', 'Private text', '[]')",
+      )
+      .bind(staleRef, crypto.randomUUID()),
+    db
+      .prepare(
+        "INSERT INTO research_jobs (reference, write_key, completed) VALUES (?, ?, NULL)",
+      )
+      .bind(staleRef, crypto.randomUUID()),
+  ]);
+  const staleBody = await (await check(healthUrl, {}, 503)).text();
+  assert.deepEqual(JSON.parse(staleBody), { ok: false, failed: ["stale_job"] });
+  assert.ok(!staleBody.includes(staleRef) && !staleBody.includes("Secret"));
+  // Owner re-queues of previously completed requests do not falsely trigger stale_job.
+  await db
+    .prepare("UPDATE research_jobs SET completed = '2026-12-30T00:00:00.000Z' WHERE reference = ?")
+    .bind(staleRef)
+    .run();
+  assert.deepEqual(await (await check(healthUrl, {}, 200)).json(), {
+    ok: true,
+    failed: [],
+  });
+  // Unmigrated DB and missing R2 bucket report database + storage cleanly with 503.
+  const broken = new Miniflare({
+    modules: [{ type: "ESModule", path: "dist/server/index.js" }],
+    modulesRoot: "dist/server",
+    compatibilityDate: "2026-05-15",
+    compatibilityFlags: ["nodejs_compat"],
+    d1Databases: ["DB"],
+  });
+  try {
+    const res = await broken.dispatchFetch(healthUrl);
+    assert.equal(res.status, 503);
+    assert.deepEqual(await res.json(), {
+      ok: false,
+      failed: ["database", "storage"],
+    });
+    const saveForm = new FormData();
+    for (const [k, v] of Object.entries({
+      submissionId: crypto.randomUUID(),
+      name: "Buyer",
+      contact: "@buyer",
+      organization: "",
+      locale: "en",
+      description: "Private save test",
+      delivery: "",
+      neededBy: "",
+    }))
+      saveForm.set(k, v);
+    const wrapped = new Response(saveForm);
+    const saveRes = await broken.dispatchFetch(origin + "/api/requests", {
+      method: "POST",
+      headers: { "Content-Type": wrapped.headers.get("content-type") },
+      body: await wrapped.arrayBuffer(),
+    });
+    assert.equal(saveRes.status, 503);
+    assert.deepEqual(await saveRes.json(), { error: "unavailable" });
+  } finally {
+    await broken.dispose();
+  }
+  console.log("PASS: health check reports ok, stale_job, database and storage without leaks");
 } finally {
   await mf.dispose();
 }
