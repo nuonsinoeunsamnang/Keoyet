@@ -92,7 +92,7 @@ export default function Desk({
       }
     }
     sync();
-    const timer = setInterval(sync, 15000);
+    const timer = setInterval(sync, 60000);
     document.addEventListener("visibilitychange", sync);
     return () => {
       active = false;

@@ -13,6 +13,7 @@ import { speechReady, synthesize } from "@/lib/voice";
 import { entry, matchesQuote } from "@/lib/pilot";
 import { access } from "@/lib/operator";
 import { hasEvidence } from "@/lib/shortlist";
+import type { Research } from "@/lib/research";
 import { readReply, saveReply } from "../reply";
 
 const speech = env;
@@ -77,11 +78,12 @@ export async function GET(req: Request) {
         .limit(30),
     );
   const { submissionId: ignored, ...columns } = getTableColumns(requests);
-  const [inbox, history, book] = await db.batch([
+  const [inboxRows, history, book] = await db.batch([
     db
       .select({
         ...columns,
-        research: jobs.report,
+        // Strip base64 photo bytes in SQL before returning reports to the Worker.
+        research: sql<string | null>`case when json_type(${jobs.report}, '$.photos') = 'array' then json_set(${jobs.report}, '$.photos', (select json_group_array(json_object('line', json_extract(value, '$.line'), 'label', json_extract(value, '$.label'), 'data', '')) from json_each(${jobs.report}, '$.photos'))) else ${jobs.report} end`,
         checkedAt: jobs.completed,
         queued: sql`case when ${jobs.writeKey} is null then 0 else 1 end`,
       })
@@ -91,6 +93,10 @@ export async function GET(req: Request) {
     db.select().from(updates).orderBy(desc(updates.created), desc(updates.id)),
     db.select({ record: suppliers.record }).from(suppliers),
   ]);
+  const inbox = inboxRows.map((row) => ({
+    ...row,
+    research: JSON.parse(row.research ?? "null") as Research | null,
+  }));
   // Avoid sending image bytes on every background refresh.
   for (const row of inbox) {
     row.research?.photos?.forEach((photo, index) => {

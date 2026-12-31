@@ -1304,6 +1304,48 @@ try {
       "PASS: the buyer's link opens one page, saves answers once, hides private data and can be switched off",
     );
   }
+  {
+    // Verify secondary indexes are used instead of full-table scans on pilot_updates and research_copies.
+    const explain = async (query, ...params) =>
+      (await db.prepare("EXPLAIN QUERY PLAN " + query).bind(...params).all())
+        .results.map((r) => r.detail)
+        .join(" | ");
+    assert.match(
+      await explain(
+        "SELECT * FROM pilot_updates WHERE reference=? ORDER BY created DESC",
+        reference,
+      ),
+      /idx_pilot_updates_ref_created/,
+    );
+    assert.match(
+      await explain(
+        "SELECT reference FROM pilot_updates WHERE json_extract(entry, '$.page.token') = ?",
+        "a1".repeat(32),
+      ),
+      /idx_pilot_updates_page_token/,
+    );
+    assert.match(
+      await explain(
+        "SELECT * FROM pilot_updates WHERE json_extract(entry, '$.stage') IN ('Closed', 'Registration') ORDER BY created DESC",
+      ),
+      /idx_pilot_updates_stage_created/,
+    );
+    const buyerPlan = await explain(
+      "SELECT * FROM pilot_updates WHERE reference=? OR json_extract(entry, '$.stage') IN ('Closed', 'Registration') ORDER BY created DESC",
+      reference,
+    );
+    assert.doesNotMatch(buyerPlan, /SCAN pilot_updates/);
+    assert.match(
+      await explain(
+        "SELECT id FROM research_copies WHERE reference=? ORDER BY id DESC LIMIT 30",
+        reference,
+      ),
+      /idx_research_copies_ref_id/,
+    );
+    console.log(
+      "PASS: secondary indexes cover buyer lookup, request history, owner decisions and report versions",
+    );
+  }
   assert.equal((await fetchData()).inbox[0].research.items[0].quantity, 7);
   assert.notEqual((await job()).write_key, key);
   console.log(
